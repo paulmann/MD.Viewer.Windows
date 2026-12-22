@@ -212,7 +212,7 @@ public sealed class MarkdownParser
             string key = InlineParser.NormalizeLabel(label);
             if (key.Length > 0)
             {
-                map[key] = new LinkReference(url, title);
+                map[key] = new LinkReference(InlineParser.SanitizeUrl(url), title);
                 lines[i] = string.Empty;
             }
         }

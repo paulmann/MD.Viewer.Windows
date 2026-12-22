@@ -1127,14 +1127,57 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
             return string.Empty;
         }
 
-        string trimmed = url.Trim();
-        string lower = trimmed.ToLowerInvariant();
-        if (lower.StartsWith("javascript:") || lower.StartsWith("vbscript:") || lower.StartsWith("data:text/html"))
+        var cleaned = new StringBuilder(url.Length);
+        foreach (char c in url)
+        {
+            if (c <= '\u001F' || c == '\u007F')
+            {
+                continue;
+            }
+
+            cleaned.Append(c);
+        }
+
+        string value = cleaned.ToString().Trim();
+        if (value.Length == 0)
         {
             return string.Empty;
         }
 
-        return trimmed;
+        int colon = value.IndexOf(':');
+        if (colon >= 0)
+        {
+            int slash = value.IndexOf('/');
+            int question = value.IndexOf('?');
+            int hash = value.IndexOf('#');
+            bool beforePath = (slash < 0 || colon < slash)
+                && (question < 0 || colon < question)
+                && (hash < 0 || colon < hash);
+            if (beforePath)
+            {
+                string scheme = value[..colon].ToLowerInvariant();
+                if (scheme is "http" or "https" or "mailto" or "ftp")
+                {
+                    return value;
+                }
+
+                if (scheme == "data")
+                {
+                    string rest = value[(colon + 1)..];
+                    if (rest.StartsWith("image/png;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/jpeg;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/gif;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/webp;", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return value;
+                    }
+                }
+
+                return string.Empty;
+            }
+        }
+
+        return value;
     }
 
     // --------------------------------------------------------------- helpers

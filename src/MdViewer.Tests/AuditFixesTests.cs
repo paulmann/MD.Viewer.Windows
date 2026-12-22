@@ -23,6 +23,67 @@ public static class AuditFixesTests
     public static void Run()
     {
         LinkPolicyFixTests();
+        SanitizeUrlTests();
+    }
+
+    private static void SanitizeUrlTests()
+    {
+        Harness.Suite("sanitize url");
+
+        Harness.Test("sanitize strips control chars in scheme", () =>
+        {
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("java\tscript:alert(1)"), "tab");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("java\nscript:alert(1)"), "lf");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("java\rscript:alert(1)"), "cr");
+        });
+
+        Harness.Test("sanitize blocklist", () =>
+        {
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("javascript:alert(1)"), "javascript");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("JaVaScRiPt:alert(1)"), "mixed case");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl(" vbscript:msgbox(1) "), "vbscript");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("data:text/html;base64,PHNjcmlwdD4="), "data text/html");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("file:///C:/Windows/System32/calc.exe"), "file");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("ms-msdt:id"), "unknown scheme");
+        });
+
+        Harness.Test("sanitize allowlist", () =>
+        {
+            foreach (string url in new[]
+            {
+                "https://example.com/a?b=1#c",
+                "http://example.com/",
+                "mailto:user@example.com",
+                "ftp://example.com/pub/file",
+                "page.md",
+                "img/logo.png",
+                "#anchor",
+                "a/b?c=d#e",
+            })
+            {
+                Harness.Equal(url, InlineParser.SanitizeUrl(url), url);
+            }
+        });
+
+        Harness.Test("data image allowlist", () =>
+        {
+            Harness.Equal("data:image/png;base64,AAAA", InlineParser.SanitizeUrl("data:image/png;base64,AAAA"), "png");
+            Harness.Equal("data:image/jpeg;base64,AAAA", InlineParser.SanitizeUrl("data:image/jpeg;base64,AAAA"), "jpeg");
+            Harness.Equal("data:image/gif;base64,AAAA", InlineParser.SanitizeUrl("data:image/gif;base64,AAAA"), "gif");
+            Harness.Equal("data:image/webp;base64,AAAA", InlineParser.SanitizeUrl("data:image/webp;base64,AAAA"), "webp");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("data:image/svg+xml;base64,AAAA"), "svg");
+            Harness.Equal(string.Empty, InlineParser.SanitizeUrl("data:text/html;base64,AAAA"), "html");
+        });
+
+        Harness.Test("export drops script href", () =>
+        {
+            MarkdownDocument doc = new MarkdownParser().Parse("[x](<java\tscript:alert(1)>)\n\n[ok](https://example.com)\n");
+            string html = HtmlExporter.ToHtml(doc);
+            Harness.NotContains(html, "href=\"java", "no script href");
+            Harness.NotContains(html, "alert(1)", "no alert in output");
+            Harness.Contains(html, "href=\"\"", "empty href exported");
+            Harness.Contains(html, "href=\"https://example.com\"", "normal link kept");
+        });
     }
 
     private static void LinkPolicyFixTests()
