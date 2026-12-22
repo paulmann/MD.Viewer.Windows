@@ -24,6 +24,49 @@ public static class AuditFixesTests
     {
         LinkPolicyFixTests();
         SanitizeUrlTests();
+        PathGuardTests();
+    }
+
+    private static void PathGuardTests()
+    {
+        Harness.Suite("path guard");
+
+        Harness.Test("PathGuard blocks UNC and network file URIs", () =>
+        {
+            Harness.True(PathGuard.IsNetworkPath(@"\\host\share\img.png"), "backslash UNC");
+            Harness.True(PathGuard.IsNetworkPath("//host/share/img.png"), "slashed UNC");
+            Harness.True(PathGuard.IsNetworkPath("file://server/share/x.md"), "file URI UNC");
+            Harness.False(PathGuard.IsNetworkPath(@"C:\docs\img.png"), "local drive");
+            Harness.False(PathGuard.IsNetworkPath("img/logo.png"), "relative path");
+            Harness.False(PathGuard.IsNetworkPath(""), "empty");
+        });
+
+        Harness.Test("HandleLink skips UNC targets", () =>
+        {
+            Harness.False(LinkPolicy.TryResolveLocal("//host/share/x.md", @"C:\docs", out string resolved, out string? reason), "refused");
+            Harness.Equal(string.Empty, resolved, "no resolved path");
+            Harness.Equal("network path", reason, "reason");
+        });
+
+        Harness.Test("ImageCache rejects UNC path", () =>
+        {
+            using var cache = new ImageCache();
+            ImageAsset asset = cache.Resolve("//host/share/image.png", @"C:\docs");
+            Harness.True(asset.Bitmap is null, "no bitmap");
+            Harness.Contains(asset.Error ?? string.Empty, "network", "network error");
+        });
+
+        Harness.Test("session filter drops unc", () =>
+        {
+            var settings = new AppSettings();
+            settings.Session.Add(@"\\host\share\a.md");
+            settings.Session.Add(@"C:\docs\b.md");
+            IReadOnlyList<string> local = settings.LocalSessionPaths();
+            Harness.Equal(1, local.Count, "only local");
+            Harness.Equal(@"C:\docs\b.md", local[0], "local kept");
+            var visible = RecentFiles.Visible([@"\\host\share\x.md", "//host/share/y.md", @"C:\docs\c.md"]);
+            Harness.Equal(0, visible.Count, "no local files exist in the fixture");
+        });
     }
 
     private static void SanitizeUrlTests()

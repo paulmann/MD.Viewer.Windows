@@ -116,9 +116,9 @@ internal static partial class Program
 
         if (!options.NoSession && files.Count == 0 && settings.Session.Count > 0)
         {
-            foreach (string path in settings.Session.Take(8))
+            foreach (string path in settings.LocalSessionPaths().Take(8))
             {
-                if (File.Exists(path))
+                if (!MdViewer.Core.Text.PathGuard.IsNetworkPath(path) && File.Exists(path))
                 {
                     files.Add(path);
                 }

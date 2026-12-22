@@ -20,7 +20,7 @@ public static class RecentFiles
                 break;
             }
 
-            if (string.IsNullOrWhiteSpace(path))
+            if (string.IsNullOrWhiteSpace(path) || MdViewer.Core.Text.PathGuard.IsNetworkPath(path))
             {
                 continue;
             }

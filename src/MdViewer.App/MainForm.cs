@@ -1272,6 +1272,12 @@ public sealed class MainForm : Form
             return;
         }
 
+        if (PathGuard.IsNetworkPath(candidate))
+        {
+            Toast(L.T("toast.networkPath"));
+            return;
+        }
+
         if (!File.Exists(candidate))
         {
             Toast(string.Format(L.T("toast.missing"), Path.GetFileName(candidate)));

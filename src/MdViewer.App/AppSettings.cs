@@ -63,6 +63,10 @@ public sealed class AppSettings
 
     public List<string> Session { get; set; } = [];
 
+    /// <summary>Session entries that are local paths; UNC entries stay stored but are not opened.</summary>
+    public IReadOnlyList<string> LocalSessionPaths() =>
+        MdViewer.Core.Text.PathGuard.FilterLocal(Session);
+
     public string? LastFile { get; set; }
 
     [JsonIgnore]

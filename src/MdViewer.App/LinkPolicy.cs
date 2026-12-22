@@ -1,3 +1,5 @@
+using MdViewer.Core.Text;
+
 namespace MdViewer.App;
 
 /// <summary>
@@ -133,7 +135,7 @@ public static class LinkPolicy
             }
         }
 
-        if (raw.StartsWith(@"\\", StringComparison.Ordinal) || raw.StartsWith("//", StringComparison.Ordinal))
+        if (PathGuard.IsNetworkPath(raw))
         {
             reason = "network path";
             return false;
@@ -148,7 +150,7 @@ public static class LinkPolicy
             return false;
         }
 
-        if (fullPath.StartsWith(@"\\", StringComparison.Ordinal))
+        if (PathGuard.IsNetworkPath(fullPath))
         {
             reason = "network path";
             fullPath = string.Empty;

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using MdViewer.Core.Text;
 
 namespace MdViewer.Render.Media;
 
@@ -69,9 +70,9 @@ public sealed class ImageCache : IDisposable
         }
 
         // UNC and device paths would make the offline viewer open a network connection.
-        if (path.StartsWith(@"\\", StringComparison.Ordinal))
+        if (PathGuard.IsNetworkPath(url) || PathGuard.IsNetworkPath(path))
         {
-            return new ImageAsset { Error = "network image not loaded (offline viewer)", DisplayName = url };
+            return new ImageAsset { Error = "network images are disabled (offline viewer)", DisplayName = url };
         }
 
         if (!File.Exists(path))
