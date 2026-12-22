@@ -41,6 +41,7 @@ internal static class Program
         GlossaryTests.Run();
         PrintTests.Run();
         FeatureTests.Run();
+        SecurityTests.Run();
 
         return Harness.Summarize();
     }
