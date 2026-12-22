@@ -26,6 +26,56 @@ public static class AuditFixesTests
         SanitizeUrlTests();
         PathGuardTests();
         ParserLimitFixTests();
+        ImageLimitFixTests();
+    }
+
+    private static void ImageLimitFixTests()
+    {
+        Harness.Suite("image limits fixes");
+
+        Harness.Test("oversized image file is rejected", () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), "mdview-big-" + Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
+                {
+                    stream.SetLength(ImageCache.MaxImageBytes + 1L);
+                }
+
+                using var cache = new ImageCache();
+                ImageAsset asset = cache.Resolve(path, Path.GetDirectoryName(path));
+                Harness.True(asset.Bitmap is null, "no bitmap");
+                Harness.Contains(asset.Error ?? string.Empty, "too large", "error");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        });
+
+        Harness.Test("huge data uri is rejected", () =>
+        {
+            using var cache = new ImageCache();
+            string huge = "data:image/png;base64," + new string('A', ImageCache.MaxDataUriLength + 1);
+            ImageAsset asset = cache.Resolve(huge, Path.GetTempPath());
+            Harness.True(asset.Bitmap is null, "no bitmap");
+            Harness.Contains(asset.Error ?? string.Empty, "too large", "error");
+        });
+
+        Harness.Test("valid images still render", () =>
+        {
+            Harness.False(ImageCache.ExceedsLimits(100, 100), "small image");
+            Harness.True(ImageCache.ExceedsLimits(40_000, 40_000), "pixel bomb");
+            Harness.True(ImageCache.ExceedsLimits(ImageCache.MaxImageSide + 1, 10), "too wide");
+            using var bitmap = new Bitmap(8, 8);
+            using var stream = new MemoryStream();
+            bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+            string data = "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+            using var cache = new ImageCache();
+            ImageAsset asset = cache.Resolve(data, Path.GetTempPath());
+            Harness.True(asset.Bitmap is not null, "valid data URI decoded: " + asset.Error);
+        });
     }
 
     private static void ParserLimitFixTests()

@@ -28,8 +28,16 @@ public sealed class ImageAsset
 /// </summary>
 public sealed class ImageCache : IDisposable
 {
+    public const int MaxImageBytes = 64 * 1024 * 1024;
+    public const int MaxDataUriLength = 10 * 1024 * 1024;
+    public const long MaxImagePixels = 100_000_000;
+    public const int MaxImageSide = 32_000;
+
     private readonly Dictionary<string, (DateTime Stamp, ImageAsset Asset)> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool ExceedsLimits(int width, int height) =>
+        width <= 0 || height <= 0 || width > MaxImageSide || height > MaxImageSide || (long)width * height > MaxImagePixels;
 
     public string? BaseDirectory { get; set; }
 
@@ -80,6 +88,18 @@ public sealed class ImageCache : IDisposable
             return new ImageAsset { Error = "file not found", DisplayName = Path.GetFileName(path), ResolvedPath = path };
         }
 
+        try
+        {
+            if (new FileInfo(path).Length > MaxImageBytes)
+            {
+                return new ImageAsset { Error = "image is too large", DisplayName = Path.GetFileName(path), ResolvedPath = path };
+            }
+        }
+        catch
+        {
+            // an unreadable size falls through to the normal read error path
+        }
+
         DateTime stamp;
         try
         {
@@ -102,21 +122,28 @@ public sealed class ImageCache : IDisposable
             byte[] bytes = File.ReadAllBytes(path);
             using var stream = new MemoryStream(bytes);
             using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-            var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
-            using (Graphics graphics = Graphics.FromImage(bitmap))
+            if (ExceedsLimits(source.Width, source.Height))
             {
-                graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                graphics.DrawImage(source, 0, 0, bitmap.Width, bitmap.Height);
+                asset = new ImageAsset { Error = "image dimensions are too large", DisplayName = Path.GetFileName(path), ResolvedPath = path };
             }
-
-            asset = new ImageAsset
+            else
             {
-                Bitmap = bitmap,
-                PixelSize = new Size(source.Width, source.Height),
-                DisplayName = Path.GetFileName(path),
-                ResolvedPath = path,
-            };
+                var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
+                using (Graphics graphics = Graphics.FromImage(bitmap))
+                {
+                    graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(source, 0, 0, bitmap.Width, bitmap.Height);
+                }
+
+                asset = new ImageAsset
+                {
+                    Bitmap = bitmap,
+                    PixelSize = new Size(source.Width, source.Height),
+                    DisplayName = Path.GetFileName(path),
+                    ResolvedPath = path,
+                };
+            }
         }
         catch (Exception ex)
         {
@@ -137,7 +164,7 @@ public sealed class ImageCache : IDisposable
 
         try
         {
-            if (url.Length > 16_000_000)
+            if (url.Length > MaxDataUriLength)
             {
                 return new ImageAsset { Error = "embedded image too large" };
             }
@@ -156,7 +183,12 @@ public sealed class ImageCache : IDisposable
 
             byte[] bytes = Convert.FromBase64String(url[(comma + 1)..]);
             using var stream = new MemoryStream(bytes);
-            using var source = Image.FromStream(stream);
+            using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
+            if (ExceedsLimits(source.Width, source.Height))
+            {
+                return new ImageAsset { Error = "image dimensions are too large" };
+            }
+
             var bitmap = new Bitmap(source);
             var asset = new ImageAsset { Bitmap = bitmap, PixelSize = source.Size, DisplayName = "embedded image" };
             _cache[key] = (DateTime.MinValue, asset);
