@@ -319,11 +319,15 @@ public sealed class MainForm : Form
         float x = 122f * (_theme.Scale * DeviceDpi / 96f);
         float maxWidth = Math.Max(80f, _modes.Left - x - 16f);
         string title = _active.Title + (_active.Dirty ? " •" : string.Empty);
-        g.DrawString(title, nameFont, new SolidBrush(colors.Text), x, _toolbar.Height / 2f - 17f);
-        string subtitle = _active.Subtitle;
-        if (subtitle.Length > 0)
+        using (var titleBrush = new SolidBrush(colors.Text))
+        using (var pathBrush = new SolidBrush(colors.TextFaint))
         {
-            g.DrawString(subtitle, pathFont, new SolidBrush(colors.TextFaint), x, _toolbar.Height / 2f + 3f);
+            g.DrawString(title, nameFont, titleBrush, x, _toolbar.Height / 2f - 17f);
+            string subtitle = _active.Subtitle;
+            if (subtitle.Length > 0)
+            {
+                g.DrawString(subtitle, pathFont, pathBrush, x, _toolbar.Height / 2f + 3f);
+            }
         }
     }
 
@@ -958,6 +962,11 @@ public sealed class MainForm : Form
         start.ArgumentList.Add(path);
         start.ArgumentList.Add("--position");
         start.ArgumentList.Add($"{position.X},{position.Y}");
+        if (AppSettings.Portable)
+        {
+            start.ArgumentList.Add("--portable");
+        }
+
         return start;
     }
 
@@ -1237,22 +1246,7 @@ public sealed class MainForm : Form
             return;
         }
 
-        if (url.StartsWith("file:", StringComparison.Ordinal))
-        {
-            string target = url[5..];
-            if (File.Exists(target))
-            {
-                OpenExternal(target);
-            }
-            else
-            {
-                Toast(string.Format(L.T("toast.missing"), Path.GetFileName(target)));
-            }
-
-            return;
-        }
-
-        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+        if (LinkPolicy.IsAllowedWebUrl(url))
         {
             OpenExternal(url);
             return;
@@ -1264,28 +1258,41 @@ public sealed class MainForm : Form
         }
 
         string baseDirectory = Path.GetDirectoryName(_active.Path) ?? string.Empty;
-        string candidate;
-        try
+        if (!LinkPolicy.TryResolveLocal(url, baseDirectory, out string candidate, out string? blocked))
         {
-            candidate = Path.GetFullPath(url.Replace('/', Path.DirectorySeparatorChar), baseDirectory);
-        }
-        catch
-        {
+            if (blocked is not null)
+            {
+                Toast(string.Format(L.T("toast.blockedLink"), blocked));
+            }
+
             return;
         }
 
         if (!File.Exists(candidate))
         {
-            Toast(string.Format(L.T("toast.missing"), url));
+            Toast(string.Format(L.T("toast.missing"), Path.GetFileName(candidate)));
             return;
         }
 
-        string extension = Path.GetExtension(candidate).ToLowerInvariant();
-        if (extension is ".md" or ".markdown" or ".txt")
+        if (LinkPolicy.IsDocumentExtension(candidate))
         {
             OpenFromShell(candidate);
+            return;
         }
-        else
+
+        if (LinkPolicy.IsDangerousExtension(candidate))
+        {
+            Toast(string.Format(L.T("toast.blockedLink"), Path.GetFileName(candidate)));
+            return;
+        }
+
+        DialogResult answer = MessageBox.Show(
+            this,
+            string.Format(L.T("dialog.openLocal"), candidate),
+            L.T("app.title"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+        if (answer == DialogResult.Yes)
         {
             OpenExternal(candidate);
         }
@@ -1539,6 +1546,11 @@ public sealed class MainForm : Form
     {
         var start = new ProcessStartInfo(exe) { UseShellExecute = true };
         start.ArgumentList.Add(path);
+        if (AppSettings.Portable)
+        {
+            start.ArgumentList.Add("--portable");
+        }
+
         return start;
     }
 
@@ -2737,26 +2749,33 @@ public sealed class MainForm : Form
     private void OnDragDrop(object? sender, DragEventArgs e)
     {
         // A tab dragged from another window (or from this one) becomes a tab here.
-        if (TabDrag.TryRead(e.Data, out string draggedPath, out long sourceHandle))
+        try
         {
-            e.Effect = HandleTabDrop(draggedPath, sourceHandle);
-            return;
-        }
-
-        if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files)
-        {
-            return;
-        }
-
-        foreach (string file in files)
-        {
-            if (file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-                || file.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase)
-                || file.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
-                || file.EndsWith(".mdown", StringComparison.OrdinalIgnoreCase))
+            if (TabDrag.TryRead(e.Data, out string draggedPath, out long sourceHandle))
             {
-                OpenFromShell(file);
+                e.Effect = HandleTabDrop(draggedPath, sourceHandle);
+                return;
             }
+
+            if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files)
+            {
+                return;
+            }
+
+            foreach (string file in files)
+            {
+                if (file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".mdown", StringComparison.OrdinalIgnoreCase))
+                {
+                    OpenFromShell(file);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // malformed OLE payloads from a foreign process must not crash the window
         }
     }
 

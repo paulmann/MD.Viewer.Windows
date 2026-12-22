@@ -734,9 +734,10 @@ public sealed class DocumentView : Control
         }
 
         float textY = rect.Top + padY;
+        using var textBrush = new SolidBrush(Colors.Text);
         foreach (string line in lines)
         {
-            g.DrawString(line, font, new SolidBrush(Colors.Text), rect.Left + padX, textY);
+            g.DrawString(line, font, textBrush, rect.Left + padX, textY);
             textY += lineHeight;
         }
     }

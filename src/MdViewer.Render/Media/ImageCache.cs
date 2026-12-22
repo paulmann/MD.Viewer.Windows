@@ -51,6 +51,12 @@ public sealed class ImageCache : IDisposable
             return new ImageAsset { Error = "remote image not loaded (offline viewer)", DisplayName = url };
         }
 
+        if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            // Local file URIs are resolved by the link policy; images use plain paths.
+            return new ImageAsset { Error = "file URI image not loaded", DisplayName = url };
+        }
+
         string directory = baseDirectory ?? BaseDirectory ?? Directory.GetCurrentDirectory();
         string path;
         try
@@ -60,6 +66,12 @@ public sealed class ImageCache : IDisposable
         catch (Exception ex)
         {
             return new ImageAsset { Error = ex.Message, DisplayName = url };
+        }
+
+        // UNC and device paths would make the offline viewer open a network connection.
+        if (path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return new ImageAsset { Error = "network image not loaded (offline viewer)", DisplayName = url };
         }
 
         if (!File.Exists(path))
@@ -124,7 +136,17 @@ public sealed class ImageCache : IDisposable
 
         try
         {
+            if (url.Length > 16_000_000)
+            {
+                return new ImageAsset { Error = "embedded image too large" };
+            }
+
             int comma = url.IndexOf(',');
+            if (comma < 0)
+            {
+                return new ImageAsset { Error = "unsupported data URI" };
+            }
+
             string header = url[5..comma];
             if (!header.Contains("base64", StringComparison.OrdinalIgnoreCase))
             {

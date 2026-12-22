@@ -21,10 +21,13 @@ public sealed class MathParser
         ["≺"] = "⊀", ["≻"] = "⊁", ["∝"] = "∦", ["≪"] = "≪", ["∼"] = "≁",
     };
 
+    private const int MaxDepth = 64;
+
     private readonly string _tex;
     private readonly bool _display;
     private int _i;
     private bool _errors;
+    private int _depth;
 
     private MathParser(string tex, bool display)
     {
@@ -237,53 +240,78 @@ public sealed class MathParser
     /// <summary>Parses until <paramref name="stop"/> (left unconsumed) or the end.</summary>
     private MathRow ParseList(char? stop, bool stopAtRight = false)
     {
-        var nodes = new List<MathNode>();
-
-        while (!AtEnd)
+        if (_depth >= MaxDepth)
         {
-            SkipSpaces();
-            if (AtEnd)
+            var leftover = new StringBuilder();
+            while (!AtEnd)
             {
-                break;
+                if (stop is char terminator && Peek() == terminator)
+                {
+                    break;
+                }
+
+                leftover.Append(Peek());
+                _i++;
             }
 
-            char c = Peek();
-            if (stop is char terminator && c == terminator)
-            {
-                break;
-            }
-
-            if (stopAtRight && c == '\\' && PeekWord() == "right")
-            {
-                break;
-            }
-
-            if (c == '\\' && PeekAt(1) == '\\')
-            {
-                // A row break inside a group is not a matrix row: keep the rows apart
-                // with a space instead of failing the whole formula.
-                _i += 2;
-                nodes.Add(new MathSpace(0.6f));
-                continue;
-            }
-
-            if (TryParseInfix(nodes, stop, stopAtRight) is { } infix)
-            {
-                // \over and friends swallow the rest of the group.
-                nodes = [infix];
-                break;
-            }
-
-            MathNode? node = ParseAtom();
-            if (node is null)
-            {
-                continue;
-            }
-
-            nodes.Add(ParseScripts(node));
+            return new MathRow([new MathText(leftover.ToString(), MathTextStyle.Upright)]);
         }
 
-        return new MathRow(nodes);
+        _depth++;
+        try
+        {
+            var nodes = new List<MathNode>();
+
+            while (!AtEnd)
+            {
+                SkipSpaces();
+                if (AtEnd)
+                {
+                    break;
+                }
+
+                char c = Peek();
+                if (stop is char terminator && c == terminator)
+                {
+                    break;
+                }
+
+                if (stopAtRight && c == '\\' && PeekWord() == "right")
+                {
+                    break;
+                }
+
+                if (c == '\\' && PeekAt(1) == '\\')
+                {
+                    // A row break inside a group is not a matrix row: keep the rows apart
+                    // with a space instead of failing the whole formula.
+                    _i += 2;
+                    nodes.Add(new MathSpace(0.6f));
+                    continue;
+                }
+
+                if (TryParseInfix(nodes, stop, stopAtRight) is { } infix)
+                {
+                    // \over and friends swallow the rest of the group.
+                    nodes = [infix];
+                    break;
+                }
+
+                MathNode? node = ParseAtom();
+                if (node is null)
+                {
+                    continue;
+                }
+
+                nodes.Add(ParseScripts(node));
+            }
+
+            return new MathRow(nodes);
+        }
+        finally
+        {
+            _depth--;
+        }
     }
 
     private MathNode ParseScripts(MathNode baseNode)
@@ -1204,22 +1232,37 @@ public sealed class MathParser
             return MathRow.Empty;
         }
 
-        if (Peek() == '{')
+        if (_depth >= MaxDepth)
         {
+            char next = Peek();
             _i++;
-            MathRow group = ParseList('}');
-            Expect('}');
-            return group;
+            return new MathText(next.ToString(), MathTextStyle.Upright);
         }
 
-        if (Peek() == '\\')
+        _depth++;
+        try
         {
-            MathNode? command = ParseCommand();
-            return command ?? MathRow.Empty;
-        }
+            if (Peek() == '{')
+            {
+                _i++;
+                MathRow group = ParseList('}');
+                Expect('}');
+                return group;
+            }
 
-        MathNode? atom = ParseCharacter();
-        return atom ?? MathRow.Empty;
+            if (Peek() == '\\')
+            {
+                MathNode? command = ParseCommand();
+                return command ?? MathRow.Empty;
+            }
+
+            MathNode? atom = ParseCharacter();
+            return atom ?? MathRow.Empty;
+        }
+        finally
+        {
+            _depth--;
+        }
     }
 
     private string ReadDelimiter()

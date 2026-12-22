@@ -37,13 +37,23 @@ public static class TabDrag
             return false;
         }
 
-        if (data.GetDataPresent(Format) && TryParsePayload(ToText(data.GetData(Format)), out path, out sourceHandle))
+        try
         {
-            return true;
-        }
+            if (data.GetDataPresent(Format) && TryParsePayload(ToText(data.GetData(Format)), out path, out sourceHandle))
+            {
+                return true;
+            }
 
-        return data.GetDataPresent(DataFormats.UnicodeText)
-            && TryParseText(ToText(data.GetData(DataFormats.UnicodeText)), out path, out sourceHandle);
+            return data.GetDataPresent(DataFormats.UnicodeText)
+                && TryParseText(ToText(data.GetData(DataFormats.UnicodeText)), out path, out sourceHandle);
+        }
+        catch (Exception)
+        {
+            // foreign OLE data can fail to materialise; treat it as "not our tab"
+            path = string.Empty;
+            sourceHandle = 0;
+            return false;
+        }
     }
 
     /// <summary>The custom format: <c>handle\npath</c>.</summary>

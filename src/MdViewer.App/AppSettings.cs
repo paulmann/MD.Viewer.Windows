@@ -134,7 +134,7 @@ public sealed class AppSettings
 
         try
         {
-            if (File.Exists(path))
+            if (File.Exists(path) && new FileInfo(path).Length <= 4 * 1024 * 1024)
             {
                 string json = File.ReadAllText(path);
                 AppSettings? loaded = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions);

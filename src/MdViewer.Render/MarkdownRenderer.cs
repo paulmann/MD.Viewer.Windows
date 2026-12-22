@@ -154,12 +154,19 @@ public sealed class MarkdownRenderer : IDisposable
     public void PaintSheet(Graphics g, RectangleF sheet, float scrollY, float paddingX)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.FillRectangle(new SolidBrush(_theme.Colors.Surface), sheet);
+        using (var surface = new SolidBrush(_theme.Colors.Surface))
+        {
+            g.FillRectangle(surface, sheet);
+        }
+
         GraphicsState state = g.Save();
         g.TranslateTransform(sheet.Left + paddingX, sheet.Top);
         PaintContent(g, scrollY);
         g.Restore(state);
     }
+
+    private const int MaxBitmapSide = 32_000;
+    private const long MaxBitmapPixels = 64_000_000;
 
     /// <summary>Renders the whole document to a bitmap (headless export / tests).</summary>
     public Bitmap RenderToBitmap(float width, int maxHeight = 0)
@@ -170,8 +177,14 @@ public sealed class MarkdownRenderer : IDisposable
         float contentWidth = MathF.Max(120f, width - padding * 2f);
         DocumentLayout layout = EnsureLayout(contentWidth)!;
 
+        int pixelWidth = (int)Math.Ceiling(width);
         int height = maxHeight > 0 ? maxHeight : (int)Math.Ceiling(layout.Height);
-        var bitmap = new Bitmap((int)Math.Ceiling(width), Math.Max(1, height), PixelFormat.Format32bppPArgb);
+        if (pixelWidth <= 0 || pixelWidth > MaxBitmapSide || height > MaxBitmapSide || (long)pixelWidth * Math.Max(1, height) > MaxBitmapPixels)
+        {
+            throw new InvalidOperationException($"The document is too large to render as one image ({pixelWidth}×{height}).");
+        }
+
+        var bitmap = new Bitmap(pixelWidth, Math.Max(1, height), PixelFormat.Format32bppPArgb);
         using (Graphics g = Graphics.FromImage(bitmap))
         {
             g.Clear(_theme.Colors.Surface);

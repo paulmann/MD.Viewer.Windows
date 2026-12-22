@@ -11,9 +11,17 @@ using MdViewer.Render.Theming;
 
 internal static partial class Program
 {
+    private const uint LoadLibrarySearchDefaultDirs = 0x00001000;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetDefaultDllDirectories(uint directoryFlags);
+
     [STAThread]
     private static int Main(string[] args)
     {
+        // Do not search the current directory for native DLLs when started from an untrusted folder.
+        SetDefaultDllDirectories(LoadLibrarySearchDefaultDirs);
         LaunchOptions options = LaunchOptions.Parse(args);
         L.Use(options.Language is null or "auto" ? null : options.Language);
         AppSettings.ConfigurePortable(options.Portable);

@@ -250,7 +250,8 @@ public sealed class ModeSwitcher : ChromeControl
             Color color = i == _selected ? Colors.Text : Colors.TextMuted;
             float width = Fonts.Measure(Items[i], font);
             float y = rect.Top + (rect.Height - Fonts.Metrics(font).LineSpacing) / 2f;
-            g.DrawString(Items[i], font, new SolidBrush(color), rect.Left + (rect.Width - width) / 2f, y);
+            using var labelBrush = new SolidBrush(color);
+            g.DrawString(Items[i], font, labelBrush, rect.Left + (rect.Width - width) / 2f, y);
         }
     }
 
@@ -448,7 +449,8 @@ public sealed class TabStrip : ChromeControl
             }
 
             float y = rect.Top + (rect.Height - Fonts.Metrics(font).LineSpacing) / 2f;
-            g.DrawString(title, font, new SolidBrush(textColor), rect.Left + S(14f), y);
+            using var titleBrush = new SolidBrush(textColor);
+            g.DrawString(title, font, titleBrush, rect.Left + S(14f), y);
 
             if (Tabs[i].Dirty)
             {
@@ -685,10 +687,12 @@ public sealed class OutlinePanel : ChromeControl
         // header
         Font titleFont = UiFont(13.2f, FontStyle.Bold);
         Font subFont = UiFont(11.2f);
-        g.DrawString(string.IsNullOrEmpty(_title) ? "DOCUMENT" : _title, titleFont, new SolidBrush(Colors.Text), S(16f), S(16f));
+        using var titleBrush = new SolidBrush(Colors.Text);
+        using var subBrush = new SolidBrush(Colors.TextFaint);
+        g.DrawString(string.IsNullOrEmpty(_title) ? "DOCUMENT" : _title, titleFont, titleBrush, S(16f), S(16f));
         if (!string.IsNullOrEmpty(_subtitle))
         {
-            g.DrawString(_subtitle, subFont, new SolidBrush(Colors.TextFaint), S(16f), S(36f));
+            g.DrawString(_subtitle, subFont, subBrush, S(16f), S(36f));
         }
 
         Font itemFont = UiFont(12.2f);
@@ -732,14 +736,15 @@ public sealed class OutlinePanel : ChromeControl
             }
 
             float textY = row.Top + (RowHeight - Fonts.Metrics(itemFont).LineSpacing) / 2f;
-            g.DrawString(text, itemFont, new SolidBrush(color), row.Left + S(10f) + indent, textY);
+            using var itemBrush = new SolidBrush(color);
+            g.DrawString(text, itemFont, itemBrush, row.Left + S(10f) + indent, textY);
 
             y += RowHeight;
         }
 
         if (_items.Count == 0)
         {
-            g.DrawString(L.T("empty.title"), subFont, new SolidBrush(Colors.TextFaint), S(18f), HeaderHeight + S(6f));
+            g.DrawString(L.T("empty.title"), subFont, subBrush, S(18f), HeaderHeight + S(6f));
         }
 
         // scroll thumb
@@ -987,7 +992,8 @@ public sealed class FindBar : ChromeControl
         Font font = UiFont(11.4f);
         float y = (ClientSize.Height - Fonts.Metrics(font).LineSpacing) / 2f;
         float countWidth = string.IsNullOrEmpty(_count) ? 0f : Fonts.Measure(_count, font);
-        g.DrawString(_count, font, new SolidBrush(Colors.TextFaint), ClientSize.Width - S(96f) - countWidth + S(50f), y);
+        using var countBrush = new SolidBrush(Colors.TextFaint);
+        g.DrawString(_count, font, countBrush, ClientSize.Width - S(96f) - countWidth + S(50f), y);
 
         DrawIcon(g, IconKind.ChevronUp, new RectangleF(ClientSize.Width - S(74f), (ClientSize.Height - S(16f)) / 2f, S(16f), S(16f)), Colors.TextMuted);
         DrawIcon(g, IconKind.ChevronDown, new RectangleF(ClientSize.Width - S(48f), (ClientSize.Height - S(16f)) / 2f, S(16f), S(16f)), Colors.TextMuted);

@@ -19,7 +19,12 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         "thead", "title", "tr", "track", "ul", "video", "audio", "svg", "picture", "source",
     ];
 
-    public Block[] Parse(string[] lines, int start, int end)
+    /// <summary>Container blocks stop recursing here so hostile nesting cannot overflow the stack.</summary>
+    private const int MaxNesting = 64;
+
+    public Block[] Parse(string[] lines, int start, int end) => Parse(lines, start, end, 0);
+
+    private Block[] Parse(string[] lines, int start, int end, int depth)
     {
         var blocks = new List<Block>();
         int i = start;
@@ -65,13 +70,13 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
-            if (TryBlockQuote(lines, ref i, end, out Block? quote))
+            if (depth < MaxNesting && TryBlockQuote(lines, ref i, end, depth, out Block? quote))
             {
                 blocks.Add(quote!);
                 continue;
             }
 
-            if (TryList(lines, ref i, end, out Block? list))
+            if (depth < MaxNesting && TryList(lines, ref i, end, depth, out Block? list))
             {
                 blocks.Add(list!);
                 continue;
@@ -466,7 +471,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // --------------------------------------------------------------- quotes
 
-    private bool TryBlockQuote(string[] lines, ref int i, int end, out Block? block)
+    private bool TryBlockQuote(string[] lines, ref int i, int end, int depth, out Block? block)
     {
         block = null;
         int indent = LeadingSpaces(lines[i]);
@@ -562,7 +567,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             }
         }
 
-        Block[] children = Parse([.. content], skip, content.Count);
+        Block[] children = Parse([.. content], skip, content.Count, depth + 1);
         block = kind == AlertKind.None
             ? new QuoteBlock { Children = children }
             : new AlertBlock { Kind = kind, Children = children };
@@ -574,7 +579,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // ---------------------------------------------------------------- lists
 
-    private bool TryList(string[] lines, ref int i, int end, out Block? block)
+    private bool TryList(string[] lines, ref int i, int end, int depth, out Block? block)
     {
         block = null;
         string line = lines[i];
@@ -699,7 +704,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 }
             }
 
-            Block[] children = Parse([.. content], 0, content.Count);
+            Block[] children = Parse([.. content], 0, content.Count, depth + 1);
             items.Add(new ListItem(task, children, itemStart + 1));
         }
 

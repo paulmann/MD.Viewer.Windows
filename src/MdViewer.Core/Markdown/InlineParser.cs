@@ -66,11 +66,36 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
     private static readonly char[] Escapable =
         ['!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~'];
 
+    /// <summary>Nested labels/emphasis stop recursing here (hostile documents cannot overflow the stack).</summary>
+    private const int MaxNesting = 64;
+
+    private int _depth;
+
     public Inline[] Parse(string text, int line = 0)
     {
         int index = 0;
         var nodes = ParseSequence(text, ref index, '\0', 0);
         return nodes.Count == 0 ? [] : nodes.ToArray();
+    }
+
+    private Inline[] ParseNested(string text)
+    {
+        if (_depth >= MaxNesting)
+        {
+            return text.Length == 0 ? [] : [new TextInline(text)];
+        }
+
+        _depth++;
+        try
+        {
+            int index = 0;
+            var nodes = ParseSequence(text, ref index, '\0', 0);
+            return nodes.Count == 0 ? [] : nodes.ToArray();
+        }
+        finally
+        {
+            _depth--;
+        }
     }
 
     private List<Inline> ParseSequence(string s, ref int i, char terminator, int runLength)
@@ -368,9 +393,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
 
         int innerStart = after;
         int innerEnd = close;
-        int innerIndex = innerStart;
-        var children = ParseSequence(s[..innerEnd], ref innerIndex, '\0', 0);
-        Inline[] kids = children.Count == 0 ? [] : children.ToArray();
+        Inline[] kids = ParseNested(s[innerStart..innerEnd]);
 
         result = use switch
         {
@@ -425,9 +448,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
             return false;
         }
 
-        int innerIndex = start;
-        var children = ParseSequence(s[..close], ref innerIndex, '\0', 0);
-        result = new StyledInline(style, children.Count == 0 ? [] : children.ToArray());
+        result = new StyledInline(style, ParseNested(s[start..close]));
         i = close + run;
         return true;
     }
@@ -746,12 +767,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         return null;
     }
 
-    private Inline[] ParseChildren(string text)
-    {
-        int index = 0;
-        var nodes = ParseSequence(text, ref index, '\0', 0);
-        return nodes.Count == 0 ? [] : nodes.ToArray();
-    }
+    private Inline[] ParseChildren(string text) => ParseNested(text);
 
     private static int FindClosingBracket(string s, int open)
     {
