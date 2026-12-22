@@ -27,6 +27,52 @@ public static class AuditFixesTests
         PathGuardTests();
         ParserLimitFixTests();
         ImageLimitFixTests();
+        SettingsFixTests();
+    }
+
+    private static void SettingsFixTests()
+    {
+        Harness.Suite("settings robustness");
+
+        Harness.Test("settings save is atomic", () =>
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "mdview-settings-atomic-" + Guid.NewGuid().ToString("N"));
+            string? previous = AppSettings.DirectoryOverride;
+            try
+            {
+                AppSettings.DirectoryOverride = dir;
+                var settings = AppSettings.Load();
+                settings.Theme = "dark";
+                settings.Save();
+                Harness.True(File.Exists(Path.Combine(dir, "settings.json")), "settings saved");
+                Harness.False(File.Exists(Path.Combine(dir, "settings.json.tmp")), "no temp file left");
+                Harness.Equal("dark", AppSettings.Load().Theme, "saved theme");
+            }
+            finally
+            {
+                AppSettings.DirectoryOverride = previous;
+                if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            }
+        });
+
+        Harness.Test("oversized settings ignored", () =>
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "mdview-settings-big-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string? previous = AppSettings.DirectoryOverride;
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "settings.json"), new string(' ', 1024 * 1024 + 1));
+                AppSettings.DirectoryOverride = dir;
+                AppSettings settings = AppSettings.Load();
+                Harness.Equal("auto", settings.Theme, "defaults returned");
+            }
+            finally
+            {
+                AppSettings.DirectoryOverride = previous;
+                Directory.Delete(dir, recursive: true);
+            }
+        });
     }
 
     private static void ImageLimitFixTests()

@@ -138,7 +138,7 @@ public sealed class AppSettings
 
         try
         {
-            if (File.Exists(path) && new FileInfo(path).Length <= 4 * 1024 * 1024)
+            if (File.Exists(path) && new FileInfo(path).Length <= 1024 * 1024)
             {
                 string json = File.ReadAllText(path);
                 AppSettings? loaded = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions);
@@ -166,15 +166,31 @@ public sealed class AppSettings
 
     public void Save()
     {
+        string temp = FilePath + ".tmp";
         try
         {
             System.IO.Directory.CreateDirectory(Directory);
             string json = JsonSerializer.Serialize(this, SerializerOptions);
-            MdViewer.Core.Text.TextFile.WriteAtomic(FilePath, System.Text.Encoding.UTF8.GetBytes(json));
+            File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
+            File.Move(temp, FilePath, overwrite: true);
         }
         catch
         {
             // ignore: preferences are a convenience, not a requirement
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temp))
+                {
+                    File.Delete(temp);
+                }
+            }
+            catch
+            {
+                // best-effort temp cleanup
+            }
         }
     }
 
