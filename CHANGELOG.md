@@ -8,6 +8,69 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Copy as Markdown / Copy as HTML** — two toolbar buttons (icons drawn in code), items in the new
+  **Edit** menu and the shortcuts `Ctrl+Shift+C` / `Ctrl+Shift+H` (both were free; the shortcut list
+  and both help arms updated). Markdown copies the open document's source text unchanged; HTML copies
+  the full standalone export from the same `HtmlExporter` AST path, now as **CF_HTML** (`DataObject`
+  with `TextDataFormat.Html`: `Version:0.9`, `StartHTML/EndHTML/StartFragment/EndFragment`, byte
+  offsets computed after fixed-width placeholders) plus the HTML as `UnicodeText` for text-only
+  receivers. Large documents are built off the UI thread. With no document the buttons are muted and
+  a toast explains why. `Edit → Copy as HTML fragment` copies body-only markup with CF_HTML and no
+  `<html>/<head>/styles` wrapper.
+- **Encodings** — byte-level detection on open: BOM (UTF-8, UTF-16 LE/BE), strict UTF-8 validation,
+  then Windows-1251 fallback; the status bar shows the real encoding (was a constant). `File →
+  Encoding → Reload as UTF-8 / UTF-16 / Windows-1251` overrides it, and `Ctrl+S` writes back in the
+  source encoding and BOM through an atomic temp-file replace. `--export` reads through the same
+  detector.
+- **Recent files** (`File → Recent`, up to ten, persisted, missing paths skipped silently, *Clear
+  list*), **navigation history** (`Alt+←` / `Alt+→`, menu items, depth 100, consecutive duplicates
+  collapse), **document statistics** (`View → Statistics…`: words, characters with/without spaces,
+  lines, headings, code blocks, images, reading time at 200 wpm) with a compact words · characters ·
+  reading summary in the status bar, **Open in external editor** (system `.md` association by default,
+  selectable command in the File menu, safe `ArgumentList` quoting, live reload picks up the save),
+  **`--portable`** (settings next to `mdview.exe`; `mdview.portable` marker enables it automatically;
+  `--diagnostics` names the source), **Copy file path / name** (menu plus clicking the status-bar
+  path), **Reload all tabs** (`Shift+F5`).
+- Tests: 193 → 242 checks; new suites for CF_HTML offsets, encodings, clipboard, navigation history,
+  statistics, recent files, external editor, portable mode, link/image policy, parser depth limits,
+  HTML escaping, CLI hardening and render limits.
+
+### Security
+
+- **Links from a document can no longer launch arbitrary programs.** `HandleLink` passed any
+  existing local target (including `file:` links and relative `.exe`/`.bat`/`.lnk` files) to
+  `Process.Start(UseShellExecute = true)`; UNC links could trigger an SMB connection. Web links are
+  now limited to `http`/`https`/`mailto`; local targets resolve through `LinkPolicy`, UNC/device
+  paths are refused, executables/scripts/installers are blocked, other local files reach the shell
+  only after an explicit confirmation; `.md`/`.txt` links still open as tabs.
+- **UNC images are refused** before GDI+ can open a network path (the offline guarantee), `file:`
+  image URLs are not loaded, and oversized `data:` images are rejected before base64 decoding.
+- **Parser recursion is capped** in `BlockParser` (containers), `InlineParser` (nested labels and
+  emphasis) and `MathParser` (TeX groups/commands) so hostile nesting cannot cause a stack overflow.
+- **Saves are atomic** (`TextFile.WriteAtomic`: sibling temp file, `Flush(true)`, replace) for
+  documents and the settings file; a crash mid-save can no longer truncate the document.
+- **Live reload captures its session** at event time and debounces, so switching tabs before the UI
+  callback can no longer reload the wrong document.
+- **Single-bitmap render limit** (32 000 px side / 64 M pixels) prevents OOM in PNG export and
+  printing; oversize requests fail with a normal error instead of allocating.
+- **CLI hardening**: non-finite numbers (`NaN`, `1e999`) are rejected for zoom/scroll, dev switch
+  counters and screenshot delay are capped, headless export catches I/O and size errors and returns
+  exit code 1 instead of an unhandled exception.
+- **OLE drag-and-drop** payloads from other processes are parsed inside a guard; malformed data no
+  longer throws out of `TabDrag.TryRead`/`OnDragDrop`.
+- `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` is called at start-up so the current
+  directory is not searched for native DLLs; the settings loader ignores files over 4 MB.
+- Undisposed `SolidBrush`/`Pen` objects in the always-painted chrome (`PaintToolbar`, `ToolStrip`
+  panels, `OutlinePanel`, `StatusBarView`, `FindBar`, `DocumentView` tooltip, `MarkdownRenderer.
+  PaintSheet`) are now disposed per paint.
+
+### Changed
+
+- The toolbar gained the two copy buttons; `File → Encoding`, `File → Recent`, `File → Copy file
+  path/name`, `File → Open in external editor` and `Shift+F5`; `View → Statistics…`; `Edit` submenu
+  now owns the copy commands. `README.md`/`README.ru.md`, `docs/CLI.md`, `docs/TESTING.md` and
+  `docs/ARCHITECTURE.md` updated in both languages.
+
 - **Formulas now speak the KaTeX/MathJax vocabulary** — the same commands a document written for
   either engine uses — while layout stays our own (no MathJax, no KaTeX, no web fonts, no network).
   * The symbol table grew from 110 to ~210 commands: Greek with variants, the full binary/relation/

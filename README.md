@@ -6,7 +6,7 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-193%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-242%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -39,8 +39,11 @@ light and dark mode without a single web asset.
 | **Width** | One-click 100 % · 75 % · 50 % of the pane; 100 % is measured after the outline, so a wide screen is used |
 | **Formulas** | TeX typeset by our own engine — fractions, roots, scripts, matrices, cases, big operators with limits, stretched fences |
 | **Export** | Standalone HTML, plain text, PNG, Markdown copy — and Print (`Ctrl+P`) |
-| **Command line** | File, mode, theme, zoom, width, line, anchor, print, export, screenshot |
-| **Live reload** | Watches the file on disk and reloads it when it changes |
+| **Copy** | Copy as Markdown (`Ctrl+Shift+C`) and as HTML (`Ctrl+Shift+H`, real CF_HTML for Word/Outlook), plus an HTML fragment without the page wrapper |
+| **Encodings** | Auto-detects UTF-8 (with or without BOM), UTF-16 LE/BE and Windows-1251; reload as another encoding; saves back in the source encoding and BOM |
+| **Navigation** | Recent files, back/forward (`Alt+←` / `Alt+→`), document statistics (words, characters, reading time) |
+| **Command line** | File, mode, theme, zoom, width, line, anchor, print, export, screenshot, `--portable` |
+| **Live reload** | Watches the file on disk and reloads it when it changes; reload all tabs (`Shift+F5`) |
 
 ![Rendered view, dark theme](docs/img/rendered-dark.png)
 
@@ -154,7 +157,9 @@ gracefully, is in **[docs/MARKDOWN.md](docs/MARKDOWN.md)**.
   `stateDiagram-v2`, `gantt` and `journey`; unsupported types fall back to a readable source card
   with a diagnostic
 * Images resolved relative to the document, captions from alt text, graceful placeholder when a
-  file is missing, click to open in the default viewer; links to other `.md` files open in a new tab
+  file is missing, click to open in the default viewer after a confirmation; links to other `.md`
+  files open in a new tab. Links to executables/scripts and UNC paths are refused (the viewer stays
+  offline)
 * Two-column tables double as a **glossary**: hovering a term in the body shows its definition
 * Optional typographic replacements (`--`, `---`, `...`) and a switch for single-newline breaks
 
@@ -189,23 +194,26 @@ mdview [file.md] [options]
 | `--print` | Open the print dialog |
 | `--lang ru\|en` | Interface language |
 | `--no-session` | Ignore the saved session |
+| `--portable` | Keep `settings.json` next to `mdview.exe` (also auto-enabled by a `mdview.portable` marker) |
 | `--reset-settings` | Restore defaults and exit |
-| `--diagnostics` | Print fonts, DPI, theme and settings path |
+| `--diagnostics` | Print fonts, DPI, theme, settings path and its source (profile or portable) |
 | `--screenshot <file>` | Capture the live window (development, see docs/TESTING.md) |
 | `--version`, `--help` | Version / this list |
 
-Exit codes: `0` success, `2` bad arguments or missing input.
+Exit codes: `0` success, `1` export failure (I/O or size limit), `2` bad arguments or missing input.
 
 ---
 
 ## Keyboard
 
 ```
-Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · F5 reload
+Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · F5 reload · Shift+F5 reload all tabs
 Ctrl+R rendered · Ctrl+U source · Ctrl+E editor · Ctrl+Shift+M cycle
 Ctrl+F find · F3 find again · Esc close find
 Ctrl+W close tab · Ctrl+T new tab · Ctrl+Tab next tab
 Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme
+Ctrl+Shift+C copy as Markdown · Ctrl+Shift+H copy as HTML
+Alt+Left / Alt+Right back / forward
 Ctrl+\ outline · Ctrl+Shift+P editor preview · Ctrl+P print · F1 shortcuts
 ```
 
@@ -242,7 +250,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 193 checks
+pwsh -File build/build.ps1 -Task test      # build + 242 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 

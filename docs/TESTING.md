@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-193 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+242 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -22,6 +22,20 @@ framework dependency.
 | `extras` | 19 | Emphasis corners, reference links, definition lists, typography, line breaks, glossary, images |
 | `glossary hover` | 3 | Term hit-testing on the real document view |
 | `print` | 2 | Pagination terminates and splits a long document |
+| `cf_html` | 4 | CF_HTML header offsets (full and fragment), byte offsets with Cyrillic, escaping |
+| `encodings` | 9 | BOM detection, strict UTF-8, Windows-1251 fallback, forced reload, roundtrip save |
+| `copy` | 4 | Clipboard content for Markdown/HTML/fragment, refusal without a document |
+| `navigation history` | 4 | Collapse, depth limit, forward-branch truncation, back/forward over files |
+| `statistics` | 3 | Words, characters, headings/code/images, reading time, form integration |
+| `recent files` | 2 | Ordering, dedupe, ten-item cap, missing paths skipped |
+| `external editor` | 2 | System association and safe single-argument command start |
+| `portable` | 2 | `--portable` settings folder and corrupt settings fallback |
+| `link policy` | 5 | Web schemes, relative resolution, UNC/file-URI refusal, dangerous extensions |
+| `parser depth limits` | 4 | Deep blockquotes, brackets, emphasis and TeX fractions never overflow |
+| `image policy` | 3 | UNC/file images refused, oversized data URI refused |
+| `html escaping` | 3 | Front matter/title/attribute escaping, dangerous URL schemes stripped |
+| `cli hardening` | 3 | Non-finite numbers, overflows, `--portable` parsing |
+| `render limits` | 1 | Absurd bitmap width is refused instead of allocated |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift
 silently from the code.

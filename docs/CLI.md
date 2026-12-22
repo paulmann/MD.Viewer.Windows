@@ -57,8 +57,9 @@ Everything is optional. With no arguments the last session is restored (up to ei
 | `--watch` / `--no-watch` | Reload when the file changes on disk |
 | `--lang <ru\|en>` | Interface language; default follows the OS |
 | `--no-session` | Ignore the saved session |
+| `--portable` | Keep `settings.json` next to `mdview.exe`; a `mdview.portable` marker file next to the exe enables the same mode automatically |
 | `--reset-settings` | Restore defaults and exit |
-| `--diagnostics` | Print version, runtime, fonts, DPI, theme and settings path |
+| `--diagnostics` | Print version, runtime, fonts, DPI, theme, settings path and whether the settings come from the user profile or portable mode |
 | `--version`, `-v` | Print the version |
 | `--help`, `-h`, `-?` | Print this reference |
 
@@ -67,6 +68,7 @@ Everything is optional. With no arguments the last session is restored (up to ei
 | Code | Meaning |
 | --- | --- |
 | `0` | Success (including GUI runs and exports) |
+| `1` | Export failed (I/O error or render size limit) |
 | `2` | Bad argument, unknown option, or missing input file |
 
 ## Notes
@@ -76,5 +78,10 @@ Everything is optional. With no arguments the last session is restored (up to ei
 * A GUI process does not block PowerShell's `&`, so use `Start-Process -Wait` in scripts when the
   next step depends on the window being closed.
 * Unknown options and impossible values are reported and the help text is printed; the app never
-  starts with a silently wrong configuration.
+  starts with a silently wrong configuration. Non-finite numbers (`NaN`, `1e999`) are rejected.
+* Reading uses the same byte-level detection as the window: BOM (UTF-8 / UTF-16 LE / UTF-16 BE),
+  strict UTF-8, then Windows-1251. `--export md` writes the decoded source text as UTF-8.
+* Exit code `1` means the input was readable but the export target could not be written or the
+  document exceeds the single-bitmap render limit (previously such errors ended in an unhandled
+  exception).
 

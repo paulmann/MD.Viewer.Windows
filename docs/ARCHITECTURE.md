@@ -29,7 +29,10 @@ changes it for the screen, the printer and the exporter at the same time.
 | `SyntaxHighlighter` | Line tokenizer + language families, stateful for block comments and multi-line strings |
 | `MermaidFlowchart` | Flowchart subset parser: nodes, shapes, edges, labels |
 | `MathParser`, `MathSymbols`, `MathNode` | TeX reader: fractions, roots, scripts, fences, matrices, accents, operators; never throws, unreadable input becomes a node that prints itself |
-| `HtmlExporter` | Self-contained HTML with embedded CSS and token classes |
+| `HtmlExporter` | Self-contained HTML with embedded CSS and token classes; `ToHtmlFragment` for body-only copy |
+| `CfHtml` | Windows "HTML Format" clipboard header/offsets (full document and fragment) |
+| `TextFile` | Byte-level detection (BOM, strict UTF-8, Windows-1251), encode and atomic save |
+| `DocumentStatistics` | Words, characters, lines, headings/code/images, reading time from the AST |
 | `PlainTextExporter` | Structure-preserving plain text (copy, export) |
 
 ### `MdViewer.Render` — layout and paint
@@ -79,7 +82,13 @@ background tasks, so there is no document state that can be observed half-update
 
 ## Security posture
 
-* No network client exists in the app.
+* No network client exists in the app; UNC image paths are refused before GDI+ can open SMB.
 * Raw HTML is never parsed or executed; it is displayed as escaped text.
 * `javascript:`/`vbscript:`/`data:text/html` links are stripped at parse time.
-* External links open in the default browser through the shell, after the user clicks them.
+* Web links are limited to `http`, `https` and `mailto`; local targets resolve against the
+  document folder, executables/scripts are blocked, UNC paths are refused, and other local files
+  go through the shell only after the user confirms.
+* Saves are atomic (sibling temp file + replace) in the document's encoding and BOM; the settings
+  file is written the same way.
+* Parser nesting is capped (block containers, inline labels/emphasis, TeX groups) and single-bitmap
+  rendering has a size limit so a hostile document cannot overflow the stack or exhaust memory.
