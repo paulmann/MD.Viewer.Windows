@@ -64,6 +64,9 @@ public sealed class LaunchOptions
 
     public bool NoSession { get; set; }
 
+    /// <summary>Keep settings and session next to mdview.exe (also enabled by the marker file).</summary>
+    public bool Portable { get; set; }
+
     public bool ResetSettings { get; set; }
 
     public bool Help { get; set; }
@@ -319,6 +322,10 @@ public sealed class LaunchOptions
                     options.NoSession = true;
                     break;
 
+                case "--portable":
+                    options.Portable = true;
+                    break;
+
                 case "--reset-settings":
                     options.ResetSettings = true;
                     break;
@@ -332,7 +339,7 @@ public sealed class LaunchOptions
                     break;
 
                 case "--theme-clicks":
-                    if (int.TryParse(NextValue(), out int themeClicks) && themeClicks >= 0)
+                    if (int.TryParse(NextValue(), out int themeClicks) && themeClicks is >= 0 and <= 1000)
                     {
                         options.ThemeClicks = themeClicks;
                     }
@@ -340,7 +347,7 @@ public sealed class LaunchOptions
                     break;
 
                 case "--width-clicks":
-                    if (int.TryParse(NextValue(), out int widthClicks) && widthClicks >= 0)
+                    if (int.TryParse(NextValue(), out int widthClicks) && widthClicks is >= 0 and <= 1000)
                     {
                         options.WidthClicks = widthClicks;
                     }
@@ -365,7 +372,7 @@ public sealed class LaunchOptions
                 }
 
                 case "--scroll":
-                    if (float.TryParse(NextValue(), NumberStyles.Float, CultureInfo.InvariantCulture, out float scrollPixels))
+                    if (float.TryParse(NextValue(), NumberStyles.Float, CultureInfo.InvariantCulture, out float scrollPixels) && float.IsFinite(scrollPixels))
                     {
                         options.ScrollPixels = scrollPixels;
                     }
@@ -389,7 +396,7 @@ public sealed class LaunchOptions
                     break;
 
                 case "--screenshot-delay":
-                    if (int.TryParse(NextValue(), out int delay) && delay >= 0)
+                    if (int.TryParse(NextValue(), out int delay) && delay is >= 0 and <= 60000)
                     {
                         options.ScreenshotDelay = delay;
                     }
@@ -431,13 +438,13 @@ public sealed class LaunchOptions
         if (text.StartsWith('+') || text.StartsWith('-'))
         {
             // relative zoom: handled by the caller relative to the saved value
-            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float delta))
+            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float delta) && float.IsFinite(delta))
             {
                 return 1f + delta / (percent ? 100f : 1f);
             }
         }
 
-        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) || !float.IsFinite(parsed))
         {
             options.Errors.Add($"bad zoom '{value}'");
             return null;
@@ -484,6 +491,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --watch                        reload the file when it changes on disk");
         sb.AppendLine("  --lang <ru|en>                 interface language");
         sb.AppendLine("  --no-session                   ignore the saved session");
+        sb.AppendLine("  --portable                     settings next to mdview.exe (marker: mdview.portable)");
         sb.AppendLine("  --reset-settings               restore defaults and exit");
         sb.AppendLine("  --diagnostics                  print environment information");
         sb.AppendLine("  --version, --help");

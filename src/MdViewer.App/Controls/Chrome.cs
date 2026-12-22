@@ -64,6 +64,9 @@ public sealed class ToolButton : ChromeControl
 
     public bool ShowHoverBackground { get; set; } = true;
 
+    /// <summary>False paints the button muted; the owner still receives the click (to show a hint).</summary>
+    public bool Available { get; set; } = true;
+
     public string? ToolTipText { get; set; }
 
     public float IconSize { get; set; } = 16f;
@@ -92,14 +95,14 @@ public sealed class ToolButton : ChromeControl
         float height = MathF.Min(ClientSize.Height, S(32f));
         var rect = new RectangleF(0, (ClientSize.Height - height) / 2f, ClientSize.Width, height);
 
-        if (ShowHoverBackground && (_hover || Active))
+        if (ShowHoverBackground && Available && (_hover || Active))
         {
             using var path = RoundRect(rect, S(8f));
             using var brush = new SolidBrush(Active ? Colors.AccentSoft : _pressed ? Colors.Border : Colors.Hover);
             g.FillPath(brush, path);
         }
 
-        Color color = Active ? Colors.Accent : Colors.TextMuted;
+        Color color = !Available ? Colors.TextFaint : Active ? Colors.Accent : Colors.TextMuted;
         float iconBox = S(IconSize);
         float x = string.IsNullOrEmpty(Label) ? (ClientSize.Width - iconBox) / 2f : S(12f);
         DrawIcon(g, Icon, new RectangleF(x, (ClientSize.Height - iconBox) / 2f, iconBox, iconBox), color);
@@ -811,6 +814,10 @@ public sealed class StatusBarView : ChromeControl
         TabStop = false;
     }
 
+    public bool LeftClickable { get; set; }
+
+    public event EventHandler? LeftClicked;
+
     public void Set(string left, string middle, string right, string zoom)
     {
         _left = left;
@@ -836,21 +843,63 @@ public sealed class StatusBarView : ChromeControl
         Font font = UiFont(11.2f);
         float y = (ClientSize.Height - Fonts.Metrics(font).LineSpacing) / 2f;
 
-        g.DrawString(_left, font, new SolidBrush(Colors.TextMuted), S(14f), y);
-        if (!string.IsNullOrEmpty(_middle))
-        {
-            float width = Fonts.Measure(_middle, font);
-            g.DrawString(_middle, font, new SolidBrush(Colors.TextFaint), (ClientSize.Width - width) / 2f, y);
-        }
-
-        if (!string.IsNullOrEmpty(_right))
-        {
-            float width = Fonts.Measure(_right, font);
-            g.DrawString(_right, font, new SolidBrush(Colors.TextFaint), ClientSize.Width - width - S(52f), y);
-        }
-
         float zoomWidth = Fonts.Measure(_zoom, font);
-        g.DrawString(_zoom, font, new SolidBrush(Colors.TextMuted), ClientSize.Width - zoomWidth - S(14f), y);
+        float rightWidth = string.IsNullOrEmpty(_right) ? 0f : Fonts.Measure(_right, font);
+        float middleWidth = string.IsNullOrEmpty(_middle) ? 0f : Fonts.Measure(_middle, font);
+        float rightStart = ClientSize.Width - rightWidth - S(52f);
+        float middleStart = (ClientSize.Width - middleWidth) / 2f;
+        float leftLimit = MathF.Max(S(80f), MathF.Min(rightStart, middleStart) - S(16f));
+        string left = Fit(_left, font, leftLimit - S(14f));
+
+        using (var leftBrush = new SolidBrush(Colors.TextMuted))
+        using (var faintBrush = new SolidBrush(Colors.TextFaint))
+        {
+            g.DrawString(left, font, leftBrush, S(14f), y);
+            if (!string.IsNullOrEmpty(_middle))
+            {
+                g.DrawString(_middle, font, faintBrush, middleStart, y);
+            }
+
+            if (!string.IsNullOrEmpty(_right))
+            {
+                g.DrawString(_right, font, faintBrush, rightStart, y);
+            }
+
+            g.DrawString(_zoom, font, leftBrush, ClientSize.Width - zoomWidth - S(14f), y);
+        }
+    }
+
+    private string Fit(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || Fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && Fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (LeftClickable && e.X < ClientSize.Width / 3)
+        {
+            LeftClicked?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        base.OnMouseDown(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        Cursor = LeftClickable && e.X < ClientSize.Width / 3 ? Cursors.Hand : Cursors.Default;
+        base.OnMouseMove(e);
     }
 }
 

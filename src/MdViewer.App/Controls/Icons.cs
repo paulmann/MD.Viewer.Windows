@@ -19,6 +19,8 @@ public enum IconKind
     Text,
     Print,
     Copy,
+    CopyMarkdown,
+    CopyHtml,
     Refresh,
     More,
     Minus,
@@ -164,6 +166,57 @@ internal static class Icons
                         new PointF(x + w * 0.4f, y + h * 0.72f),
                         new PointF(x + w * 0.8f, y + h * 0.72f),
                         new PointF(x + w * 0.8f, y + h * 0.36f),
+                    ]);
+                    break;
+
+                case IconKind.CopyMarkdown:
+                    // sheet with a folded corner and an "M"
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.24f, y + h * 0.84f),
+                        new PointF(x + w * 0.24f, y + h * 0.16f),
+                        new PointF(x + w * 0.58f, y + h * 0.16f),
+                        new PointF(x + w * 0.76f, y + h * 0.34f),
+                        new PointF(x + w * 0.76f, y + h * 0.84f),
+                        new PointF(x + w * 0.24f, y + h * 0.84f),
+                    ]);
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.58f, y + h * 0.16f),
+                        new PointF(x + w * 0.58f, y + h * 0.34f),
+                        new PointF(x + w * 0.76f, y + h * 0.34f),
+                    ]);
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.34f, y + h * 0.68f),
+                        new PointF(x + w * 0.34f, y + h * 0.46f),
+                        new PointF(x + w * 0.44f, y + h * 0.57f),
+                        new PointF(x + w * 0.54f, y + h * 0.46f),
+                        new PointF(x + w * 0.54f, y + h * 0.68f),
+                    ]);
+                    break;
+
+                case IconKind.CopyHtml:
+                    // sheet with a folded corner and angle brackets
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.24f, y + h * 0.84f),
+                        new PointF(x + w * 0.24f, y + h * 0.16f),
+                        new PointF(x + w * 0.58f, y + h * 0.16f),
+                        new PointF(x + w * 0.76f, y + h * 0.34f),
+                        new PointF(x + w * 0.76f, y + h * 0.84f),
+                        new PointF(x + w * 0.24f, y + h * 0.84f),
+                    ]);
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.58f, y + h * 0.16f),
+                        new PointF(x + w * 0.58f, y + h * 0.34f),
+                        new PointF(x + w * 0.76f, y + h * 0.34f),
+                    ]);
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.48f, y + h * 0.46f),
+                        new PointF(x + w * 0.36f, y + h * 0.57f),
+                        new PointF(x + w * 0.48f, y + h * 0.68f),
+                    ]);
+                    g.DrawLines(pen, [
+                        new PointF(x + w * 0.60f, y + h * 0.46f),
+                        new PointF(x + w * 0.72f, y + h * 0.57f),
+                        new PointF(x + w * 0.60f, y + h * 0.68f),
                     ]);
                     break;
 

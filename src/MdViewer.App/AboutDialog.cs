@@ -368,7 +368,7 @@ internal static class Diagnostics
         sb.AppendLine("Display font: " + fonts.DisplayFamily);
         sb.AppendLine("Mono font   : " + fonts.MonoFamily);
         sb.AppendLine("Serif font  : " + fonts.SerifFamily);
-        sb.AppendLine("Settings    : " + AppSettings.SettingsDirectory);
+        sb.AppendLine("Settings    : " + AppSettings.SettingsDirectory + "  (" + AppSettings.SettingsSource + ")");
         sb.AppendLine("Emoji codes : " + MdViewer.Core.Markdown.Emoji.Count);
         return sb.ToString();
     }

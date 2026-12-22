@@ -46,6 +46,9 @@ public sealed class AppSettings
 
     public string Language { get; set; } = "auto";
 
+    /// <summary>Empty means the system .md association; otherwise an executable path.</summary>
+    public string ExternalEditor { get; set; } = string.Empty;
+
     public int WindowX { get; set; } = int.MinValue;
 
     public int WindowY { get; set; } = int.MinValue;
@@ -70,6 +73,39 @@ public sealed class AppSettings
 
     /// <summary>Test hook: keeps integration runs out of the real profile.</summary>
     public static string? DirectoryOverride { get; set; }
+
+    /// <summary>Marker file next to mdview.exe that switches the portable mode on automatically.</summary>
+    public const string PortableMarkerName = "mdview.portable";
+
+    public static bool Portable { get; private set; }
+
+    /// <summary>Where the settings actually come from (shown by <c>--diagnostics</c>).</summary>
+    public static string SettingsSource { get; private set; } = "user profile";
+
+    public static string PortableMarkerPath => Path.Combine(AppContext.BaseDirectory, PortableMarkerName);
+
+    /// <summary>
+    /// <c>--portable</c> or a marker file beside the executable keeps settings.json next to the exe.
+    /// Never touches the user profile in that case.
+    /// </summary>
+    public static void ConfigurePortable(bool force)
+    {
+        Portable = false;
+        DirectoryOverride = null;
+        SettingsSource = "user profile";
+        if (force)
+        {
+            Portable = true;
+            DirectoryOverride = AppContext.BaseDirectory;
+            SettingsSource = "portable (--portable)";
+        }
+        else if (File.Exists(PortableMarkerPath))
+        {
+            Portable = true;
+            DirectoryOverride = AppContext.BaseDirectory;
+            SettingsSource = "portable (marker)";
+        }
+    }
 
     public static string SettingsDirectory
     {
@@ -129,7 +165,8 @@ public sealed class AppSettings
         try
         {
             System.IO.Directory.CreateDirectory(Directory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, SerializerOptions));
+            string json = JsonSerializer.Serialize(this, SerializerOptions);
+            MdViewer.Core.Text.TextFile.WriteAtomic(FilePath, System.Text.Encoding.UTF8.GetBytes(json));
         }
         catch
         {
@@ -141,7 +178,7 @@ public sealed class AppSettings
     {
         Recent.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
         Recent.Insert(0, path);
-        while (Recent.Count > 12)
+        while (Recent.Count > RecentFiles.Max)
         {
             Recent.RemoveAt(Recent.Count - 1);
         }
@@ -167,6 +204,7 @@ public sealed class AppSettings
         EditorPreview = false;
         RememberMode = false;
         Watch = true;
+        ExternalEditor = string.Empty;
         Recent.Clear();
         Session.Clear();
         LastFile = null;

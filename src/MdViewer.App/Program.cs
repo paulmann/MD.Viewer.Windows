@@ -16,6 +16,7 @@ internal static partial class Program
     {
         LaunchOptions options = LaunchOptions.Parse(args);
         L.Use(options.Language is null or "auto" ? null : options.Language);
+        AppSettings.ConfigurePortable(options.Portable);
 
         if (options.Help || options.Errors.Count > 0)
         {
@@ -297,7 +298,17 @@ internal static partial class Program
             return 2;
         }
 
-        string text = File.ReadAllText(source);
+        string text;
+        try
+        {
+            text = MdViewer.Core.Text.TextFile.Read(source).Text;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"error: cannot read {source}: {ex.Message}");
+            return 2;
+        }
+
         MarkdownDocument document = new MarkdownParser().Parse(text, MarkdownOptions.Default, source);
 
         string output = options.ExportPath ?? Path.ChangeExtension(source, format switch
@@ -309,33 +320,41 @@ internal static partial class Program
         });
 
         Theme theme = ThemeCatalog.Resolve(options.Theme?.ToString().ToLowerInvariant() ?? "light").WithScale(options.Zoom ?? 1f);
-        switch (format)
+        try
         {
-            case "html":
-                File.WriteAllText(output, HtmlExporter.ToHtml(document));
-                break;
-
-            case "text" or "txt" or "plain":
-                File.WriteAllText(output, PlainTextExporter.ToText(document));
-                break;
-
-            case "png":
+            switch (format)
             {
-                using var renderer = new MarkdownRenderer(theme, 1f);
-                renderer.SetDocument(document);
-                float width = (options.ReadingWidth is float w ? w : 720f) + 2f * 56f;
-                using Bitmap bitmap = renderer.RenderToBitmap(width);
-                bitmap.Save(output, ImageFormat.Png);
-                break;
+                case "html":
+                    File.WriteAllText(output, HtmlExporter.ToHtml(document));
+                    break;
+
+                case "text" or "txt" or "plain":
+                    File.WriteAllText(output, PlainTextExporter.ToText(document));
+                    break;
+
+                case "png":
+                {
+                    using var renderer = new MarkdownRenderer(theme, 1f);
+                    renderer.SetDocument(document);
+                    float width = (options.ReadingWidth is float w ? w : 720f) + 2f * 56f;
+                    using Bitmap bitmap = renderer.RenderToBitmap(width);
+                    bitmap.Save(output, ImageFormat.Png);
+                    break;
+                }
+
+                case "md" or "markdown":
+                    File.WriteAllText(output, text);
+                    break;
+
+                default:
+                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | md)");
+                    return 2;
             }
-
-            case "md" or "markdown":
-                File.WriteAllText(output, document.Source.Text);
-                break;
-
-            default:
-                Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | md)");
-                return 2;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"error: export failed: {ex.Message}");
+            return 1;
         }
 
         Console.WriteLine($"{format}: {output} ({new FileInfo(output).Length} bytes)");

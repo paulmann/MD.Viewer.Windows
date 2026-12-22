@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using MdViewer.App.Controls;
 using MdViewer.Core.Markdown;
+using MdViewer.Core.Text;
 using MdViewer.Render;
 using MdViewer.Render.Layout;
 using MdViewer.Render.Text;
@@ -16,13 +17,23 @@ namespace MdViewer.App;
 /// <summary>One open document and its per-view state.</summary>
 public sealed class Session
 {
+    public int Id { get; init; }
+
     public string? Path { get; set; }
 
     public string Text { get; set; } = string.Empty;
 
     public bool Dirty { get; set; }
 
+    public TextEncodingKind Encoding { get; set; } = TextEncodingKind.Utf8;
+
+    public string EncodingLabel => TextFile.DisplayName(Encoding);
+
     public MarkdownDocument? Document { get; set; }
+
+    public DocumentStatistics? Statistics { get; set; }
+
+    public DocumentStatistics? LiveStatistics { get; set; }
 
     public float ScrollY { get; set; }
 
@@ -44,11 +55,19 @@ public sealed class MainForm : Form
     private readonly MarkdownRenderer _renderer;
     private readonly System.Windows.Forms.Timer _previewTimer;
     private readonly System.Windows.Forms.Timer _toastTimer;
+    private readonly System.Windows.Forms.Timer _statsTimer;
+    private readonly System.Windows.Forms.Timer _watchTimer;
+    private readonly NavigationHistory _history = new();
+    private int _nextSessionId;
+    private bool _navigatingHistory;
+    private Session? _pendingReload;
 
     private readonly Panel _toolbar;
     private readonly ToolButton _btnOutline;
     private readonly ToolButton _btnOpen;
     private readonly ToolButton _btnSave;
+    private readonly ToolButton _btnCopyMd;
+    private readonly ToolButton _btnCopyHtml;
     private readonly ToolButton _btnSearch;
     private readonly ToolButton _btnZoomOut;
     private readonly ToolButton _btnZoomIn;
@@ -128,6 +147,8 @@ public sealed class MainForm : Form
         _btnOutline = NewButton(IconKind.Outline, L.T("menu.outline"), () => ToggleOutline());
         _btnOpen = NewButton(IconKind.Folder, L.T("menu.open"), OpenFileDialog);
         _btnSave = NewButton(IconKind.Save, L.T("menu.save"), () => SaveActive(false));
+        _btnCopyMd = NewButton(IconKind.CopyMarkdown, L.T("menu.copyMarkdown.tip"), () => CopyAsMarkdown());
+        _btnCopyHtml = NewButton(IconKind.CopyHtml, L.T("menu.copyHtml.tip"), () => CopyHtml());
         _btnSearch = NewButton(IconKind.Search, L.T("find.placeholder"), () => ShowFind());
         _btnZoomOut = NewButton(IconKind.Minus, L.T("menu.zoomOut"), () => SetZoom(_theme.Scale - 0.1f));
         _btnZoomIn = NewButton(IconKind.Plus, L.T("menu.zoomIn"), () => SetZoom(_theme.Scale + 0.1f));
@@ -197,6 +218,31 @@ public sealed class MainForm : Form
             UpdateStatus();
         };
 
+        _statsTimer = new System.Windows.Forms.Timer { Interval = 220 };
+        _statsTimer.Tick += (_, _) =>
+        {
+            _statsTimer.Stop();
+            if (_active is not null)
+            {
+                _active.LiveStatistics = DocumentStatistics.FromText(_active.Text, _active.Document);
+                UpdateStatus();
+            }
+        };
+
+        _watchTimer = new System.Windows.Forms.Timer { Interval = 180 };
+        _watchTimer.Tick += (_, _) =>
+        {
+            _watchTimer.Stop();
+            Session? target = _pendingReload;
+            _pendingReload = null;
+            if (target is not null && _sessions.Contains(target))
+            {
+                ReloadSession(target, forced: null, showToast: ReferenceEquals(target, _active));
+            }
+        };
+
+        _status.LeftClicked += (_, _) => CopyFilePath();
+
         Controls.AddRange([_toolbar, _tabs, _outline, _view, _editor, _find, _status]);
 
         _uiReady = true;
@@ -209,6 +255,22 @@ public sealed class MainForm : Form
     }
 
     public int SessionCount => _sessions.Count;
+
+    public string? ActivePath => _active?.Path;
+
+    public string ActiveEncoding => _active?.EncodingLabel ?? string.Empty;
+
+    public string ActiveText => _active?.Text ?? string.Empty;
+
+    public MarkdownDocument? ActiveDocument => _active?.Document;
+
+    public string? LastToast => _toast;
+
+    /// <summary>Test hook: saves the active document through the normal Ctrl+S path.</summary>
+    public bool SaveActiveDocument() => SaveActive(false);
+
+    /// <summary>Test hook: reloads the active document with a forced encoding (menu action).</summary>
+    public void ReloadActiveAs(TextEncodingKind kind) => ReloadWithEncoding(kind);
 
     /// <summary>Live tab pills (development / tests).</summary>
     public int TabCount => _tabs.Tabs.Count;
@@ -336,6 +398,8 @@ public sealed class MainForm : Form
         Place(_btnOutline);
         Place(_btnOpen);
         Place(_btnSave);
+        Place(_btnCopyMd);
+        Place(_btnCopyHtml);
 
         Size modesSize = _modes.GetPreferredSize(Size.Empty);
         _modes.Bounds = new Rectangle(0, 0, modesSize.Width + (int)(6 * dpi), (int)(34 * dpi));
@@ -386,21 +450,24 @@ public sealed class MainForm : Form
             ActivateSession(_sessions.IndexOf(existing));
             if (anchor is not null)
             {
-                NavigateToAnchor(anchor);
+                NavigateToAnchor(anchor, record: false);
             }
 
             if (line is int lineNumber)
             {
-                GoToLine(lineNumber);
+                GoToLine(lineNumber, record: false);
             }
 
+            RecordNavigation(new NavEntry(existing.Id, anchor, line));
             return;
         }
 
-        var session = new Session { Path = fullPath };
+        var session = new Session { Id = ++_nextSessionId, Path = fullPath };
         try
         {
-            session.Text = File.ReadAllText(fullPath);
+            TextFileContent content = TextFile.Read(fullPath);
+            session.Text = content.Text;
+            session.Encoding = content.Encoding;
         }
         catch (Exception ex)
         {
@@ -409,6 +476,7 @@ public sealed class MainForm : Form
         }
 
         session.Document = Parse(session.Text, fullPath);
+        UpdateStatistics(session);
         session.PendingAnchor = anchor;
         _sessions.Add(session);
         _settings.AddRecent(fullPath);
@@ -421,16 +489,26 @@ public sealed class MainForm : Form
 
         if (line is int target)
         {
-            GoToLine(target);
+            GoToLine(target, record: false);
         }
+
+        RecordNavigation(new NavEntry(session.Id, anchor, line));
     }
 
     public void OpenUntitled(string? initialText = null, string? suggestedName = null)
     {
-        var session = new Session { Path = null, Text = initialText ?? string.Empty };
+        var session = new Session { Id = ++_nextSessionId, Path = null, Text = initialText ?? string.Empty };
         session.Document = Parse(session.Text, null);
+        UpdateStatistics(session);
         _sessions.Add(session);
         ActivateSession(_sessions.Count - 1);
+        RecordNavigation(new NavEntry(session.Id));
+    }
+
+    private static void UpdateStatistics(Session session)
+    {
+        session.Statistics = session.Document is null ? null : DocumentStatistics.FromDocument(session.Document);
+        session.LiveStatistics = null;
     }
 
     private MarkdownOptions ParseOptions() => new()
@@ -495,17 +573,20 @@ public sealed class MainForm : Form
 
     private void SyncGlossary() => _view.SetGlossary(_active?.Document?.Glossary ?? new Dictionary<string, string>());
 
+    private static DocumentStatistics EffectiveStats(Session session) =>
+        session.LiveStatistics
+        ?? session.Statistics
+        ?? (session.Document is null ? DocumentStatistics.FromText(session.Text) : DocumentStatistics.FromDocument(session.Document));
+
     private string Stats(Session session)
     {
-        MarkdownDocument? document = session.Document;
-        if (document is null)
-        {
-            return string.Empty;
-        }
-
-        return string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("status.words"), document.WordCount)
+        DocumentStatistics stats = EffectiveStats(session);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        return string.Format(culture, L.T("status.words"), stats.Words)
             + " · "
-            + string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("status.reading"), Math.Max(1, (int)Math.Round(document.ReadingTime.TotalMinutes)));
+            + string.Format(culture, L.T("status.chars"), stats.Characters)
+            + " · "
+            + string.Format(culture, L.T("status.reading"), stats.ReadingMinutes);
     }
 
     private void UpdateTabs()
@@ -578,6 +659,8 @@ public sealed class MainForm : Form
         }
 
         UpdateStatus();
+        _statsTimer.Stop();
+        _statsTimer.Start();
 
         if (_mode == ViewMode.Editor && _previewVisible)
         {
@@ -595,12 +678,14 @@ public sealed class MainForm : Form
 
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
+        UpdateStatistics(_active);
         _renderer.SetDocument(_active.Document);
         _view.RebindLayout();
         _view.ScrollTo(scroll, animate: false);
         _outline.SetDocument(_active.Document);
         _outline.SetHeader(_active.Title, Stats(_active));
         SyncGlossary();
+        UpdateStatus();
     }
 
     private bool SaveActive(bool saveAs)
@@ -631,7 +716,7 @@ public sealed class MainForm : Form
 
         try
         {
-            File.WriteAllText(path, _editor.Text);
+            TextFile.Save(path, _editor.Text, _active.Encoding);
         }
         catch (Exception ex)
         {
@@ -643,6 +728,7 @@ public sealed class MainForm : Form
         _active.Text = _editor.Text;
         _active.Dirty = false;
         _active.Document = Parse(_active.Text, path);
+        UpdateStatistics(_active);
         _renderer.SetDocument(_active.Document);
         _view.RebindLayout();
         _settings.AddRecent(path);
@@ -899,6 +985,7 @@ public sealed class MainForm : Form
         if (mode == ViewMode.Rendered && _active is not null)
         {
             _active.Document = Parse(_active.Text, _active.Path);
+            UpdateStatistics(_active);
             _renderer.SetDocument(_active.Document);
             _view.RebindLayout();
             _outline.SetDocument(_active.Document);
@@ -1042,7 +1129,7 @@ public sealed class MainForm : Form
         _find.ApplyTheme(_theme, _renderer.Fonts);
         _modes.ApplyTheme(_theme, _renderer.Fonts);
 
-        foreach (ToolButton button in new[] { _btnOutline, _btnOpen, _btnSave, _btnSearch, _btnWidth, _btnZoomIn, _btnZoomOut, _btnTheme, _btnMore })
+        foreach (ToolButton button in new[] { _btnOutline, _btnOpen, _btnSave, _btnCopyMd, _btnCopyHtml, _btnSearch, _btnWidth, _btnZoomIn, _btnZoomOut, _btnTheme, _btnMore })
         {
             button.ApplyTheme(_theme, _renderer.Fonts);
         }
@@ -1087,7 +1174,7 @@ public sealed class MainForm : Form
 
     // -------------------------------------------------------------- navigation
 
-    private void NavigateToAnchor(string id)
+    private void NavigateToAnchor(string id, bool record = true)
     {
         if (id.Length == 0)
         {
@@ -1097,14 +1184,18 @@ public sealed class MainForm : Form
         if (_mode == ViewMode.Rendered || _previewVisible)
         {
             _view.ScrollToAnchor(id);
+            if (record && _active is not null)
+            {
+                RecordNavigation(new NavEntry(_active.Id, Anchor: id));
+            }
         }
         else
         {
-            GoToLine(1);
+            GoToLine(1, record: false);
         }
     }
 
-    private void GoToLine(int line)
+    private void GoToLine(int line, bool record = true)
     {
         if (_active is null)
         {
@@ -1117,6 +1208,11 @@ public sealed class MainForm : Form
             if (heading is not null)
             {
                 _view.ScrollToAnchor(heading.Id);
+                if (record)
+                {
+                    RecordNavigation(new NavEntry(_active.Id, Line: line));
+                }
+
                 return;
             }
         }
@@ -1125,6 +1221,10 @@ public sealed class MainForm : Form
         {
             _editor.ScrollToLine(line);
             _editor.Focus();
+            if (record)
+            {
+                RecordNavigation(new NavEntry(_active.Id, Line: line, Caret: _editor.CaretIndex));
+            }
         }
     }
 
@@ -1237,11 +1337,21 @@ public sealed class MainForm : Form
             var hits = CollectRenderedHits(query);
             _view.SetSearchHits(hits, hits.Count > 0 ? 0 : -1);
             _find.SetCount(0, hits.Count);
+            if (hits.Count > 0 && _active is not null)
+            {
+                float target = MathF.Max(0f, hits[0].Top - _view.ClientSize.Height * 0.4f);
+                RecordNavigation(new NavEntry(_active.Id, ScrollY: target));
+            }
+
             return;
         }
 
         _editor.SetSearch(query, selectFirst: true);
         _find.SetCount(_editor.CurrentHit, _editor.HitCount);
+        if (_editor.HitCount > 0 && _active is not null)
+        {
+            RecordNavigation(new NavEntry(_active.Id, Caret: _editor.CaretIndex));
+        }
     }
 
     private void NavigateSearch(int direction)
@@ -1258,6 +1368,10 @@ public sealed class MainForm : Form
 
         _editor.SelectHit(_editor.CurrentHit + direction);
         _find.SetCount(_editor.CurrentHit, _editor.HitCount);
+        if (_active is not null)
+        {
+            RecordNavigation(new NavEntry(_active.Id, Caret: _editor.CaretIndex));
+        }
     }
 
     private List<RectangleF> CollectRenderedHits(string query)
@@ -1321,25 +1435,41 @@ public sealed class MainForm : Form
         if (_active is null)
         {
             _status.Set(L.T("empty.title"), string.Empty, string.Empty, $"{Math.Round(_theme.Scale * 100)}%");
+            _status.LeftClickable = false;
+            UpdateCommandState();
             return;
         }
 
-        string left = _toast ?? ((_active.Dirty ? L.T("status.modified") : L.T("status.saved")) + "  ·  " + _active.Title);
+        string left = _toast ?? ((_active.Dirty ? L.T("status.modified") : L.T("status.saved")) + "  ·  " + (_active.Path ?? _active.Title));
         string middle = Stats(_active);
         string right;
         if (_view.Visible)
         {
             int percent = (int)Math.Round(_view.ContentHeight <= 0 ? 0 : Math.Clamp(_view.ScrollY / MathF.Max(1f, _view.ContentHeight), 0f, 1f) * 100);
-            right = $"{percent}%";
+            right = $"{percent}%  ·  {_active.EncodingLabel}";
         }
         else
         {
             (int line, int column) = _editor.CaretPosition;
-            right = string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("status.line"), line, column) + "  ·  " + L.T("status.utf8");
+            right = string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("status.line"), line, column) + "  ·  " + _active.EncodingLabel;
         }
 
         _status.Set(left, middle, right, $"{Math.Round(_theme.Scale * 100)}%");
+        _status.LeftClickable = _active.Path is not null;
         _status.Invalidate();
+        UpdateCommandState();
+    }
+
+    private void UpdateCommandState()
+    {
+        bool hasDocument = _active?.Document is not null;
+        if (_btnCopyMd.Available != hasDocument)
+        {
+            _btnCopyMd.Available = hasDocument;
+            _btnCopyMd.Invalidate();
+            _btnCopyHtml.Available = hasDocument;
+            _btnCopyHtml.Invalidate();
+        }
     }
 
     private void Toast(string message)
@@ -1478,28 +1608,99 @@ public sealed class MainForm : Form
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer() };
+        bool hasDoc = _active?.Document is not null;
+        bool hasPath = _active?.Path is not null;
 
-        void Add(string text, Action action, Keys shortcut = Keys.None)
+        void Add(string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
         {
-            var item = new ToolStripMenuItem(text) { ShortcutKeyDisplayString = ShortcutText(shortcut) };
+            var item = new ToolStripMenuItem(text)
+            {
+                ShortcutKeyDisplayString = ShortcutText(shortcut),
+                Enabled = enabled,
+            };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
+        }
+
+        void AddTo(ToolStripMenuItem parent, string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
+        {
+            var item = new ToolStripMenuItem(text)
+            {
+                ShortcutKeyDisplayString = ShortcutText(shortcut),
+                Enabled = enabled,
+            };
+            item.Click += (_, _) => action();
+            parent.DropDownItems.Add(item);
         }
 
         void Separator() => menu.Items.Add(new ToolStripSeparator());
 
         Add(L.T("menu.open"), OpenFileDialog, Keys.Control | Keys.O);
-        Add(L.T("menu.reload"), ReloadActive, Keys.F5);
-        Add(L.T("menu.save"), () => SaveActive(false), Keys.Control | Keys.S);
-        Add(L.T("menu.saveAs"), () => SaveActive(true), Keys.Control | Keys.Shift | Keys.S);
+
+        var recent = new ToolStripMenuItem(L.T("menu.recent"));
+        List<string> recentPaths = RecentFiles.Visible(_settings.Recent);
+        if (recentPaths.Count == 0)
+        {
+            recent.DropDownItems.Add(new ToolStripMenuItem(L.T("menu.recent.empty")) { Enabled = false });
+        }
+        else
+        {
+            foreach (string recentPath in recentPaths)
+            {
+                string captured = recentPath;
+                var item = new ToolStripMenuItem(captured);
+                item.Click += (_, _) => OpenFromShell(captured);
+                recent.DropDownItems.Add(item);
+            }
+        }
+
+        if (_settings.Recent.Count > 0)
+        {
+            recent.DropDownItems.Add(new ToolStripSeparator());
+            var clear = new ToolStripMenuItem(L.T("menu.recent.clear"));
+            clear.Click += (_, _) =>
+            {
+                _settings.Recent.Clear();
+                _settings.Save();
+            };
+            recent.DropDownItems.Add(clear);
+        }
+
+        menu.Items.Add(recent);
+
+        Add(L.T("menu.reload"), ReloadActive, Keys.F5, hasDoc);
+        Add(L.T("menu.reloadAll"), () => ReloadAllTabs(), Keys.Shift | Keys.F5, _sessions.Count > 0);
+        Add(L.T("menu.back"), () => GoBack(), Keys.Alt | Keys.Left, CanGoBack);
+        Add(L.T("menu.forward"), () => GoForward(), Keys.Alt | Keys.Right, CanGoForward);
         Separator();
-        Add(L.T("menu.exportHtml"), () => Export("html"), Keys.None);
-        Add(L.T("menu.exportText"), () => Export("text"), Keys.None);
-        Add(L.T("menu.exportPng"), () => Export("png"), Keys.None);
+        Add(L.T("menu.save"), () => SaveActive(false), Keys.Control | Keys.S, hasDoc);
+        Add(L.T("menu.saveAs"), () => SaveActive(true), Keys.Control | Keys.Shift | Keys.S, hasDoc);
+        Add(L.T("menu.copyPath"), () => CopyFilePath(), Keys.None, hasPath);
+        Add(L.T("menu.copyName"), () => CopyFileName(), Keys.None, hasPath);
         Separator();
-        Add(L.T("menu.copyAll"), CopyAllText, Keys.None);
-        Add(L.T("menu.copyHtml"), CopyHtml, Keys.None);
-        Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P);
+
+        var edit = new ToolStripMenuItem(L.T("menu.edit"));
+        AddTo(edit, L.T("menu.copyMarkdown"), () => CopyAsMarkdown(), Keys.Control | Keys.Shift | Keys.C, hasDoc);
+        AddTo(edit, L.T("menu.copyHtml"), () => CopyHtml(), Keys.Control | Keys.Shift | Keys.H, hasDoc);
+        AddTo(edit, L.T("menu.copyHtmlFragment"), () => CopyHtmlFragment(), Keys.None, hasDoc);
+        AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
+        menu.Items.Add(edit);
+
+        var encoding = new ToolStripMenuItem(L.T("menu.encoding"));
+        AddTo(encoding, L.T("menu.encoding.utf8"), () => ReloadWithEncoding(TextEncodingKind.Utf8), Keys.None, hasPath);
+        AddTo(encoding, L.T("menu.encoding.utf16"), () => ReloadWithEncoding(TextEncodingKind.Utf16LE), Keys.None, hasPath);
+        AddTo(encoding, L.T("menu.encoding.cp1251"), () => ReloadWithEncoding(TextEncodingKind.Windows1251), Keys.None, hasPath);
+        menu.Items.Add(encoding);
+
+        Add(L.T("menu.openExternal"), OpenInExternalEditor, Keys.None, hasPath);
+        Add(L.T("menu.chooseExternal"), ChooseExternalEditor, Keys.None, true);
+        Separator();
+        Add(L.T("menu.exportHtml"), () => Export("html"), Keys.None, hasDoc);
+        Add(L.T("menu.exportText"), () => Export("text"), Keys.None, hasDoc);
+        Add(L.T("menu.exportPng"), () => Export("png"), Keys.None, hasDoc);
+        Separator();
+
+        Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P, hasDoc);
         Separator();
 
         var view = new ToolStripMenuItem(L.T("menu.view"));
@@ -1574,6 +1775,8 @@ public sealed class MainForm : Form
             _settings.OpenInNewWindow = !_settings.OpenInNewWindow;
             _settings.Save();
         });
+        view.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(view, L.T("menu.stats"), ShowStatistics, Keys.None, hasDoc);
         menu.Items.Add(view);
 
         var theme = new ToolStripMenuItem(L.T("menu.theme"));
@@ -1664,6 +1867,7 @@ public sealed class MainForm : Form
 
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
+        UpdateStatistics(_active);
         _renderer.SetDocument(_active.Document);
         _view.RebindLayout();
         _view.ScrollTo(scroll, animate: false);
@@ -1674,29 +1878,248 @@ public sealed class MainForm : Form
 
     private void ReloadActive()
     {
-        if (_active?.Path is null)
+        if (_active is null)
+        {
+            return;
+        }
+
+        ReloadSession(_active, forced: null, showToast: true);
+    }
+
+    private void ReloadWithEncoding(TextEncodingKind kind)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        ReloadSession(_active, forced: kind, showToast: false);
+    }
+
+    private bool ReloadSession(Session session, TextEncodingKind? forced, bool showToast)
+    {
+        if (session.Path is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            TextFileContent content = forced is TextEncodingKind kind
+                ? TextFile.DecodeAs(File.ReadAllBytes(session.Path), kind)
+                : TextFile.Read(session.Path);
+            session.Text = content.Text;
+            session.Encoding = content.Encoding;
+            session.Dirty = false;
+            session.Document = Parse(content.Text, session.Path);
+            UpdateStatistics(session);
+
+            if (ReferenceEquals(session, _active))
+            {
+                _renderer.SetDocument(session.Document);
+                _view.RebindLayout();
+                _outline.SetDocument(session.Document);
+                _outline.SetHeader(session.Title, Stats(session));
+                SyncGlossary();
+                _suppressEditorEvents = true;
+                _editor.Text = content.Text;
+                _suppressEditorEvents = false;
+                _editor.Dirty = false;
+                _editor.GoToOffset(Math.Min(session.Caret, content.Text.Length));
+                _view.ScrollTo(session.ScrollY, animate: false);
+                UpdateTitle();
+                UpdateTabs();
+                UpdateStatus();
+            }
+            else
+            {
+                UpdateTabs();
+            }
+
+            if (showToast)
+            {
+                Toast(L.T("menu.reload"));
+            }
+            else if (forced is not null)
+            {
+                Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("toast.reloadedEncoding"), session.EncodingLabel));
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (showToast || ReferenceEquals(session, _active))
+            {
+                Toast(ex.Message);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Shift+F5: reloads every clean tab from disk; unsaved edits stay untouched.</summary>
+    public int ReloadAllTabs()
+    {
+        int reloaded = 0;
+        foreach (Session session in _sessions.ToList())
+        {
+            if (session.Path is null || session.Dirty)
+            {
+                continue;
+            }
+
+            if (ReloadSession(session, forced: null, showToast: false))
+            {
+                reloaded++;
+            }
+        }
+
+        if (!ReferenceEquals(_active, null))
+        {
+            _renderer.SetDocument(_active.Document);
+            _view.RebindLayout();
+            _outline.SetDocument(_active.Document);
+            _outline.SetHeader(_active.Title, Stats(_active));
+            SyncGlossary();
+            _suppressEditorEvents = true;
+            _editor.Text = _active.Text;
+            _suppressEditorEvents = false;
+            _editor.Dirty = _active.Dirty;
+            UpdateStatus();
+        }
+
+        Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("toast.reloadedAll"), reloaded));
+        return reloaded;
+    }
+
+    // ---------------------------------------------------------------- exports
+
+    private bool RequireDocument()
+    {
+        if (_active?.Document is not null)
+        {
+            return true;
+        }
+
+        Toast(L.T("toast.noDocument"));
+        return false;
+    }
+
+    /// <summary>F1: the open document's Markdown source, unchanged, as UnicodeText.</summary>
+    public bool CopyAsMarkdown()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        try
+        {
+            Clipboard.SetText(_active!.Text, TextDataFormat.UnicodeText);
+            Toast(L.T("toast.copiedMarkdown"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>F1/F2: the standalone HTML export as CF_HTML (+ UnicodeText).</summary>
+    public bool CopyHtml()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        MarkdownDocument document = _active!.Document!;
+        if (document.Source.Text.Length > 200_000)
+        {
+            MarkdownDocument snapshot = document;
+            _ = Task.Run(() => HtmlExporter.ToHtml(snapshot)).ContinueWith(task =>
+            {
+                if (IsDisposed)
+                {
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        try
+                        {
+                            if (task.IsFaulted)
+                            {
+                                Toast(task.Exception?.GetBaseException().Message ?? L.T("toast.noDocument"));
+                                return;
+                            }
+
+                            ClipboardSupport.SetDocumentHtml(task.Result);
+                            Toast(L.T("toast.copiedHtml"));
+                        }
+                        catch (Exception ex)
+                        {
+                            Toast(ex.Message);
+                        }
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // the window closed while the export was running
+                }
+            });
+            return true;
+        }
+
+        try
+        {
+            ClipboardSupport.SetDocumentHtml(HtmlExporter.ToHtml(document));
+            Toast(L.T("toast.copiedHtml"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>F5: body-only HTML fragment for pasting into an existing page or e-mail.</summary>
+    public bool CopyHtmlFragment()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        try
+        {
+            ClipboardSupport.SetFragmentHtml(HtmlExporter.ToHtmlFragment(_active!.Document!));
+            Toast(L.T("toast.copiedHtml"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    private void CopyAllText()
+    {
+        if (!RequireDocument())
         {
             return;
         }
 
         try
         {
-            string text = File.ReadAllText(_active.Path);
-            _active.Text = text;
-            _active.Dirty = false;
-            _active.Document = Parse(text, _active.Path);
-            _renderer.SetDocument(_active.Document);
-            _view.RebindLayout();
-            _outline.SetDocument(_active.Document);
-            SyncGlossary();
-            _suppressEditorEvents = true;
-            _editor.Text = text;
-            _suppressEditorEvents = false;
-            _editor.Dirty = false;
-            UpdateTitle();
-            UpdateTabs();
-            UpdateStatus();
-            Toast(L.T("menu.reload"));
+            Clipboard.SetText(PlainTextExporter.ToText(_active!.Document!), TextDataFormat.UnicodeText);
+            Toast(L.T("toast.copied"));
         }
         catch (Exception ex)
         {
@@ -1704,28 +2127,238 @@ public sealed class MainForm : Form
         }
     }
 
-    // ---------------------------------------------------------------- exports
-
-    private void CopyAllText()
+    public bool CopyFilePath()
     {
-        if (_active?.Document is null)
+        if (_active?.Path is not { Length: > 0 } path)
         {
-            return;
+            Toast(L.T("toast.noFile"));
+            return false;
         }
 
-        Clipboard.SetText(PlainTextExporter.ToText(_active.Document));
-        Toast(L.T("toast.copied"));
+        try
+        {
+            Clipboard.SetText(path, TextDataFormat.UnicodeText);
+            Toast(L.T("toast.copiedPath"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
     }
 
-    private void CopyHtml()
+    public bool CopyFileName()
     {
-        if (_active?.Document is null)
+        if (_active?.Path is not { Length: > 0 } path)
+        {
+            Toast(L.T("toast.noFile"));
+            return false;
+        }
+
+        try
+        {
+            Clipboard.SetText(Path.GetFileName(path), TextDataFormat.UnicodeText);
+            Toast(L.T("toast.copiedName"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>F9: hand the file to the system .md association or the configured command.</summary>
+    public void OpenInExternalEditor()
+    {
+        if (_active?.Path is not { Length: > 0 } path)
+        {
+            Toast(L.T("toast.noFile"));
+            return;
+        }
+
+        try
+        {
+            Process.Start(ExternalEditor.StartInfo(path, _settings.ExternalEditor));
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+        }
+    }
+
+    private void ChooseExternalEditor()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = L.T("menu.chooseExternal"),
+            Filter = "Programs (*.exe)|*.exe|" + L.T("dialog.allFiles") + " (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
         {
             return;
         }
 
-        Clipboard.SetText(HtmlExporter.ToHtml(_active.Document));
-        Toast(L.T("toast.copied"));
+        _settings.ExternalEditor = dialog.FileName;
+        _settings.Save();
+        Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("toast.externalEditor"), dialog.FileName));
+    }
+
+    private void ShowStatistics()
+    {
+        if (_active is null)
+        {
+            Toast(L.T("toast.noDocument"));
+            return;
+        }
+
+        DocumentStatistics stats = CurrentStatistics();
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        string body = string.Join(
+            Environment.NewLine,
+            string.Format(culture, L.T("stats.words"), stats.Words),
+            string.Format(culture, L.T("stats.chars"), stats.Characters),
+            string.Format(culture, L.T("stats.charsNoSpaces"), stats.CharactersNoSpaces),
+            string.Format(culture, L.T("stats.lines"), stats.Lines),
+            string.Format(culture, L.T("stats.headings"), stats.Headings),
+            string.Format(culture, L.T("stats.code"), stats.CodeBlocks),
+            string.Format(culture, L.T("stats.images"), stats.Images),
+            string.Format(culture, L.T("stats.reading"), stats.ReadingMinutes));
+        using var dialog = new InfoDialog(L.T("stats.title"), body, _theme);
+        dialog.ShowDialog(this);
+    }
+
+    /// <summary>F8: cached numbers; edited text is parsed once when the dialog opens.</summary>
+    public DocumentStatistics CurrentStatistics()
+    {
+        if (_active is null)
+        {
+            return DocumentStatistics.FromText(string.Empty);
+        }
+
+        if (_active.LiveStatistics is null)
+        {
+            if (_active.Statistics is not null)
+            {
+                return _active.Statistics;
+            }
+
+            if (_active.Document is not null)
+            {
+                _active.Statistics = DocumentStatistics.FromDocument(_active.Document);
+                return _active.Statistics;
+            }
+        }
+
+        MarkdownDocument parsed = Parse(_active.Text, _active.Path);
+        DocumentStatistics stats = DocumentStatistics.FromDocument(parsed);
+        _active.Statistics = stats;
+        _active.LiveStatistics = null;
+        return stats;
+    }
+
+    // ------------------------------------------------------------ navigation
+
+    private void RecordNavigation(NavEntry entry)
+    {
+        if (_navigatingHistory || _active is null)
+        {
+            return;
+        }
+
+        _history.Push(entry);
+    }
+
+    private NavEntry CurrentEntry() =>
+        new(_active?.Id ?? 0, ScrollY: _view.Visible ? _view.ScrollY : 0f, Caret: _editor.CaretIndex);
+
+    public bool CanGoBack => _history.CanGoBack && _active is not null;
+
+    public bool CanGoForward => _history.CanGoForward && _active is not null;
+
+    public bool GoBack()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        _history.UpdateCurrent(CurrentEntry());
+        while (_history.TryBack(out NavEntry? entry))
+        {
+            if (entry is not null && ApplyHistoryEntry(entry))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool GoForward()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        _history.UpdateCurrent(CurrentEntry());
+        while (_history.TryForward(out NavEntry? entry))
+        {
+            if (entry is not null && ApplyHistoryEntry(entry))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ApplyHistoryEntry(NavEntry entry)
+    {
+        Session? session = _sessions.FirstOrDefault(s => s.Id == entry.SessionId);
+        if (session is null)
+        {
+            return false;
+        }
+
+        _navigatingHistory = true;
+        try
+        {
+            if (!ReferenceEquals(session, _active))
+            {
+                ActivateSession(_sessions.IndexOf(session));
+            }
+
+            if (entry.Anchor is { Length: > 0 } anchor && (_mode == ViewMode.Rendered || _previewVisible))
+            {
+                _view.ScrollToAnchor(anchor);
+            }
+            else if (entry.Line is int line)
+            {
+                GoToLine(line, record: false);
+            }
+            else if (_mode == ViewMode.Rendered)
+            {
+                _view.ScrollTo(entry.ScrollY, animate: false);
+            }
+            else
+            {
+                _editor.GoToOffset(entry.Caret);
+                _editor.Focus();
+            }
+
+            UpdateStatus();
+            return true;
+        }
+        finally
+        {
+            _navigatingHistory = false;
+        }
     }
 
     public void Export(string format)
@@ -1878,21 +2511,42 @@ public sealed class MainForm : Form
             return;
         }
 
-        BeginInvoke(() =>
+        // Capture the session now: a tab switch before the UI callback must not
+        // reload a different document than the one the watcher belongs to.
+        Session? target = _active;
+        if (target?.Path is null)
         {
-            if (_active?.Path is null)
-            {
-                return;
-            }
+            return;
+        }
 
-            if (_active.Dirty)
+        try
+        {
+            BeginInvoke(() =>
             {
-                Toast(L.T("dialog.reload"));
-                return;
-            }
+                if (IsDisposed || target.Path is null || !_sessions.Contains(target))
+                {
+                    return;
+                }
 
-            ReloadActive();
-        });
+                if (target.Dirty)
+                {
+                    if (ReferenceEquals(target, _active))
+                    {
+                        Toast(L.T("dialog.reload"));
+                    }
+
+                    return;
+                }
+
+                _pendingReload = target;
+                _watchTimer.Stop();
+                _watchTimer.Start();
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            // the window handle is gone while the watcher fires
+        }
     }
 
     // ------------------------------------------------------------- window state
@@ -2013,6 +2667,21 @@ public sealed class MainForm : Form
                 return true;
             case Keys.Control | Keys.Shift | Keys.L:
                 ToggleTheme();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.C:
+                CopyAsMarkdown();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.H:
+                CopyHtml();
+                return true;
+            case Keys.Shift | Keys.F5:
+                ReloadAllTabs();
+                return true;
+            case Keys.Alt | Keys.Left:
+                GoBack();
+                return true;
+            case Keys.Alt | Keys.Right:
+                GoForward();
                 return true;
             case Keys.Control | Keys.Oemplus:
             case Keys.Control | Keys.Add:
