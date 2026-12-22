@@ -25,6 +25,53 @@ public static class AuditFixesTests
         LinkPolicyFixTests();
         SanitizeUrlTests();
         PathGuardTests();
+        ParserLimitFixTests();
+    }
+
+    private static void ParserLimitFixTests()
+    {
+        Harness.Suite("parser limits fixes");
+
+        Harness.Test("quote nesting beyond limit stays text", () =>
+        {
+            string md = new string('>', 200_000);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            MarkdownDocument doc = new MarkdownParser().Parse(md);
+            sw.Stop();
+            Harness.True(sw.Elapsed.TotalSeconds < 5, "parsed under 5 s: " + sw.Elapsed.TotalSeconds);
+            Harness.True(doc.Diagnostics.Any(d => d.Message.Contains("nesting limit", StringComparison.OrdinalIgnoreCase)), "diagnostic recorded");
+            Harness.True(doc.Blocks.Length > 0, "content stays as blocks");
+        });
+
+        Harness.Test("list nesting beyond limit stays text", () =>
+        {
+            var options = new MarkdownOptions { MaxBlockDepth = 8 };
+            var sb = new StringBuilder();
+            for (int i = 0; i < 40; i++)
+            {
+                sb.Append(new string(' ', i * 2)).Append("- item ").Append(i).Append('\n');
+            }
+
+            MarkdownDocument doc = new MarkdownParser().Parse(sb.ToString(), options);
+            Harness.True(doc.Blocks.Length > 0 || doc.Diagnostics.Count > 0, "parsed or diagnosed");
+            Harness.True(doc.Diagnostics.Any(d => d.Message.Contains("nesting limit", StringComparison.OrdinalIgnoreCase)), "diagnostic recorded");
+        });
+
+        Harness.Test("math braces beyond limit do not crash", () =>
+        {
+            var lines = MdViewer.Core.Formulas.MathParser.Parse(new string('{', 50_000), true);
+            Harness.True(lines.Rows.Count > 0, "rows");
+            MarkdownDocument doc = new MarkdownParser().Parse("$$\n" + new string('{', 50_000) + "\n$$");
+            Harness.True(doc.Blocks.Length > 0, "math block parsed");
+        });
+
+        Harness.Test("legitimate nesting under the limit parses normally", () =>
+        {
+            string md = string.Concat(Enumerable.Repeat("> ", 30)) + "deep";
+            MarkdownDocument doc = new MarkdownParser().Parse(md);
+            Harness.False(doc.Diagnostics.Any(d => d.Message.Contains("nesting limit", StringComparison.OrdinalIgnoreCase)), "no limit diagnostic");
+            Harness.True(doc.Blocks.Length > 0, "blocks");
+        });
     }
 
     private static void PathGuardTests()

@@ -25,6 +25,12 @@ public sealed class MarkdownOptions
 
     public bool Math { get; init; } = true;
 
+    /// <summary>Maximum nested container blocks before deeper content stays text.</summary>
+    public int MaxBlockDepth { get; init; } = 64;
+
+    /// <summary>Maximum nested TeX groups/commands while parsing a formula.</summary>
+    public int MaxMathDepth { get; init; } = 100;
+
     public bool Mermaid { get; init; } = true;
 
     public bool AttributeSyntax { get; init; } = true;

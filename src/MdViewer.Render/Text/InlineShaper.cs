@@ -14,6 +14,8 @@ namespace MdViewer.Render.Text;
 /// </summary>
 public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
 {
+    public int MaxMathDepth { get; set; } = 100;
+
     private enum AtomKind
     {
         Word,
@@ -188,7 +190,7 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
                 TextStyle child = style.Clone();
                 child.Color = theme.Colors.Text;
                 float pixels = style.SizeDip * fonts.DpiScale;
-                MathLines parsed = MathParser.Parse(math.Tex, math.Display);
+                MathLines parsed = MathParser.Parse(math.Tex, math.Display, MaxMathDepth);
                 MathBox box = new MathLayout(fonts, theme.Colors.Text).Build(parsed, pixels * 1.02f, math.Display);
                 atoms.Add(new Atom
                 {

@@ -19,14 +19,17 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         "thead", "title", "tr", "track", "ul", "video", "audio", "svg", "picture", "source",
     ];
 
-    /// <summary>Container blocks stop recursing here so hostile nesting cannot overflow the stack.</summary>
-    private const int MaxNesting = 64;
+    private readonly List<MarkdownDiagnostic> _diagnostics = [];
+    private bool _depthLimitReported;
+
+    public IReadOnlyList<MarkdownDiagnostic> Diagnostics => _diagnostics;
 
     public Block[] Parse(string[] lines, int start, int end) => Parse(lines, start, end, 0);
 
     private Block[] Parse(string[] lines, int start, int end, int depth)
     {
         var blocks = new List<Block>();
+        int maxDepth = Math.Max(1, options.MaxBlockDepth);
         int i = start;
 
         while (i < end)
@@ -70,13 +73,23 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
-            if (depth < MaxNesting && TryBlockQuote(lines, ref i, end, depth, out Block? quote))
+            if (depth >= maxDepth && !_depthLimitReported
+                && (line.TrimStart().StartsWith('>') || TryReadMarker(line, out _, out _, out _, out _)))
+            {
+                _depthLimitReported = true;
+                _diagnostics.Add(new MarkdownDiagnostic(
+                    "Block nesting limit reached; deeper containers are kept as text",
+                    i + 1,
+                    "info"));
+            }
+
+            if (depth < maxDepth && TryBlockQuote(lines, ref i, end, depth, out Block? quote))
             {
                 blocks.Add(quote!);
                 continue;
             }
 
-            if (depth < MaxNesting && TryList(lines, ref i, end, depth, out Block? list))
+            if (depth < maxDepth && TryList(lines, ref i, end, depth, out Block? list))
             {
                 blocks.Add(list!);
                 continue;

@@ -13,6 +13,8 @@ public sealed class MathLayout(FontBook fonts, Color color)
 {
     private const float Axis = 0.25f;
     private const float RuleThickness = 0.05f;
+    private const int MaxLayoutDepth = 100;
+    private int _depth;
 
     private readonly record struct Ctx(float Size, bool Display, int Level, bool Bold = false)
     {
@@ -47,6 +49,24 @@ public sealed class MathLayout(FontBook fonts, Color color)
     }
 
     private MathBox Build(MathNode node, Ctx ctx)
+    {
+        if (_depth >= MaxLayoutDepth)
+        {
+            return new MathSpaceBox(0f, 0f, 0f);
+        }
+
+        _depth++;
+        try
+        {
+            return BuildNode(node, ctx);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private MathBox BuildNode(MathNode node, Ctx ctx)
     {
         switch (node)
         {

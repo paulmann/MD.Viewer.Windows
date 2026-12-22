@@ -21,27 +21,27 @@ public sealed class MathParser
         ["≺"] = "⊀", ["≻"] = "⊁", ["∝"] = "∦", ["≪"] = "≪", ["∼"] = "≁",
     };
 
-    private const int MaxDepth = 64;
-
     private readonly string _tex;
     private readonly bool _display;
+    private readonly int _maxDepth;
     private int _i;
     private bool _errors;
     private int _depth;
 
-    private MathParser(string tex, bool display)
+    private MathParser(string tex, bool display, int maxDepth)
     {
         _tex = tex ?? string.Empty;
         _display = display;
+        _maxDepth = Math.Max(1, maxDepth);
     }
 
-    public static MathLines Parse(string tex, bool display) => new MathParser(tex, display).ParseLines();
+    public static MathLines Parse(string tex, bool display, int maxDepth = 100) => new MathParser(tex, display, maxDepth).ParseLines();
 
     /// <summary>Plain-text form used by the text/HTML exporters.</summary>
-    public static string ToPlainText(string tex, bool display)
+    public static string ToPlainText(string tex, bool display, int maxDepth = 100)
     {
         var sb = new StringBuilder();
-        MathLines lines = Parse(tex, display);
+        MathLines lines = Parse(tex, display, maxDepth);
         foreach (MathRow row in lines.Rows)
         {
             if (sb.Length > 0)
@@ -240,8 +240,9 @@ public sealed class MathParser
     /// <summary>Parses until <paramref name="stop"/> (left unconsumed) or the end.</summary>
     private MathRow ParseList(char? stop, bool stopAtRight = false)
     {
-        if (_depth >= MaxDepth)
+        if (_depth >= _maxDepth)
         {
+            _errors = true;
             var leftover = new StringBuilder();
             while (!AtEnd)
             {
@@ -1232,8 +1233,9 @@ public sealed class MathParser
             return MathRow.Empty;
         }
 
-        if (_depth >= MaxDepth)
+        if (_depth >= _maxDepth)
         {
+            _errors = true;
             char next = Peek();
             _i++;
             return new MathText(next.ToString(), MathTextStyle.Upright);

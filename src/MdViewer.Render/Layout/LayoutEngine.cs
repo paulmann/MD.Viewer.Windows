@@ -48,6 +48,7 @@ public sealed class LayoutEngine
         _document = document;
         _images.BaseDirectory = document.FilePath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(document.FilePath);
         _shaper.BaseDirectory = _images.BaseDirectory;
+        _shaper.MaxMathDepth = document.Options.MaxMathDepth;
 
         var layout = new DocumentLayout { Width = width };
         float y = Px(Type.PagePaddingTop);
@@ -402,7 +403,7 @@ public sealed class LayoutEngine
     {
         float pad = Px(18f);
         float size = Type.BaseSize * 1.12f * _theme.Scale * _fonts.DpiScale;
-        MathLines lines = MathParser.Parse(math.Tex, display: true);
+        MathLines lines = MathParser.Parse(math.Tex, display: true, _document.Options.MaxMathDepth);
         MathBox box = new MathLayout(_fonts, _theme.Colors.Text).Build(lines, size, display: true);
 
         // A long display formula shrinks until it fits the page instead of overflowing.

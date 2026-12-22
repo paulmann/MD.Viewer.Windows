@@ -66,6 +66,7 @@ public sealed class MarkdownParser
         var inlineParser = new InlineParser(opts, references, registry);
         var blockParser = new BlockParser(opts, inlineParser);
         Block[] blocks = blockParser.Parse(lines, bodyStart, lines.Length);
+        diagnostics.AddRange(blockParser.Diagnostics);
 
         blocks = PostProcess(blocks, opts, registry, footnoteTexts, diagnostics, topLevel: true);
 
