@@ -17,3 +17,6 @@ _tools/
 # Test scratch
 tests-out/
 screenshots/*.tmp.png
+
+# Experiment workspace
+.work/
