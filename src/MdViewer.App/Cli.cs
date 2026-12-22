@@ -483,7 +483,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --anchor <id>                  jump to a heading anchor");
         sb.AppendLine();
         sb.AppendLine("OUTPUT");
-        sb.AppendLine("  --export <html|text|png|md>    export instead of showing a window");
+        sb.AppendLine("  --export <html|text|png|pdf|md> export instead of showing a window");
         sb.AppendLine("  --out <file>                   export target (default: next to the source)");
         sb.AppendLine("  --print                        open the print dialog");
         sb.AppendLine();

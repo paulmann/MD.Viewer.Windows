@@ -323,6 +323,7 @@ internal static partial class Program
         {
             "html" => ".html",
             "png" => ".png",
+            "pdf" => ".pdf",
             "text" or "txt" => ".txt",
             _ => ".md",
         });
@@ -340,6 +341,10 @@ internal static partial class Program
                     File.WriteAllText(output, PlainTextExporter.ToText(document));
                     break;
 
+                case "pdf":
+                    File.WriteAllBytes(output, PdfExporter.ToPdf(document));
+                    break;
+
                 case "png":
                 {
                     using var renderer = new MarkdownRenderer(theme, 1f);
@@ -355,7 +360,7 @@ internal static partial class Program
                     break;
 
                 default:
-                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | md)");
+                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | pdf | md)");
                     return 2;
             }
         }

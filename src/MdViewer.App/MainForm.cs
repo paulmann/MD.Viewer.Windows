@@ -1710,6 +1710,7 @@ public sealed class MainForm : Form
         Add(L.T("menu.exportHtml"), () => Export("html"), Keys.None, hasDoc);
         Add(L.T("menu.exportText"), () => Export("text"), Keys.None, hasDoc);
         Add(L.T("menu.exportPng"), () => Export("png"), Keys.None, hasDoc);
+        Add(L.T("menu.exportPdf"), () => Export("pdf"), Keys.None, hasDoc);
         Separator();
 
         Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P, hasDoc);
@@ -1861,6 +1862,102 @@ public sealed class MainForm : Form
     {
         using var dialog = new InfoDialog(L.T("shortcuts.title"), L.T("shortcuts.text"), _theme);
         dialog.ShowDialog(this);
+    }
+
+    private void ShowCommandPalette()
+    {
+        var model = new CommandPaletteModel(BuildPaletteItems());
+        PaletteItem? selected;
+        using (var dialog = new CommandPaletteForm(L.T("palette.title"), model, _theme))
+        {
+            dialog.ShowDialog(this);
+            selected = dialog.SelectedItem;
+        }
+
+        selected?.Execute();
+    }
+
+    /// <summary>Ctrl+K contents: commands, the open document's headings and recent files.</summary>
+    public List<PaletteItem> BuildPaletteItems()
+    {
+        var items = new List<PaletteItem>();
+        bool hasDoc = _active?.Document is not null;
+        bool hasPath = _active?.Path is not null;
+
+        items.Add(new PaletteItem(L.T("menu.open"), "Ctrl+O", OpenFileDialog));
+        if (hasDoc)
+        {
+            string path = _active!.Path ?? string.Empty;
+            items.Add(new PaletteItem(L.T("menu.save"), path, () => SaveActive(false)));
+            items.Add(new PaletteItem(L.T("menu.saveAs"), string.Empty, () => SaveActive(true)));
+            items.Add(new PaletteItem(L.T("menu.reload"), path, ReloadActive));
+            items.Add(new PaletteItem(L.T("menu.copyMarkdown"), "Ctrl+Shift+C", () => CopyAsMarkdown()));
+            items.Add(new PaletteItem(L.T("menu.copyHtml"), "Ctrl+Shift+H", () => CopyHtml()));
+            items.Add(new PaletteItem(L.T("menu.copyHtmlFragment"), string.Empty, () => CopyHtmlFragment()));
+            items.Add(new PaletteItem(L.T("menu.stats"), string.Empty, ShowStatistics));
+            items.Add(new PaletteItem(L.T("menu.exportHtml"), string.Empty, () => Export("html")));
+            items.Add(new PaletteItem(L.T("menu.exportPdf"), string.Empty, () => Export("pdf")));
+            items.Add(new PaletteItem(L.T("menu.close"), "Ctrl+W", () =>
+            {
+                if (_active is not null)
+                {
+                    CloseSession(_sessions.IndexOf(_active));
+                }
+            }));
+
+            if (_active!.Document is { } document)
+            {
+                foreach (HeadingInfo heading in document.Outline)
+                {
+                    HeadingInfo captured = heading;
+                    items.Add(new PaletteItem(
+                        heading.Text.Length == 0 ? "(untitled)" : heading.Text,
+                        $"H{heading.Level} · {heading.Line}",
+                        () => GoToHeading(captured)));
+                }
+            }
+        }
+
+        if (hasPath)
+        {
+            string path = _active!.Path!;
+            items.Add(new PaletteItem(L.T("menu.copyPath"), path, () => CopyFilePath()));
+            items.Add(new PaletteItem(L.T("menu.copyName"), Path.GetFileName(path), () => CopyFileName()));
+            items.Add(new PaletteItem(L.T("menu.openExternal"), path, OpenInExternalEditor));
+        }
+
+        items.Add(new PaletteItem(L.T("menu.reloadAll"), "Shift+F5", () => ReloadAllTabs()));
+        items.Add(new PaletteItem(L.T("mode.render"), "Ctrl+R", () => SetMode(ViewMode.Rendered)));
+        items.Add(new PaletteItem(L.T("mode.source"), "Ctrl+U", () => SetMode(ViewMode.Source)));
+        items.Add(new PaletteItem(L.T("mode.editor"), "Ctrl+E", () => SetMode(ViewMode.Editor)));
+        items.Add(new PaletteItem(L.T("menu.theme"), "Ctrl+Shift+L", ToggleTheme));
+        items.Add(new PaletteItem(L.T("menu.preferences"), "Ctrl+,", ShowPreferences));
+
+        foreach (string recent in RecentFiles.Visible(_settings.Recent))
+        {
+            string captured = recent;
+            items.Add(new PaletteItem(Path.GetFileName(captured), captured, () => OpenFromShell(captured)));
+        }
+
+        return items;
+    }
+
+    private void GoToHeading(HeadingInfo heading)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        if (_mode == ViewMode.Rendered || _previewVisible)
+        {
+            _view.ScrollToAnchor(heading.Id);
+            RecordNavigation(new NavEntry(_active.Id, Anchor: heading.Id));
+        }
+        else
+        {
+            GoToLine(heading.Line);
+        }
     }
 
     private void ShowAbout()
@@ -2444,6 +2541,33 @@ public sealed class MainForm : Form
             {
                 Toast(string.Format(L.T("export.failed"), ex.Message));
             }
+
+            return;
+        }
+
+        if (format == "pdf")
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Title = L.T("dialog.exportPdf"),
+                Filter = "PDF (*.pdf)|*.pdf",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + ".pdf",
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                File.WriteAllBytes(dialog.FileName, PdfExporter.ToPdf(_active.Document));
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
         }
     }
 
@@ -2685,6 +2809,9 @@ public sealed class MainForm : Form
                 return true;
             case Keys.Control | Keys.Shift | Keys.H:
                 CopyHtml();
+                return true;
+            case Keys.Control | Keys.K:
+                ShowCommandPalette();
                 return true;
             case Keys.Shift | Keys.F5:
                 ReloadAllTabs();

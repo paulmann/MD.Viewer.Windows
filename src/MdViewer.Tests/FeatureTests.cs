@@ -33,6 +33,22 @@ public static class FeatureTests
         return path;
     }
 
+    private static string ReadClipboardHtml()
+    {
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            string value = Clipboard.GetText(TextDataFormat.Html);
+            if (value.Length > 0)
+            {
+                return value;
+            }
+
+            Thread.Sleep(25);
+        }
+
+        return Clipboard.GetText(TextDataFormat.Html);
+    }
+
     public static void Run()
     {
         CfHtmlTests();
@@ -252,7 +268,7 @@ public static class FeatureTests
                 using MainForm form = CreateForm();
                 form.OpenFile(path);
                 Harness.True(form.CopyHtml(), "copied: " + form.LastToast);
-                string html = Clipboard.GetText(TextDataFormat.Html);
+                string html = ReadClipboardHtml();
                 Harness.True(CfHtml.TryParse(html, out _, out string fragment, out string? error), "valid CF_HTML: " + error);
                 Harness.Contains(fragment, "Заголовок", "fragment text");
                 string unicode = Clipboard.GetText(TextDataFormat.UnicodeText);
@@ -273,7 +289,7 @@ public static class FeatureTests
                 using MainForm form = CreateForm();
                 form.OpenFile(path);
                 Harness.True(form.CopyHtmlFragment(), "copied: " + form.LastToast);
-                string payload = Clipboard.GetText(TextDataFormat.Html);
+                string payload = ReadClipboardHtml();
                 Harness.True(CfHtml.TryParse(payload, out _, out string fragment, out string? error), "valid CF_HTML: " + error);
                 Harness.Contains(fragment, "<h1", "heading");
                 Harness.NotContains(fragment, "<html", "no html wrapper");

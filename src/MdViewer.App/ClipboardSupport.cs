@@ -22,9 +22,13 @@ public static class ClipboardSupport
         return data;
     }
 
+    // Another process may hold the clipboard open for a moment; retry briefly instead of failing.
+    private const int Retries = 8;
+    private const int RetryDelayMs = 40;
+
     public static void SetDocumentHtml(string fullHtml) =>
-        Clipboard.SetDataObject(DocumentHtmlDataObject(fullHtml), copy: true);
+        Clipboard.SetDataObject(DocumentHtmlDataObject(fullHtml), true, Retries, RetryDelayMs);
 
     public static void SetFragmentHtml(string fragment) =>
-        Clipboard.SetDataObject(FragmentHtmlDataObject(fragment), copy: true);
+        Clipboard.SetDataObject(FragmentHtmlDataObject(fragment), true, Retries, RetryDelayMs);
 }
