@@ -181,6 +181,10 @@ public static class L
         "toast.externalEditor" => "External editor: {0}",
         "status.chars" => "{0} chars",
         "dialog.openLocal" => "Open {0} with the system default application?",
+        "dialog.openExecutable" => "The file {0} is executable and will not be launched. Show it in Explorer?",
+        "toast.networkPath" => "Network paths are disabled in privacy settings",
+        "error.tooLarge" => "The file is too large to open (limit 64 MB).",
+        "dialog.binary" => "This file looks like binary data. Open it anyway?",
         _ => key,
     };
 
@@ -345,6 +349,10 @@ public static class L
         "toast.externalEditor" => "Внешний редактор: {0}",
         "status.chars" => "{0} симв.",
         "dialog.openLocal" => "Открыть {0} приложением по умолчанию?",
+        "dialog.openExecutable" => "Файл {0} исполняемый и не будет запущен. Показать его в Проводнике?",
+        "toast.networkPath" => "Сетевые пути отключены в настройках приватности",
+        "error.tooLarge" => "Файл слишком большой для просмотра (предел 64 МБ).",
+        "dialog.binary" => "Файл похож на двоичные данные. Всё равно открыть?",
         _ => En(key),
     };
 }

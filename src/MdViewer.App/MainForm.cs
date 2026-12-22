@@ -1260,7 +1260,11 @@ public sealed class MainForm : Form
         string baseDirectory = Path.GetDirectoryName(_active.Path) ?? string.Empty;
         if (!LinkPolicy.TryResolveLocal(url, baseDirectory, out string candidate, out string? blocked))
         {
-            if (blocked is not null)
+            if (blocked == "network path")
+            {
+                Toast(L.T("toast.networkPath"));
+            }
+            else if (blocked is not null)
             {
                 Toast(string.Format(L.T("toast.blockedLink"), blocked));
             }
@@ -1274,15 +1278,35 @@ public sealed class MainForm : Form
             return;
         }
 
-        if (LinkPolicy.IsDocumentExtension(candidate))
+        if (LinkPolicy.IsExecutableExtension(candidate))
         {
-            OpenFromShell(candidate);
+            // Never launch an executable from a document, even after a confirmation.
+            DialogResult reveal = MessageBox.Show(
+                this,
+                string.Format(L.T("dialog.openExecutable"), Path.GetFileName(candidate)),
+                L.T("app.title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (reveal == DialogResult.Yes)
+            {
+                RevealInExplorer(candidate);
+            }
+
             return;
         }
 
-        if (LinkPolicy.IsDangerousExtension(candidate))
+        bool inside = LinkPolicy.IsInsideDirectory(candidate, baseDirectory);
+        if (inside && LinkPolicy.IsOpenableDocument(candidate))
         {
-            Toast(string.Format(L.T("toast.blockedLink"), Path.GetFileName(candidate)));
+            if (LinkPolicy.IsDocumentExtension(candidate))
+            {
+                OpenFromShell(candidate);
+            }
+            else
+            {
+                OpenExternal(candidate);
+            }
+
             return;
         }
 
@@ -1292,9 +1316,33 @@ public sealed class MainForm : Form
             L.T("app.title"),
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
-        if (answer == DialogResult.Yes)
+        if (answer != DialogResult.Yes)
+        {
+            return;
+        }
+
+        if (LinkPolicy.IsDocumentExtension(candidate))
+        {
+            OpenFromShell(candidate);
+        }
+        else
         {
             OpenExternal(candidate);
+        }
+    }
+
+    private void RevealInExplorer(string path)
+    {
+        try
+        {
+            var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            start.ArgumentList.Add("/select,");
+            start.ArgumentList.Add(path);
+            Process.Start(start);
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
         }
     }
 

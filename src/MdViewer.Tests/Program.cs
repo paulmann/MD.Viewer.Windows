@@ -42,6 +42,7 @@ internal static class Program
         PrintTests.Run();
         FeatureTests.Run();
         SecurityTests.Run();
+        AuditFixesTests.Run();
         StretchTests.Run();
 
         return Harness.Summarize();
