@@ -40,6 +40,7 @@ internal static class Program
         MarkdownExtraTests.Run();
         GlossaryTests.Run();
         PrintTests.Run();
+        FeatureTests.Run();
 
         return Harness.Summarize();
     }
