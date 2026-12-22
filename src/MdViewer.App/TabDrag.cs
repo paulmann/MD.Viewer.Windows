@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
@@ -9,10 +10,25 @@ namespace MdViewer.App;
 /// (it becomes a tab there), on this window (nothing happens) or anywhere else —
 /// which opens the document in a new window on the screen where it was dropped.
 /// </summary>
-public static class TabDrag
+public static partial class TabDrag
 {
     /// <summary>Clipboard format carrying <c>sourceHandle\npath</c>.</summary>
     public const string Format = "MDViewer.Tab";
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hWnd, out uint processId);
+
+    /// <summary>Overridable process lookup; tests replace it without real windows.</summary>
+    public static Func<long, int> ProcessIdResolver { get; set; } = DefaultProcessId;
+
+    public static bool IsOwnWindow(long handle) =>
+        handle != 0 && ProcessIdResolver(handle) == Environment.ProcessId;
+
+    private static int DefaultProcessId(long handle)
+    {
+        uint thread = GetWindowThreadProcessId((nint)handle, out uint processId);
+        return thread == 0 ? -1 : (int)processId;
+    }
 
     /// <summary>Prefix used when the payload travels as plain text (different process, no format).</summary>
     public const string TextPrefix = "MDViewer.Tab:";

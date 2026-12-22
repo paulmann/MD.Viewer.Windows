@@ -853,6 +853,11 @@ public sealed class MainForm : Form
             return DragDropEffects.None;
         }
 
+        if (sourceHandle != 0 && !TabDrag.IsOwnWindow(sourceHandle))
+        {
+            return DragDropEffects.None;
+        }
+
         bool fromThisWindow = sourceHandle == Handle.ToInt64();
         bool alreadyOpen = _sessions.Any(s => string.Equals(s.Path, fullPath, StringComparison.OrdinalIgnoreCase));
         DragDropEffects effect = TabDrag.Decide(fromThisWindow, alreadyOpen);

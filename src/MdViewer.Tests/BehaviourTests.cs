@@ -214,7 +214,7 @@ public static class BehaviourTests
         {
             string file = WriteTemp("# Dropped\n\ntext\n");
             using MainForm form = CreateForm(_ => { });
-            DragDropEffects effect = form.HandleTabDrop(file, sourceHandle: 999);
+            DragDropEffects effect = form.HandleTabDrop(file, sourceHandle: 0);
 
             Harness.Equal(DragDropEffects.Move, effect, "effect");
             Harness.Equal(1, form.TabCount, "one tab");

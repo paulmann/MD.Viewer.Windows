@@ -28,6 +28,54 @@ public static class AuditFixesTests
         ParserLimitFixTests();
         ImageLimitFixTests();
         SettingsFixTests();
+        DragHandleFixTests();
+        TemplateTestsPlaceholder();
+    }
+
+    private static MainForm CreateForm(Action<AppSettings>? configure = null)
+    {
+        var settings = new AppSettings { Theme = "auto", Mode = "rendered", Zoom = 1f, ReadingWidth = 720f, Outline = true };
+        configure?.Invoke(settings);
+        AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-audit-form-" + Guid.NewGuid().ToString("N"));
+        return new MainForm(settings);
+    }
+
+    private static void DragHandleFixTests()
+    {
+        Harness.Suite("drag handle");
+
+        Harness.Test("foreign handle rejected", () =>
+        {
+            string file = WriteTemp("# Foreign\n");
+            try
+            {
+                using MainForm form = CreateForm();
+                DragDropEffects effect = form.HandleTabDrop(file, 999);
+                Harness.Equal(DragDropEffects.None, effect, "foreign handle refused");
+                Harness.Equal(0, form.TabCount, "no tab opened");
+                Func<long, int> previous = TabDrag.ProcessIdResolver;
+                try
+                {
+                    TabDrag.ProcessIdResolver = _ => 4242;
+                    Harness.False(TabDrag.IsOwnWindow(123), "foreign pid");
+                    Harness.False(TabDrag.IsOwnWindow(0), "zero handle");
+                    TabDrag.ProcessIdResolver = _ => Environment.ProcessId;
+                    Harness.True(TabDrag.IsOwnWindow(123), "own pid");
+                }
+                finally
+                {
+                    TabDrag.ProcessIdResolver = previous;
+                }
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        });
+    }
+
+    private static void TemplateTestsPlaceholder()
+    {
     }
 
     private static void SettingsFixTests()
