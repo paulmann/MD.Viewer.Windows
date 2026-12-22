@@ -37,7 +37,7 @@ Everything is optional. With no arguments the last session is restored (up to ei
 
 | Option | Meaning |
 | --- | --- |
-| `--export <html\|text\|png\|md>` | Export and exit, without opening a window |
+| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF) |
 | `--out <file>` | Export target; defaults to the source name with a new extension |
 | `--print` | Open the print dialog with the document rendered |
 | `--screenshot <file>` | Show the window, capture the client area, exit (development) |

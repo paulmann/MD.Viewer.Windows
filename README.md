@@ -6,7 +6,7 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-242%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-246%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -38,7 +38,8 @@ light and dark mode without a single web asset.
 | **Zoom** | `Ctrl+wheel`, `Ctrl+plus/minus`, 60 %…260 %, remembered per session |
 | **Width** | One-click 100 % · 75 % · 50 % of the pane; 100 % is measured after the outline, so a wide screen is used |
 | **Formulas** | TeX typeset by our own engine — fractions, roots, scripts, matrices, cases, big operators with limits, stretched fences |
-| **Export** | Standalone HTML, plain text, PNG, Markdown copy — and Print (`Ctrl+P`) |
+| **Export** | Standalone HTML, plain text, PNG, direct PDF (own minimal writer, no print dialog), Markdown copy — and Print (`Ctrl+P`) |
+| **Command palette** | `Ctrl+K`: commands, recent files and the headings of the open document |
 | **Copy** | Copy as Markdown (`Ctrl+Shift+C`) and as HTML (`Ctrl+Shift+H`, real CF_HTML for Word/Outlook), plus an HTML fragment without the page wrapper |
 | **Encodings** | Auto-detects UTF-8 (with or without BOM), UTF-16 LE/BE and Windows-1251; reload as another encoding; saves back in the source encoding and BOM |
 | **Navigation** | Recent files, back/forward (`Alt+←` / `Alt+→`), document statistics (words, characters, reading time) |
@@ -190,7 +191,7 @@ mdview [file.md] [options]
 | `--line <n>`, `--anchor <id>` | Jump to a line or a heading anchor |
 | `--maximized`, `--fullscreen` | Window state |
 | `--watch` / `--no-watch` | Reload on file change |
-| `--export html\|text\|png\|md`, `--out <file>` | Headless export (no window) |
+| `--export html\|text\|png\|pdf\|md`, `--out <file>` | Headless export (no window) |
 | `--print` | Open the print dialog |
 | `--lang ru\|en` | Interface language |
 | `--no-session` | Ignore the saved session |
@@ -213,7 +214,7 @@ Ctrl+F find · F3 find again · Esc close find
 Ctrl+W close tab · Ctrl+T new tab · Ctrl+Tab next tab
 Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme
 Ctrl+Shift+C copy as Markdown · Ctrl+Shift+H copy as HTML
-Alt+Left / Alt+Right back / forward
+Ctrl+K command palette · Alt+Left / Alt+Right back / forward
 Ctrl+\ outline · Ctrl+Shift+P editor preview · Ctrl+P print · F1 shortcuts
 ```
 
@@ -250,7 +251,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 242 checks
+pwsh -File build/build.ps1 -Task test      # build + 246 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 

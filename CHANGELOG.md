@@ -31,9 +31,16 @@ All notable changes to this project are documented here. The format follows
   **`--portable`** (settings next to `mdview.exe`; `mdview.portable` marker enables it automatically;
   `--diagnostics` names the source), **Copy file path / name** (menu plus clicking the status-bar
   path), **Reload all tabs** (`Shift+F5`).
-- Tests: 193 → 242 checks; new suites for CF_HTML offsets, encodings, clipboard, navigation history,
+- **Direct PDF export** — `File → Export → PDF…` and `--export pdf` write a PDF 1.4 file without a
+  print dialog: every page is painted by the same AST → layout → paint pipeline into a bitmap and
+  embedded as a JPEG image in a hand-written minimal PDF (catalog, pages, xref table, `startxref`).
+  No external library and no new dependency.
+- **Command palette** (`Ctrl+K`) — a filterable list of commands (open/save/reload/copy/statistics/
+  export/modes/theme/settings), the open document's headings and recent files; type to filter, arrows
+  to move, Enter to run, Esc to close. Both arms of the interface strings updated.
+- Tests: 193 → 246 checks; new suites for CF_HTML offsets, encodings, clipboard, navigation history,
   statistics, recent files, external editor, portable mode, link/image policy, parser depth limits,
-  HTML escaping, CLI hardening and render limits.
+  HTML escaping, CLI hardening, render limits, PDF export and the command palette.
 
 ### Security
 
@@ -67,8 +74,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The toolbar gained the two copy buttons; `File → Encoding`, `File → Recent`, `File → Copy file
-  path/name`, `File → Open in external editor` and `Shift+F5`; `View → Statistics…`; `Edit` submenu
-  now owns the copy commands. `README.md`/`README.ru.md`, `docs/CLI.md`, `docs/TESTING.md` and
+  path/name`, `File → Open in external editor`, `File → Export → PDF…` and `Shift+F5`;
+  `View → Statistics…`; `Ctrl+K` opens the command palette; the `Edit` submenu owns the copy
+  commands. `README.md`/`README.ru.md`, `docs/CLI.md`, `docs/TESTING.md` and
   `docs/ARCHITECTURE.md` updated in both languages.
 
 - **Formulas now speak the KaTeX/MathJax vocabulary** — the same commands a document written for

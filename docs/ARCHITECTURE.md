@@ -47,6 +47,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `BlockLayout` subclasses | Text, heading, code, table, list, quote, alert, image, diagram, footnotes, TOC… |
 | `PaintContext` | Cached brushes/pens, run painting, rounded paths |
 | `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps |
+| `PdfExporter` | Direct PDF 1.4 writer: pages rendered by the layout engine, embedded as JPEG images |
 
 ### `MdViewer.App` — shell
 

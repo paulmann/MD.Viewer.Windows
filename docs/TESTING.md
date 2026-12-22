@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-242 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+246 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -36,6 +36,8 @@ framework dependency.
 | `html escaping` | 3 | Front matter/title/attribute escaping, dangerous URL schemes stripped |
 | `cli hardening` | 3 | Non-finite numbers, overflows, `--portable` parsing |
 | `render limits` | 1 | Absurd bitmap width is refused instead of allocated |
+| `pdf export` | 2 | PDF header, catalog, page objects, xref offset, one- and multi-page output |
+| `command palette` | 2 | Filter terms/case/limit; headings, commands and recent files in the palette |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift
 silently from the code.

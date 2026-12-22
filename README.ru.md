@@ -7,7 +7,7 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#требования)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Зависимости](https://img.shields.io/badge/зависимости-ноль-brightgreen)](#чего-он-сознательно-не-делает)
-[![Тесты](https://img.shields.io/badge/тесты-242%20проверки-brightgreen)](docs/TESTING.md)
+[![Тесты](https://img.shields.io/badge/тесты-246%20проверок-brightgreen)](docs/TESTING.md)
 [![Лицензия](https://img.shields.io/badge/лицензия-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Релиз](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -39,7 +39,8 @@
 | **Масштаб** | `Ctrl+колесо`, `Ctrl+плюс/минус`, 60 %…260 %, запоминается |
 | **Ширина** | Одна кнопка: 100 % · 75 % · 50 % окна; 100 % считается после панели оглавления, поэтому широкий экран используется целиком |
 | **Формулы** | Словарь KaTeX/MathJax (~210 команд): дроби, корни, `\over`, `\genfrac`, матрицы, случаи, `array` с выравниванием колонок, `aligned`, `boxed`, `cancel`, `overbrace`, `substack`, большие операторы с пределами, растущие скобки — набирает собственный движок |
-| **Экспорт** | Автономный HTML, обычный текст, PNG, копия Markdown — и печать (`Ctrl+P`) |
+| **Экспорт** | Автономный HTML, обычный текст, PNG, прямой PDF (собственный минимальный писатель, без диалога печати), копия Markdown — и печать (`Ctrl+P`) |
+| **Командная палитра** | `Ctrl+K`: команды, недавние файлы и заголовки открытого документа |
 | **Копирование** | «Копировать как Markdown» (`Ctrl+Shift+C`) и «как HTML» (`Ctrl+Shift+H`, настоящий CF_HTML для Word/Outlook) плюс HTML-фрагмент без обёртки страницы |
 | **Кодировки** | Автоопределение UTF-8 (с BOM и без), UTF-16 LE/BE и Windows-1251; перечитывание как другая кодировка; сохранение в исходной кодировке и с исходным BOM |
 | **Навигация** | Недавние файлы, назад/вперёд (`Alt+←` / `Alt+→`), статистика документа (слова, символы, время чтения) |
@@ -186,7 +187,7 @@
 | `--line <n>`, `--anchor <id>` | Перейти к строке или заголовку |
 | `--maximized`, `--fullscreen` | Состояние окна |
 | `--watch` / `--no-watch` | Перечитывать при изменении файла |
-| `--export html\|text\|png\|md`, `--out <file>` | Экспорт без окна |
+| `--export html\|text\|png\|pdf\|md`, `--out <file>` | Экспорт без окна |
 | `--print` | Диалог печати |
 | `--lang ru\|en` | Язык интерфейса |
 | `--no-session` | Не восстанавливать сессию |
@@ -208,7 +209,7 @@ Ctrl+F поиск · F3 искать снова · Esc закрыть поиск
 Ctrl+W закрыть вкладку · Ctrl+T новая вкладка · Ctrl+Tab следующая
 Ctrl+плюс / Ctrl+минус / Ctrl+0 масштаб · Ctrl+Shift+L тема
 Ctrl+Shift+C копировать как Markdown · Ctrl+Shift+H копировать как HTML
-Alt+Left / Alt+Right назад / вперёд
+Ctrl+K командная палитра · Alt+Left / Alt+Right назад / вперёд
 Ctrl+\ оглавление · Ctrl+Shift+P просмотр в редакторе · Ctrl+P печать · F1 справка
 ```
 
@@ -242,7 +243,7 @@ Ctrl+\ оглавление · Ctrl+Shift+P просмотр в редактор
 
 ```powershell
 # нужен .NET 11 SDK (C# 15) — точная версия и две ловушки окружения в docs/BUILD.md
-pwsh -File build/build.ps1 -Task test      # сборка + 242 проверки
+pwsh -File build/build.ps1 -Task test      # сборка + 246 проверок
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (самодостаточный)
 ```
 
