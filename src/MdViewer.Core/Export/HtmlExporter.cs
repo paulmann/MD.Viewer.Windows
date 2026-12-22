@@ -32,15 +32,28 @@ public static class HtmlExporter
         sb.AppendLine("<body>");
         sb.AppendLine("<main class=\"sheet\">");
 
-        foreach (Block block in document.Blocks)
-        {
-            WriteBlock(sb, block, document);
-        }
+        WriteBody(sb, document);
 
         sb.AppendLine("</main>");
         sb.AppendLine("</body>");
         sb.AppendLine("</html>");
         return sb.ToString();
+    }
+
+    /// <summary>Body content only: no <c>html</c>/<c>head</c> wrapper and no styles.</summary>
+    public static string ToHtmlFragment(MarkdownDocument document)
+    {
+        var sb = new StringBuilder(document.Source.Text.Length * 2 + 256);
+        WriteBody(sb, document);
+        return sb.ToString();
+    }
+
+    private static void WriteBody(StringBuilder sb, MarkdownDocument document)
+    {
+        foreach (Block block in document.Blocks)
+        {
+            WriteBlock(sb, block, document);
+        }
     }
 
     private static void WriteBlock(StringBuilder sb, Block block, MarkdownDocument document)
