@@ -19,6 +19,7 @@ public sealed class SettingsDialog : Form
         Radio,
         Check,
         Button,
+        Choice,
     }
 
     private sealed class Row
@@ -31,11 +32,19 @@ public sealed class SettingsDialog : Form
         public bool IsPrimary { get; init; }
     }
 
+    private const float WindowWidth = 520f;
+    private const float WindowHeight = 560f;
+    private const float ChoiceRowHeight = 30f;
+    private const float OptionHeight = 26f;
+
     private readonly Theme _theme;
     private readonly FontBook _fonts;
     private readonly List<Row> _rows = [];
+    private readonly int _baseClientHeight;
     private int _focus = -1;
     private int _hover = -1;
+    private bool _languageOpen;
+    private int _languageHover = -1;
 
     public SettingsDialog(AppSettings settings, string widthMode, Theme theme)
     {
@@ -45,6 +54,7 @@ public sealed class SettingsDialog : Form
         OpenInNewWindow = settings.OpenInNewWindow;
         RememberLastMode = settings.RememberMode;
         ShowOutline = settings.Outline;
+        Language = L.NormalizeLanguage(settings.Language);
         WidthMode = Normalize(widthMode);
 
         Text = L.T("prefs.title");
@@ -55,13 +65,48 @@ public sealed class SettingsDialog : Form
         ShowInTaskbar = false;
         BackColor = theme.Colors.Surface;
         ForeColor = theme.Colors.Text;
-        ClientSize = new Size((int)S(520f), (int)S(430f));
+        ClientSize = new Size((int)S(WindowWidth), (int)S(WindowHeight));
+        _baseClientHeight = ClientSize.Height;
         KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         Icon = AppIcon.Create();
 
         BuildRows();
     }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, Colors.Surface, Colors.Text);
+    }
+
+    /// <summary>The language codes offered by the dropdown, in display order.</summary>
+    public IReadOnlyList<string> LanguageOptions => L.LanguageCodes;
+
+    /// <summary>True while the language dropdown list is open.</summary>
+    public bool LanguageListOpen => _languageOpen;
+
+    /// <summary>Test hook: picks a language the same way the dropdown list does.</summary>
+    public void ChooseLanguage(string code)
+    {
+        string normalized = L.NormalizeLanguage(code);
+        if (!L.LanguageCodes.Contains(normalized))
+        {
+            normalized = "auto";
+        }
+
+        Language = normalized;
+        _rows.First(r => r.Id == "language").Text = L.LanguageName(Language);
+        if (_languageOpen)
+        {
+            SetLanguageOpen(false);
+        }
+
+        Invalidate();
+    }
+
+    /// <summary>Test hook: opens the language dropdown list.</summary>
+    public void OpenLanguageList() => SetLanguageOpen(true);
 
     public bool OpenInNewWindow { get; private set; }
 
@@ -71,6 +116,8 @@ public sealed class SettingsDialog : Form
 
     public string WidthMode { get; private set; }
 
+    public string Language { get; private set; }
+
     private float Dpi => DeviceDpi / 96f;
 
     private float S(float value) => value * _theme.Scale * Dpi;
@@ -78,6 +125,8 @@ public sealed class SettingsDialog : Form
     private Palette Colors => _theme.Colors;
 
     private Font Ui(float size, FontStyle style = FontStyle.Regular) => _fonts.UiFont(size * _theme.Scale, style);
+
+    private string LanguageText() => L.LanguageName(Language);
 
     private static string Normalize(string? mode) => mode switch
     {
@@ -96,6 +145,7 @@ public sealed class SettingsDialog : Form
         _rows.Add(new Row { Id = "w-50", Kind = RowKind.Radio, Text = L.T("width.50"), Checked = WidthMode == "50" });
         _rows.Add(new Row { Id = "remember", Kind = RowKind.Check, Text = L.T("prefs.rememberMode"), Checked = RememberLastMode });
         _rows.Add(new Row { Id = "outline", Kind = RowKind.Check, Text = L.T("prefs.outline"), Checked = ShowOutline });
+        _rows.Add(new Row { Id = "language", Kind = RowKind.Choice, Text = LanguageText() });
         _rows.Add(new Row { Id = "ok", Kind = RowKind.Button, Text = L.T("prefs.ok"), IsPrimary = true });
         _rows.Add(new Row { Id = "cancel", Kind = RowKind.Button, Text = L.T("prefs.cancel") });
     }
@@ -115,8 +165,10 @@ public sealed class SettingsDialog : Form
         y += S(10f);
         y = DrawCard(g, margin, y, L.T("prefs.width"), ["w-full", "w-75", "w-50"], S(112f));
         y = DrawCard(g, margin, y, L.T("prefs.view"), ["remember", "outline"], S(80f));
+        y = DrawCard(g, margin, y, L.T("prefs.language"), ["language"], S(66f));
 
         LayoutButtons(g, margin);
+        DrawLanguageList(g);
     }
 
     private float DrawCard(Graphics g, float margin, float top, string title, string[] ids, float height)
@@ -136,21 +188,219 @@ public sealed class SettingsDialog : Form
         foreach (string id in ids)
         {
             Row row = _rows.First(r => r.Id == id);
-            row.Bounds = new RectangleF(card.Left + S(14f), rowTop, card.Width - S(28f), S(24f));
-            DrawMarker(g, row);
-            g.DrawString(row.Text, Ui(12.4f), new SolidBrush(Colors.Text), row.Bounds.Left + S(24f), rowTop + S(3f));
-            rowTop += S(26f);
+            float rowHeight = row.Kind == RowKind.Choice ? S(ChoiceRowHeight) : S(24f);
+            row.Bounds = new RectangleF(card.Left + S(14f), rowTop, card.Width - S(28f), rowHeight);
+            if (row.Kind == RowKind.Choice)
+            {
+                DrawChoice(g, row);
+            }
+            else
+            {
+                DrawMarker(g, row);
+                g.DrawString(row.Text, Ui(12.4f), new SolidBrush(Colors.Text), row.Bounds.Left + S(24f), rowTop + S(3f));
+            }
+
+            rowTop += rowHeight + S(2f);
         }
 
         return card.Bottom + S(8f);
+    }
+
+    private void DrawChoice(Graphics g, Row row)
+    {
+        bool focused = _focus >= 0 && ReferenceEquals(_rows[_focus], row);
+        bool hover = _hover >= 0 && ReferenceEquals(_rows[_hover], row);
+        using (var path = PaintContext.RoundedPath(row.Bounds, S(7f)))
+        using (var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.Surface))
+        using (var border = new Pen(
+                   _languageOpen || focused ? Colors.Accent : hover ? Colors.BorderStrong : Colors.Border,
+                   MathF.Max(1f, S(1.2f))))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(border, path);
+        }
+
+        Font font = Ui(12.2f);
+        string label = FitText(L.LanguageName(Language), font, row.Bounds.Width - S(44f));
+        float y = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        using (var textBrush = new SolidBrush(Colors.Text))
+        {
+            g.DrawString(label, font, textBrush, row.Bounds.Left + S(10f), y);
+        }
+
+        float cx = row.Bounds.Right - S(18f);
+        float cy = row.Bounds.Top + row.Bounds.Height / 2f;
+        using var chevron = new Pen(_languageOpen ? Colors.Accent : Colors.TextMuted, MathF.Max(1.2f, S(1.6f)))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round,
+        };
+        g.DrawLines(chevron,
+        [
+            new PointF(cx - S(4.5f), cy - S(2.2f)),
+            new PointF(cx, cy + S(2.5f)),
+            new PointF(cx + S(4.5f), cy - S(2.2f)),
+        ]);
+    }
+
+    private RectangleF LanguageListBounds()
+    {
+        Row row = _rows.First(r => r.Id == "language");
+        float height = S(OptionHeight) * L.LanguageCodes.Length + S(6f);
+        return new RectangleF(row.Bounds.Left, row.Bounds.Bottom + S(4f), row.Bounds.Width, height);
+    }
+
+    private RectangleF LanguageOptionBounds(int index)
+    {
+        Row row = _rows.First(r => r.Id == "language");
+        float top = row.Bounds.Bottom + S(4f) + S(3f) + index * S(OptionHeight);
+        return new RectangleF(row.Bounds.Left + S(3f), top, row.Bounds.Width - S(6f), S(OptionHeight));
+    }
+
+    private int LanguageOptionAt(Point point)
+    {
+        if (!_languageOpen)
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < L.LanguageCodes.Length; i++)
+        {
+            if (LanguageOptionBounds(i).Contains(point))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void DrawLanguageList(Graphics g)
+    {
+        if (!_languageOpen)
+        {
+            return;
+        }
+
+        RectangleF list = LanguageListBounds();
+        using (var path = PaintContext.RoundedPath(list, S(8f)))
+        using (var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.Surface))
+        using (var border = new Pen(Colors.BorderStrong, MathF.Max(1f, S(1.2f))))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(border, path);
+        }
+
+        Font font = Ui(12.2f);
+        for (int i = 0; i < L.LanguageCodes.Length; i++)
+        {
+            string code = L.LanguageCodes[i];
+            RectangleF item = LanguageOptionBounds(i);
+            bool selected = code == Language;
+            bool hovered = i == _languageHover;
+            if (selected || hovered)
+            {
+                using var path = PaintContext.RoundedPath(item, S(6f));
+                using var fill = new SolidBrush(selected ? Colors.AccentSoft : Colors.Hover);
+                g.FillPath(fill, path);
+            }
+
+            Color color = selected ? Colors.Accent : Colors.Text;
+            string label = FitText(L.LanguageName(code), font, item.Width - S(36f));
+            float y = item.Top + (item.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+            using (var textBrush = new SolidBrush(color))
+            {
+                g.DrawString(label, font, textBrush, item.Left + S(10f), y);
+            }
+
+            if (selected)
+            {
+                using var tick = new Pen(Colors.Accent, MathF.Max(1.4f, S(1.8f))) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                float tx = item.Right - S(20f);
+                float ty = item.Top + item.Height / 2f;
+                g.DrawLines(tick,
+                [
+                    new PointF(tx, ty),
+                    new PointF(tx + S(4f), ty + S(4.5f)),
+                    new PointF(tx + S(11f), ty - S(4.5f)),
+                ]);
+            }
+        }
+    }
+
+    private string FitText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (_fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && _fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
+    }
+
+    private void SetLanguageOpen(bool open)
+    {
+        if (_languageOpen == open)
+        {
+            return;
+        }
+
+        _languageOpen = open;
+        _languageHover = open ? Math.Max(0, Array.IndexOf(L.LanguageCodes, Language)) : -1;
+        int extra = open
+            ? (int)Math.Ceiling(S(OptionHeight) * L.LanguageCodes.Length + S(14f))
+            : 0;
+        int targetHeight = _baseClientHeight + extra;
+        if (open && IsHandleCreated)
+        {
+            Screen screen = Screen.FromControl(this);
+            int chrome = Height - ClientSize.Height;
+            int bottom = Top + targetHeight + chrome;
+            if (bottom > screen.WorkingArea.Bottom)
+            {
+                Top = Math.Max(screen.WorkingArea.Top, screen.WorkingArea.Bottom - targetHeight - chrome);
+            }
+        }
+
+        ClientSize = new Size(ClientSize.Width, targetHeight);
+        Invalidate();
+    }
+
+    private void MoveLanguageHover(int delta)
+    {
+        int count = L.LanguageCodes.Length;
+        if (_languageHover < 0)
+        {
+            _languageHover = Math.Max(0, Array.IndexOf(L.LanguageCodes, Language));
+        }
+        else
+        {
+            _languageHover = (_languageHover + delta + count) % count;
+        }
+
+        Invalidate();
     }
 
     private float DrawHint(Graphics g, float margin, float top, string text)
     {
         float width = ClientSize.Width - margin * 2f - S(28f);
         using var format = new StringFormat { FormatFlags = StringFormatFlags.LineLimit };
-        SizeF size = g.MeasureString(text, Ui(11f), new SizeF(width, S(48f)), format);
-        g.DrawString(text, Ui(11f), new SolidBrush(Colors.TextMuted), margin + S(14f), top + S(2f), format);
+        SizeF size = g.MeasureString(text, Ui(11f), new SizeF(width, S(400f)), format);
+        using var brush = new SolidBrush(Colors.TextMuted);
+        var box = new RectangleF(margin + S(14f), top + S(2f), width, size.Height + S(4f));
+        g.DrawString(text, Ui(11f), brush, box, format);
         return top + size.Height + S(6f);
     }
 
@@ -211,7 +461,7 @@ public sealed class SettingsDialog : Form
         Color fill = primary
             ? (hovered ? ControlPaint.Light(Colors.Accent, 0.22f) : Colors.Accent)
             : (hovered ? Colors.Hover : Colors.Surface);
-        Color text = primary ? Colors.Surface : Colors.Text;
+        Color text = primary ? Colors.AccentText : Colors.Text;
         Color border = focused ? Colors.Accent : Colors.Border;
 
         using (var path = PaintContext.RoundedPath(row.Bounds, S(8f)))
@@ -267,6 +517,9 @@ public sealed class SettingsDialog : Form
             case "outline":
                 ShowOutline = !ShowOutline;
                 break;
+            case "language":
+                SetLanguageOpen(true);
+                return;
             case "ok":
                 DialogResult = DialogResult.OK;
                 Close();
@@ -294,6 +547,7 @@ public sealed class SettingsDialog : Form
                 "w-50" => WidthMode == "50",
                 "remember" => RememberLastMode,
                 "outline" => ShowOutline,
+                "language" => row.Checked,
                 _ => row.Checked,
             };
         }
@@ -301,6 +555,20 @@ public sealed class SettingsDialog : Form
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (_languageOpen)
+        {
+            int option = LanguageOptionAt(e.Location);
+            if (option != _languageHover)
+            {
+                _languageHover = option;
+                Invalidate();
+            }
+
+            Cursor = option >= 0 || RowAt(e.Location)?.Id == "language" ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+            return;
+        }
+
         Row? row = RowAt(e.Location);
         int index = row is null ? -1 : _rows.IndexOf(row);
         if (index != _hover)
@@ -316,12 +584,28 @@ public sealed class SettingsDialog : Form
     protected override void OnMouseLeave(EventArgs e)
     {
         _hover = -1;
+        _languageHover = -1;
         Invalidate();
         base.OnMouseLeave(e);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (_languageOpen)
+        {
+            int option = LanguageOptionAt(e.Location);
+            if (option >= 0)
+            {
+                ChooseLanguage(L.LanguageCodes[option]);
+                return;
+            }
+
+            // Any click outside the list closes it, as a real dropdown does; the click is
+            // consumed so it cannot toggle an item hidden behind the open list.
+            SetLanguageOpen(false);
+            return;
+        }
+
         Row? row = RowAt(e.Location);
         if (row is not null)
         {
@@ -335,6 +619,43 @@ public sealed class SettingsDialog : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (_languageOpen)
+        {
+            switch (keyData)
+            {
+                case Keys.Escape:
+                    SetLanguageOpen(false);
+                    return true;
+
+                case Keys.Up:
+                    MoveLanguageHover(-1);
+                    return true;
+
+                case Keys.Down:
+                    MoveLanguageHover(1);
+                    return true;
+
+                case Keys.Enter or Keys.Space:
+                    if (_languageHover >= 0 && _languageHover < L.LanguageCodes.Length)
+                    {
+                        ChooseLanguage(L.LanguageCodes[_languageHover]);
+                    }
+                    else
+                    {
+                        SetLanguageOpen(false);
+                    }
+
+                    return true;
+
+                case Keys.Tab or Keys.Shift | Keys.Tab:
+                    SetLanguageOpen(false);
+                    MoveFocus(keyData == (Keys.Shift | Keys.Tab) ? -1 : 1);
+                    return true;
+            }
+
+            return true;
+        }
+
         switch (keyData)
         {
             case Keys.Escape:
@@ -343,10 +664,22 @@ public sealed class SettingsDialog : Form
                 return true;
 
             case Keys.Enter:
+                if (_focus >= 0 && _rows[_focus].Id == "language")
+                {
+                    SetLanguageOpen(true);
+                    return true;
+                }
+
                 Activate(_rows.First(r => r.Id == (_focus >= 0 && _rows[_focus].Id is "cancel" ? "cancel" : "ok")));
                 return true;
 
             case Keys.Down or Keys.Tab:
+                if (keyData == Keys.Down && _focus >= 0 && _rows[_focus].Id == "language")
+                {
+                    SetLanguageOpen(true);
+                    return true;
+                }
+
                 MoveFocus(1);
                 return true;
 

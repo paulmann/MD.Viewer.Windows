@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-246 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+282 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -13,7 +13,7 @@ framework dependency.
 | `layout` | 13 | Wrapping, anchors, link regions, table width and overflow, zoom, pathological input |
 | `math parser` | 9 | Fractions, scripts, roots, fences, matrices, unknown environments, broken input |
 | `math layout` | 7 | Box metrics: fractions taller than letters, raised/lowered scripts, growing fences, matrix width |
-| `math coverage` | 4 | 110 KaTeX/MathJax formulas (~900 commands) parse into a box with no fallback node, symbols resolve to glyphs, unknown commands still degrade |
+| `math coverage` | 5 | 110 KaTeX/MathJax formulas (~900 commands) parse into a box with no fallback node, symbols resolve to glyphs, unknown commands still degrade |
 | `theme` | 25 | WCAG contrast for every palette pair that carries text, both themes, plus registry detection |
 | `start-up defaults`, `theme gesture` | 7 | Rendered start-up, remember-mode switch, `--mode` precedence, one-click theme flip |
 | `view width`, `tabs`, `dragged tabs`, `menu placement` | 17 | 100/75/50 % narrowing, persisted choice, two documents in tabs, tab payload across processes, drop effects, menu geometry |
@@ -38,6 +38,17 @@ framework dependency.
 | `render limits` | 1 | Absurd bitmap width is refused instead of allocated |
 | `pdf export` | 2 | PDF header, catalog, page objects, xref offset, one- and multi-page output |
 | `command palette` | 2 | Filter terms/case/limit; headings, commands and recent files in the palette |
+| `link policy fixes` | 3 | Executable links never launch, `file:` resolves via URI, path traversal requires confirmation |
+| `sanitize url` | 5 | Control characters in schemes, scheme allow/block lists, data-image allowlist, HTML export drops script href |
+| `path guard` | 4 | UNC/network detection, links skip UNC, image cache rejects UNC, session/recent filter drops UNC |
+| `parser limits fixes` | 4 | Deep quotes/lists stay text with a diagnostic, 50 000 TeX braces do not crash, 30-level nesting works |
+| `image limits fixes` | 3 | Oversized files rejected, huge data-URI rejected, valid images still render |
+| `settings robustness` | 2 | Atomic save leaves no temp file, >1 MB settings ignored |
+| `drag handle` | 1 | Foreign HWND rejected, own window accepted, zero handle rejected |
+| `localization` | 6 | Six interface languages translate core labels, language codes normalize/cycle, Settings exposes saved language, persistence round-trip, MainForm applies language, `--lang` accepts all codes and rejects unknown |
+| `fix-08 cli export` | 3 | Export refuses `out == source`, refuses overwrite without `--force`, help documents `--force` |
+| `hard-02 file guard` | 2 | 64 MB open limit and UNC check, binary head (NUL byte) detection |
+| `ui layout` | 3 | Toolbar controls never overlap (760/820/1024/1280 px), language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift
 silently from the code.
@@ -96,12 +107,15 @@ applying.
 3. `Ctrl+F` in rendered mode: matches are painted, `Enter` scrolls to the current one.
 4. Editor: type a list item, press `Enter` twice — the list ends; `Tab`/`Shift+Tab` indent blocks.
 5. `--export html` and open the file in a browser: colours, tables and code cards must match.
-6. `--print` → "Microsoft Print to PDF": page breaks must not cut a code card in half.
+6. `--export pdf` and open the file in a PDF viewer: every page is present and page breaks do not
+   cut a code card in half.
+7. `--print` → "Microsoft Print to PDF": page breaks must not cut a code card in half.
 
 ## What is not covered
 
 * No golden-image comparison: bitmap diffs are brittle across Windows versions and DPI settings.
   The UI smoke suite checks geometry and ink, not pixel equality.
 * Printing is verified through `PrintPageEventArgs` on a bitmap, not through a real printer driver.
+* PDF output is verified structurally (header, catalog, page objects, xref) — not in a specific
+  external viewer; CF_HTML is verified by tests, not in Outlook.
 * IME composition and accessibility (screen readers) are not tested.
-

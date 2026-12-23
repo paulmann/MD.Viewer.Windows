@@ -14,7 +14,6 @@
     <TrimMode>partial</TrimMode>
     <IsTrimmable>false</IsTrimmable>
     <PublishReadyToRun>false</PublishReadyToRun>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);WFO1000;WFO5001;WFO5002</NoWarn>
 
     <!--

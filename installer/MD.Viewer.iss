@@ -12,7 +12,7 @@
 
 #define AppName        "MD Viewer"
 #ifndef AppVersion
-  #define AppVersion   "1.4.1"
+  #define AppVersion   "1.5.0"
 #endif
 #ifndef PayloadFile
   #define PayloadFile  "..\artifacts\publish\mdview.exe"
@@ -69,25 +69,14 @@ VersionInfoProductVersion={#AppVersion}
 VersionInfoCopyright=Copyright (C) 2026 {#AppPublisher}
 
 [Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "chinesesimplified"; MessagesFile: "languages\ChineseSimplified.isl"
+Name: "hindi"; MessagesFile: "languages\Hindi.islu"
 
 [CustomMessages]
-russian.TaskGroupShortcuts=Ярлыки
-russian.TaskGroupIntegration=Интеграция с Windows
-russian.TaskStartMenu=Ярлык в меню «Пуск»
-russian.TaskStartMenuHint=Папка «Deynekin\MD Viewer» с ярлыками программы, README и удаления
-russian.TaskDesktop=Значок на рабочем столе
-russian.TaskQuickLaunch=Ярлык в панели быстрого запуска
-russian.TaskFavorites=Ярлык в «Избранном»
-russian.TaskAssociate=Открывать файлы .md в MD Viewer
-russian.TaskAssociateHint=Регистрирует программу как обработчик Markdown в «Открыть с помощью» и в приложениях по умолчанию
-russian.ReadmeName=README.ru.md
-russian.RunApp=Запустить MD Viewer
-russian.OpenReadme=Открыть README.md
-russian.AssocDescription=Документ Markdown
-russian.UserChoiceHintShort=Файлы .md уже были связаны с другой программой — Windows сохраняет личный выбор пользователя. Чтобы открывать их этим просмотрщиком: Параметры → Приложения → Приложения по умолчанию → Выбор приложений по умолчанию по типу файла → .md.
-
 english.TaskGroupShortcuts=Shortcuts
 english.TaskGroupIntegration=Windows integration
 english.TaskStartMenu=Start menu shortcut
@@ -101,7 +90,94 @@ english.ReadmeName=README.md
 english.RunApp=Launch MD Viewer
 english.OpenReadme=Open README.md
 english.AssocDescription=Markdown document
+english.UninstallShortcut=Uninstall MD Viewer
+english.AppDescription=Native Markdown viewer and editor
 english.UserChoiceHintShort=Windows already keeps a personal default for .md files, and it wins over any installer. To open them with MD Viewer: Settings → Apps → Default apps → Choose defaults by file type → .md.
+
+russian.TaskGroupShortcuts=Ярлыки
+russian.TaskGroupIntegration=Интеграция с Windows
+russian.TaskStartMenu=Ярлык в меню «Пуск»
+russian.TaskStartMenuHint=Папка «Deynekin\MD Viewer» с ярлыками программы, README и удаления
+russian.TaskDesktop=Значок на рабочем столе
+russian.TaskQuickLaunch=Ярлык в панели быстрого запуска
+russian.TaskFavorites=Ярлык в «Избранном»
+russian.TaskAssociate=Открывать файлы .md в MD Viewer
+russian.TaskAssociateHint=Регистрирует программу как обработчик Markdown в «Открыть с помощью» и в приложениях по умолчанию
+russian.ReadmeName=README.ru.md
+russian.RunApp=Запустить MD Viewer
+russian.OpenReadme=Открыть README.md
+russian.AssocDescription=Документ Markdown
+russian.UninstallShortcut=Удалить MD Viewer
+russian.AppDescription=Нативный просмотрщик и редактор Markdown
+russian.UserChoiceHintShort=Файлы .md уже были связаны с другой программой — Windows сохраняет личный выбор пользователя. Чтобы открывать их этим просмотрщиком: Параметры → Приложения → Приложения по умолчанию → Выбор приложений по умолчанию по типу файла → .md.
+
+german.TaskGroupShortcuts=Verknüpfungen
+german.TaskGroupIntegration=Windows-Integration
+german.TaskStartMenu=Startmenü-Verknüpfung
+german.TaskStartMenuHint=Ordner "Deynekin\MD Viewer" mit Verknüpfungen für Programm, README und Deinstallation
+german.TaskDesktop=Desktop-Symbol
+german.TaskQuickLaunch=Schnellstart-Verknüpfung
+german.TaskFavorites=Favoriten-Verknüpfung
+german.TaskAssociate=.md-Dateien mit MD Viewer öffnen
+german.TaskAssociateHint=Registriert den Viewer unter "Öffnen mit" und in den Standard-Apps
+german.ReadmeName=README.de.md
+german.RunApp=MD Viewer starten
+german.OpenReadme=README.md öffnen
+german.AssocDescription=Markdown-Dokument
+german.UninstallShortcut=MD Viewer deinstallieren
+german.AppDescription=Nativer Markdown-Viewer und -Editor
+german.UserChoiceHintShort=Windows speichert bereits eine persönliche Standard-App für .md-Dateien, die Vorrang vor jedem Installationsprogramm hat. Um sie mit MD Viewer zu öffnen: Einstellungen → Apps → Standard-Apps → Standardwerte nach Dateityp festlegen → .md.
+
+spanish.TaskGroupShortcuts=Accesos directos
+spanish.TaskGroupIntegration=Integración con Windows
+spanish.TaskStartMenu=Acceso directo en el menú Inicio
+spanish.TaskStartMenuHint=Carpeta "Deynekin\MD Viewer" con accesos directos a la aplicación, el README y la desinstalación
+spanish.TaskDesktop=Icono en el escritorio
+spanish.TaskQuickLaunch=Acceso directo en Inicio rápido
+spanish.TaskFavorites=Acceso directo en Favoritos
+spanish.TaskAssociate=Abrir archivos .md con MD Viewer
+spanish.TaskAssociateHint=Registra el visor en "Abrir con" y en las aplicaciones predeterminadas
+spanish.ReadmeName=README.es.md
+spanish.RunApp=Iniciar MD Viewer
+spanish.OpenReadme=Abrir README.md
+spanish.AssocDescription=Documento Markdown
+spanish.UninstallShortcut=Desinstalar MD Viewer
+spanish.AppDescription=Visor y editor nativo de Markdown
+spanish.UserChoiceHintShort=Windows ya guarda una aplicación predeterminada personal para los archivos .md, que prevalece sobre cualquier instalador. Para abrirlos con MD Viewer: Configuración → Aplicaciones → Aplicaciones predeterminadas → Elegir valores predeterminados por tipo de archivo → .md.
+
+chinesesimplified.TaskGroupShortcuts=快捷方式
+chinesesimplified.TaskGroupIntegration=Windows 集成
+chinesesimplified.TaskStartMenu=开始菜单快捷方式
+chinesesimplified.TaskStartMenuHint=文件夹“Deynekin\MD Viewer”，包含程序、README 和卸载快捷方式
+chinesesimplified.TaskDesktop=桌面图标
+chinesesimplified.TaskQuickLaunch=快速启动快捷方式
+chinesesimplified.TaskFavorites=收藏夹快捷方式
+chinesesimplified.TaskAssociate=使用 MD Viewer 打开 .md 文件
+chinesesimplified.TaskAssociateHint=在“打开方式”和默认应用中将该查看器注册为 Markdown 处理程序
+chinesesimplified.ReadmeName=README.zh.md
+chinesesimplified.RunApp=启动 MD Viewer
+chinesesimplified.OpenReadme=打开 README.md
+chinesesimplified.AssocDescription=Markdown 文档
+chinesesimplified.UninstallShortcut=卸载 MD Viewer
+chinesesimplified.AppDescription=原生 Markdown 查看器与编辑器
+chinesesimplified.UserChoiceHintShort=Windows 已为 .md 文件保留个人默认应用，它优先于任何安装程序。要用 MD Viewer 打开：设置 → 应用 → 默认应用 → 按文件类型选择默认应用 → .md。
+
+hindi.TaskGroupShortcuts=शॉर्टकट
+hindi.TaskGroupIntegration=Windows एकीकरण
+hindi.TaskStartMenu=स्टार्ट मेन्यू शॉर्टकट
+hindi.TaskStartMenuHint=एप्लिकेशन, README और अनइंस्टॉल शॉर्टकट के साथ "Deynekin\MD Viewer" फ़ोल्डर
+hindi.TaskDesktop=डेस्कटॉप आइकन
+hindi.TaskQuickLaunch=क्विक लॉन्च शॉर्टकट
+hindi.TaskFavorites=फ़ेवरिट्स शॉर्टकट
+hindi.TaskAssociate=.md फ़ाइलें MD Viewer से खोलें
+hindi.TaskAssociateHint=व्यूअर को "इसके साथ खोलें" और डिफ़ॉल्ट ऐप्स में पंजीकृत करता है
+hindi.ReadmeName=README.hi.md
+hindi.RunApp=MD Viewer लॉन्च करें
+hindi.OpenReadme=README.md खोलें
+hindi.AssocDescription=Markdown दस्तावेज़
+hindi.UninstallShortcut=MD Viewer अनइंस्टॉल करें
+hindi.AppDescription=नेटिव Markdown व्यूअर और एडिटर
+hindi.UserChoiceHintShort=Windows पहले से ही .md फ़ाइलों के लिए व्यक्तिगत डिफ़ॉल्ट रखता है, जो किसी भी इंस्टॉलर पर भारी पड़ता है। उन्हें MD Viewer से खोलने के लिए: सेटिंग्स → ऐप्स → डिफ़ॉल्ट ऐप्स → फ़ाइल प्रकार से डिफ़ॉल्ट चुनें → .md.
 
 [Tasks]
 Name: "startmenu";    Description: "{cm:TaskStartMenu}";    GroupDescription: "{cm:TaskGroupShortcuts}";   Flags: checkedonce
@@ -114,6 +190,10 @@ Name: "associate";    Description: "{cm:TaskAssociate}";    GroupDescription: "{
 Source: "{#PayloadFile}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md";                   DestDir: "{app}";            Flags: ignoreversion
 Source: "..\README.ru.md";                DestDir: "{app}";            Flags: ignoreversion
+Source: "..\README.de.md";                DestDir: "{app}";            Flags: ignoreversion
+Source: "..\README.es.md";                DestDir: "{app}";            Flags: ignoreversion
+Source: "..\README.zh.md";                DestDir: "{app}";            Flags: ignoreversion
+Source: "..\README.hi.md";                DestDir: "{app}";            Flags: ignoreversion
 Source: "..\CHANGELOG.md";                DestDir: "{app}";            Flags: ignoreversion
 Source: "..\LICENSE";                     DestDir: "{app}";            Flags: ignoreversion
 Source: "..\docs\*.md";                   DestDir: "{app}\docs";       Flags: ignoreversion
@@ -124,7 +204,7 @@ Source: "..\samples\*";                   DestDir: "{app}\samples";    Flags: ig
 ; Start menu folder: the app, its README and the uninstaller
 Name: "{group}\MD Viewer";             Filename: "{app}\{#AppExe}";                WorkingDir: "{app}"; Tasks: startmenu
 Name: "{group}\README";                Filename: "{app}\{#AppExe}"; Parameters: """{app}\{cm:ReadmeName}"""; WorkingDir: "{app}"; Tasks: startmenu
-Name: "{group}\Удалить MD Viewer";     Filename: "{uninstallexe}";                 Tasks: startmenu
+Name: "{group}\{cm:UninstallShortcut}"; Filename: "{uninstallexe}";                Tasks: startmenu
 
 ; The requested optional shortcuts
 Name: "{autodesktop}\MD Viewer";       Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
@@ -157,7 +237,7 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; Val
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "MDViewer"; ValueData: "Software\MDViewer\Capabilities"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\MDViewer"; ValueType: string; ValueName: ""; ValueData: "{#AppName}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\MDViewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\MDViewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Native Markdown viewer and editor"
+Root: HKA; Subkey: "Software\MDViewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDescription}"
 Root: HKA; Subkey: "Software\MDViewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".md"; ValueData: "{#ProgId}"
 Root: HKA; Subkey: "Software\MDViewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".markdown"; ValueData: "{#ProgId}"
 Root: HKA; Subkey: "Software\MDViewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mdown"; ValueData: "{#ProgId}"

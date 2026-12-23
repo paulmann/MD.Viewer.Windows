@@ -12,7 +12,7 @@ broken; **source** — shown as text in a labelled card.
 | `# H1` … `###### H6` | Heading with slug id, optional `{#custom-id}`, optional numbering | full |
 | `Title` + `=====` / `-----` | Setext H1/H2 | full |
 | Paragraphs | Shaped with word wrap, 1.62 line height | full |
-| ` ```lang title="file" ` fences | Code card: header, highlighting, copy button, optional wrap | full |
+| &#96;&#96;&#96;lang title="file" fences | Code card: header, highlighting, copy button, optional wrap | full |
 | Indented code (4 spaces) | Code card without header | full |
 | `> quote` | Quote with bar and soft background | full |
 | `> [!NOTE]` `TIP` `IMPORTANT` `WARNING` `CAUTION` | Alert card with icon, title and tint | full |
@@ -24,15 +24,15 @@ broken; **source** — shown as text in a labelled card.
 | `Term` + `: Definition` | Definition list; several terms may share one definition | full |
 | `[TOC]` | Inline table of contents built from headings | full |
 | `$$ … $$` | Display math typeset by the built-in engine | full |
-| ` ```mermaid ` with `graph` / `flowchart` | Native flowchart: boxes, diamonds, arrows, edge labels | full |
-| ` ```mermaid ` with `sequenceDiagram` | Participants, lifelines, solid/dashed arrows, self-messages, notes, `loop`/`alt` frames, `autonumber` | full |
-| ` ```mermaid ` with `pie` | Pie chart with legend, percentages, optional `showData` values | full |
-| ` ```mermaid ` with `classDiagram` | Class boxes with annotation, members, typed relations, cardinalities | full |
-| ` ```mermaid ` with `stateDiagram-v2` | States, transitions with labels, `[*]` start/end dots | full |
-| ` ```mermaid ` with `gantt` | Sections, bars, milestones, `after` dependencies, date axis | full |
-| ` ```mermaid ` with `journey` | Sections, tasks, 1…5 score dots, actors | full |
-| ` ```mermaid ` with `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `sankey`, `xychart`, `C4`, `block` | Source card labelled "MERMAID · … NOT SUPPORTED YET" | graceful |
-| ` ```mermaid ` that fails to parse | Source card with the parser's reason | graceful |
+| &#96;&#96;&#96;mermaid with `graph` / `flowchart` | Native flowchart: boxes, diamonds, arrows, edge labels | full |
+| &#96;&#96;&#96;mermaid with `sequenceDiagram` | Participants, lifelines, solid/dashed arrows, self-messages, notes, `loop`/`alt` frames, `autonumber` | full |
+| &#96;&#96;&#96;mermaid with `pie` | Pie chart with legend, percentages, optional `showData` values | full |
+| &#96;&#96;&#96;mermaid with `classDiagram` | Class boxes with annotation, members, typed relations, cardinalities | full |
+| &#96;&#96;&#96;mermaid with `stateDiagram-v2` | States, transitions with labels, `[*]` start/end dots | full |
+| &#96;&#96;&#96;mermaid with `gantt` | Sections, bars, milestones, `after` dependencies, date axis | full |
+| &#96;&#96;&#96;mermaid with `journey` | Sections, tasks, 1…5 score dots, actors | full |
+| &#96;&#96;&#96;mermaid with `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `sankey`, `xychart`, `C4`, `block` | Source card labelled "MERMAID · … NOT SUPPORTED YET" | graceful |
+| &#96;&#96;&#96;mermaid that fails to parse | Source card with the parser's reason | graceful |
 | `<div>…</div>` and other raw HTML | Labelled "RAW HTML · NOT RENDERED" card | source |
 | YAML front matter | Parsed into title/description/tags/author/date/draft/toc/numbering | full (not drawn as a block) |
 | Footnotes `[^1]: …` | Collected at the bottom with numbers | full |
@@ -48,6 +48,8 @@ broken; **source** — shown as text in a labelled card.
 | `[text][ref]`, `[ref][]`, `[ref]` | Reference links via `[ref]: url` | full |
 | `<https://…>`, bare `https://…`, `www.…` | Autolinked | full |
 | `[x](javascript:…)` | Neutralised: link text kept, href dropped | graceful |
+| `[x](<java<TAB>script:…>)` | Control characters stripped before scheme check; unsafe schemes dropped | graceful |
+| `![](data:image/png;base64,…)` | Image data URI allowed for png/jpeg/gif/webp only | full |
 | `:rocket:` and ~255 common shortcodes | Emoji | full |
 | `:not_a_code:` | Literal text | graceful |
 | `$e^{i\pi}+1=0$` | Inline math typeset by the built-in engine | full |
@@ -102,6 +104,26 @@ Two switches in **View**:
 * **Typographic replacements** (off by default): `---` → —, `--` → –, `...` → …, `(c)/(r)/(tm)`,
   `!=` → ≠, `<=` → ≤, `>=` → ≥, `+-` → ±. Code spans and code blocks are never touched, and
   straight quotes stay straight because documentation is full of paths and measurements.
+
+## Safety limits and diagnostics
+
+* **URL sanitizer**: `InlineParser.SanitizeUrl` removes U+0000–U+001F and U+007F from the whole URL
+  (and the returned value), then allows only `http:`, `https:`, `mailto:`, `ftp:`, relative paths
+  (no colon before `/`, `?`, `#`) and `data:image/(png|jpeg|gif|webp);…`. `javascript:`, `vbscript:`,
+  `data:text/html`, `file:`, unknown/malformed schemes and UNC prefixes become an empty href.
+  Link reference definitions pass through the same sanitizer; `HtmlExporter.SafeUrl` uses it too.
+* **Block nesting**: `MarkdownOptions.MaxBlockDepth` defaults to 64. Beyond the limit the remaining
+  block content is emitted as a paragraph and a `MarkdownDiagnostic` with severity `info` and message
+  `Block nesting limit reached` is added to `MarkdownDocument.Diagnostics`.
+* **Math nesting**: `MarkdownOptions.MaxMathDepth` defaults to 100 and `MathParser.Parse` accepts an
+  explicit `maxDepth`; reaching the limit marks the formula as erroneous and returns a safe empty
+  row instead of overflowing the stack. `MathParser` never throws.
+* **Image safety**: `ImageCache` rejects UNC paths, files over 64 MB, data URIs over 10 MB, images
+  over 100 megapixels or 32 000 px per side, and always calls `Image.FromStream(..., validateImageData: true)`.
+* **File safety**: `FileGuard` refuses documents over 64 MB and asks before opening a binary file
+  (NUL in the first 4 KB). Network paths are rejected by `PathGuard` before any file-system call.
+* **Diagnostics** live on `MarkdownDocument.Diagnostics`; unknown constructs degrade to source text
+  or an info diagnostic rather than throwing.
 
 ## Known gaps
 
@@ -160,6 +182,8 @@ What is **not** implemented, so you can plan around it:
 | Code highlighting | `src/MdViewer.Core/Highlighting/SyntaxHighlighter.cs` |
 | Diagrams | `src/MdViewer.Core/Diagrams/*`, painters in `src/MdViewer.Render/Layout` |
 | HTML and text export | `src/MdViewer.Core/Export/HtmlExporter.cs` |
+| CF_HTML clipboard payload | `src/MdViewer.Core/Export/CfHtml.cs` |
+| Path safety | `src/MdViewer.Core/PathGuard.cs`, `src/MdViewer.App/LinkPolicy.cs` |
 
 Front matter is available to the application (title, statistics, TOC flag) but is not drawn as a
 card of its own.

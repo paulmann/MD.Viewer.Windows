@@ -1,12 +1,12 @@
 # MD Viewer for Windows
 
-> A native Markdown reader and editor for Windows 10/11 — **no browser engine, no .NET install,
-> no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints Markdown itself.
+A native Markdown reader and editor for Windows 10/11 — **no browser engine, no .NET install,
+no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints Markdown itself.
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-246%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-282%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -17,6 +17,25 @@
 ![Rendered view, light theme](docs/img/rendered-light.png)
 
 ---
+
+## Contents
+
+- [What it is](#what-it-is)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [View modes](#view-modes)
+- [Tabs and screens](#tabs-and-screens)
+- [Markdown support](#markdown-support)
+- [Command line](#command-line)
+- [Keyboard](#keyboard)
+- [Design notes](#design-notes)
+- [C# 15](#c-15)
+- [Build from source](#build-from-source)
+- [What it deliberately does not do](#what-it-deliberately-does-not-do)
+- [Copy, encodings, navigation, PDF and statistics](#copy-encodings-navigation-pdf-and-statistics)
+- [Documentation in other languages](#documentation-in-other-languages)
+- [Author](#author)
+- [License](#license)
 
 ## What it is
 
@@ -45,6 +64,9 @@ light and dark mode without a single web asset.
 | **Navigation** | Recent files, back/forward (`Alt+←` / `Alt+→`), document statistics (words, characters, reading time) |
 | **Command line** | File, mode, theme, zoom, width, line, anchor, print, export, screenshot, `--portable` |
 | **Live reload** | Watches the file on disk and reloads it when it changes; reload all tabs (`Shift+F5`) |
+| **Link safety** | Executable links are never launched; non-document and out-of-folder targets ask first; UNC/network paths are blocked before any file-system call |
+| **Limits** | Parser nesting (blocks/Math), image size/pixels, data-URI length and bitmap size are bounded; settings are saved atomically |
+| **Languages** | English, Russian, German, Spanish, Chinese and Hindi via Settings → Language or `--lang` (`auto` follows Windows) |
 
 ![Rendered view, dark theme](docs/img/rendered-dark.png)
 
@@ -66,7 +88,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.3.0-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.5.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -158,9 +180,7 @@ gracefully, is in **[docs/MARKDOWN.md](docs/MARKDOWN.md)**.
   `stateDiagram-v2`, `gantt` and `journey`; unsupported types fall back to a readable source card
   with a diagnostic
 * Images resolved relative to the document, captions from alt text, graceful placeholder when a
-  file is missing, click to open in the default viewer after a confirmation; links to other `.md`
-  files open in a new tab. Links to executables/scripts and UNC paths are refused (the viewer stays
-  offline)
+  file is missing, click to open in the default viewer; links to other `.md` files open in a new tab
 * Two-column tables double as a **glossary**: hovering a term in the body shows its definition
 * Optional typographic replacements (`--`, `---`, `...`) and a switch for single-newline breaks
 
@@ -191,17 +211,18 @@ mdview [file.md] [options]
 | `--line <n>`, `--anchor <id>` | Jump to a line or a heading anchor |
 | `--maximized`, `--fullscreen` | Window state |
 | `--watch` / `--no-watch` | Reload on file change |
-| `--export html\|text\|png\|pdf\|md`, `--out <file>` | Headless export (no window) |
+| `--export html\|text\|png\|pdf\|md`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
+| `--force` | Overwrite an existing output file (export, screenshots, icon/dialog captures) |
 | `--print` | Open the print dialog |
-| `--lang ru\|en` | Interface language |
+| `--lang auto\|en\|ru\|de\|es\|zh\|hi` | Interface language (also in Settings → Language; `auto` follows Windows) |
 | `--no-session` | Ignore the saved session |
-| `--portable` | Keep `settings.json` next to `mdview.exe` (also auto-enabled by a `mdview.portable` marker) |
+| `--portable` | Keep settings next to `mdview.exe` (`mdview.portable` marker enables this automatically) |
 | `--reset-settings` | Restore defaults and exit |
-| `--diagnostics` | Print fonts, DPI, theme, settings path and its source (profile or portable) |
-| `--screenshot <file>` | Capture the live window (development, see docs/TESTING.md) |
+| `--diagnostics` | Print fonts, DPI, theme, settings directory and its source (`roaming`/`portable`/`override`) |
+| `--screenshot <file>` | Capture the live window (development, see docs/TESTING.md); overwrite requires `--force` |
 | `--version`, `--help` | Version / this list |
 
-Exit codes: `0` success, `1` export failure (I/O or size limit), `2` bad arguments or missing input.
+Exit codes: `0` success, `2` bad arguments/missing input/output equals source, `3` output already exists without `--force`. Text input is decoded by BOM (UTF-8/UTF-16), strict UTF-8, then Windows-1251.
 
 ---
 
@@ -211,10 +232,9 @@ Exit codes: `0` success, `1` export failure (I/O or size limit), `2` bad argumen
 Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · F5 reload · Shift+F5 reload all tabs
 Ctrl+R rendered · Ctrl+U source · Ctrl+E editor · Ctrl+Shift+M cycle
 Ctrl+F find · F3 find again · Esc close find
+Ctrl+Shift+C copy Markdown · Ctrl+Shift+H copy HTML · Ctrl+K command palette · Alt+Left / Alt+Right history
 Ctrl+W close tab · Ctrl+T new tab · Ctrl+Tab next tab
-Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme
-Ctrl+Shift+C copy as Markdown · Ctrl+Shift+H copy as HTML
-Ctrl+K command palette · Alt+Left / Alt+Right back / forward
+Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme · Ctrl+, settings
 Ctrl+\ outline · Ctrl+Shift+P editor preview · Ctrl+P print · F1 shortcuts
 ```
 
@@ -251,7 +271,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 246 checks
+pwsh -File build/build.ps1 -Task test      # build + 282 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 
@@ -270,8 +290,12 @@ samples/              Feature tour and a Russian typography sample
 
 ## What it deliberately does not do
 
-* **No network access at all.** No update checks, no telemetry, no remote images, no CDN fonts.
-  A remote image is reported as "not loaded (offline viewer)" instead of being fetched.
+* **No network access at all.** No update checks, no telemetry, no remote images, no CDN fonts,
+  no UNC paths. A remote or network image is reported as "not loaded (offline viewer)" instead of
+  being fetched; network links are refused.
+* **Executable links are never launched.** Local links must be readable documents/images (`.md`,
+  `.txt`, images, PDF) inside the document folder; other files ask for confirmation, executables
+  are only revealed in Explorer, and `file:` links are resolved as local URIs only.
 * **No HTML/JavaScript execution.** Documents cannot run code inside the viewer.
 * **No plugin system.** The feature set is the feature set.
 * **Mermaid covers seven diagram types.** `erDiagram`, `gitGraph`, `mindmap`, `timeline`,
@@ -282,6 +306,50 @@ samples/              Feature tour and a Russian typography sample
   network. Numbering (`\label`, `\tag`) and colours are parsed and produce no ink. Unknown commands,
   unknown `\begin{}` environments and broken input are printed as their source: a formula can never
   break the document.
+
+## Copy, encodings, navigation, PDF and statistics
+
+* **Direct PDF export** (`File → Export → PDF…` and `--export pdf`) paints every page through the
+  same layout engine into a minimal PDF 1.4 file — no print dialog, no external library.
+  **Command palette** (`Ctrl+K`) filters commands, the open document's headings and recent files.
+  **Interface languages**: English, Russian, German, Spanish, Chinese and Hindi via
+  Settings → Language or `--lang` (`auto` follows Windows).
+* **Copy as Markdown** (`Ctrl+Shift+C`, toolbar and Edit menu) copies the active document's source;
+  **Copy as HTML** (`Ctrl+Shift+H`) copies the standalone HTML document produced by the same
+  exporter as “Export HTML”, wrapped as proper `CF_HTML` (`Version:0.9`, byte offsets,
+  `<!--StartFragment-->`) with `UnicodeText` alongside so Word and Outlook paste formatted content.
+  **Edit → Copy HTML fragment** copies only the body markup without `<html>/<head>/styles`.
+* **Encodings**: files open by BOM (UTF-8/UTF-16LE/UTF-16BE), strict UTF-8, then a Windows-1251
+  fallback; **File → Encoding** lets you reopen as UTF-8, UTF-16 or Windows-1251. The status bar
+  shows the real encoding and saving keeps it (including the original BOM).
+* **Recent files** (up to 10, persisted, missing paths skipped), **navigation history**
+  (`Alt+Left`/`Alt+Right`), **document statistics** (View → Statistics and words · chars in the
+  status bar), **open in external editor** (configurable command, default system association),
+  **portable mode** (`--portable` or a `mdview.portable` marker file), copy file path/name and
+  **Reload all tabs** (`Shift+F5`).
+* Links in documents are restricted to HTTP/HTTPS/mailto/ftp and local `.md/.mdown/.txt` files
+  inside the document folder. Other local files ask for confirmation; executable files
+  (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, …) are **never launched** — the app only offers to reveal
+  them in Explorer. Paths outside the document folder need confirmation; UNC/network paths
+  (`\\host\share`, `file://server/...`) are ignored everywhere (links, images, recent files, session)
+  so rendering never triggers an SMB/NTLM request. Links to `png/jpg/jpeg/gif/webp/pdf` in the
+  document folder open through the system association. Exported HTML strips control characters and
+  unsafe schemes (`javascript:`, `data:text/html`, `file:`, malformed `java<TAB>script:`) and keeps
+  only the allowlist plus `data:image/png|jpeg|gif|webp`.
+* **Other hardening**: block nesting is capped at 64 (info diagnostic), TeX recursion at 100; images
+  are capped at 64 MB file / 10 MB data URI / 100 MP / 32 000 px per side with validated image data;
+  documents over 64 MB are refused and binary files (NUL in the first 4 KB) need confirmation;
+  settings are capped at 1 MB and written atomically; tab drops verify the source HWND belongs to
+  this process; saving a document uses a temp file + atomic replace; `--export` refuses
+  `out == source` (code 2) and existing targets without `--force` (code 3). `-Task publish` writes
+  SHA-256 sums to `artifacts/checksums.txt`; code signing is documented in `docs/BUILD.md` as a TODO
+  until a certificate/signtool is available in the release environment.
+
+## Documentation in other languages
+
+English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
+[中文](README.zh.md) · [हिन्दी](README.hi.md). The wiki is available in the same languages (base
+English plus localized pages: `Home-ru`, `Home-de`, `Home-es`, `Home-zh`, `Home-hi`).
 
 ---
 

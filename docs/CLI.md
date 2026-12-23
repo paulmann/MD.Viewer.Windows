@@ -37,8 +37,9 @@ Everything is optional. With no arguments the last session is restored (up to ei
 
 | Option | Meaning |
 | --- | --- |
-| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF) |
+| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer) |
 | `--out <file>` | Export target; defaults to the source name with a new extension |
+| `--force` | Overwrite an existing output file (without it `--export` exits with code 3) |
 | `--print` | Open the print dialog with the document rendered |
 | `--screenshot <file>` | Show the window, capture the client area, exit (development) |
 | `--screenshot-delay <ms>` | Wait before capturing (default 700) |
@@ -49,27 +50,35 @@ Everything is optional. With no arguments the last session is restored (up to ei
 | `--width-clicks <n>` | Press the width button n times before a screenshot (development) |
 | `--scroll <px>` | Scroll the rendered view before a screenshot (development) |
 | `--prefs-shot <file>` | Capture the Settings dialog and exit (development) |
+| `--about-shot <file>` | Capture the About dialog and exit (development) |
+| `--save-icon <file>` | Write the generated application icon and exit (development) |
 
 ## Other
 
 | Option | Meaning |
 | --- | --- |
 | `--watch` / `--no-watch` | Reload when the file changes on disk |
-| `--lang <ru\|en>` | Interface language; default follows the OS |
+| `--lang <auto\|en\|ru\|de\|es\|zh\|hi>` | Interface language (`auto` follows Windows; also in Settings → Language) |
 | `--no-session` | Ignore the saved session |
-| `--portable` | Keep `settings.json` next to `mdview.exe`; a `mdview.portable` marker file next to the exe enables the same mode automatically |
+| `--portable` | Keep `settings.json` (settings and tab session) next to `mdview.exe`; a `mdview.portable` marker file enables the same mode automatically |
 | `--reset-settings` | Restore defaults and exit |
-| `--diagnostics` | Print version, runtime, fonts, DPI, theme, settings path and whether the settings come from the user profile or portable mode |
+| `--diagnostics` | Print version, runtime, fonts, DPI, theme, settings directory and its source (`roaming`, `portable` or `override`) |
 | `--version`, `-v` | Print the version |
 | `--help`, `-h`, `-?` | Print this reference |
+
+`--export` refuses to overwrite the source file (exit code 2) and refuses to overwrite any existing
+target without `--force` (exit code 3); the same guard applies to `--screenshot`, `--save-icon`,
+`--about-shot` and `--prefs-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
+UTF-16 BE), strict UTF-8, then Windows-1251. `--export md` writes the decoded source text as UTF-8.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Success (including GUI runs and exports) |
-| `1` | Export failed (I/O error or render size limit) |
-| `2` | Bad argument, unknown option, or missing input file |
+| `1` | Export failed (I/O error or render-size limit) |
+| `2` | Bad argument, unknown option, missing input file, or `--export` target equal to source |
+| `3` | Output file already exists and `--force` was not passed |
 
 ## Notes
 
@@ -78,10 +87,8 @@ Everything is optional. With no arguments the last session is restored (up to ei
 * A GUI process does not block PowerShell's `&`, so use `Start-Process -Wait` in scripts when the
   next step depends on the window being closed.
 * Unknown options and impossible values are reported and the help text is printed; the app never
-  starts with a silently wrong configuration. Non-finite numbers (`NaN`, `1e999`) are rejected.
-* Reading uses the same byte-level detection as the window: BOM (UTF-8 / UTF-16 LE / UTF-16 BE),
-  strict UTF-8, then Windows-1251. `--export md` writes the decoded source text as UTF-8.
-* Exit code `1` means the input was readable but the export target could not be written or the
-  document exceeds the single-bitmap render limit (previously such errors ended in an unhandled
-  exception).
-
+  starts with a silently wrong configuration. `--zoom`/`--width`/`--scroll` reject non-finite numbers.
+* `--export` uses the same parser/exporter as the GUI: URL schemes are sanitised, raw HTML is never
+  executed, and `--diagnostics` never prints document content.
+* Opening a document with the GUI refuses files over 64 MB and asks before opening a binary file
+  (NUL byte in the first 4 KB). `--export` reads through the same encoding detector.

@@ -15,8 +15,8 @@ public static partial class TabDrag
     /// <summary>Clipboard format carrying <c>sourceHandle\npath</c>.</summary>
     public const string Format = "MDViewer.Tab";
 
-    [LibraryImport("user32.dll")]
-    private static partial uint GetWindowThreadProcessId(nint hWnd, out uint processId);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
 
     /// <summary>Overridable process lookup; tests replace it without real windows.</summary>
     public static Func<long, int> ProcessIdResolver { get; set; } = DefaultProcessId;

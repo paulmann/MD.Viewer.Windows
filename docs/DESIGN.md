@@ -63,6 +63,9 @@ means changing the test with a measurement, not relaxing the threshold.
 * Find results are painted on top of the layout (amber for matches, accent for the current one) —
   in rendered mode this is the only overlay, because text selection is block-level by design.
 * Keyboard first: every action in the toolbar has a shortcut, listed in `F1`.
+* Safety dialogs use the system question/warning icon and default to **No**: opening a non-document
+  local file or a path outside the document folder, opening a binary file, and revealing an
+  executable in Explorer. Executables are never launched from a document link.
 
 ## Window chrome
 

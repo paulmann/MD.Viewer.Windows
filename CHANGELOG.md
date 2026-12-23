@@ -4,81 +4,66 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.0] — 2026-12-23
+
+### Security
+
+- **VULN-01**: document links to executables (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, …) are never
+  launched; non-document local files and paths outside the document folder require confirmation,
+  executables can only be revealed in Explorer; `file:` URLs are resolved via `Uri` with UNC rejected.
+- **VULN-02**: `InlineParser.SanitizeUrl` strips U+0000–U+001F/U+007F and enforces an allowlist
+  (`http`, `https`, `mailto`, `ftp`, relative paths, `data:image/png|jpeg|gif|webp`); HTML export
+  uses the same policy and drops `javascript:`/`data:text/html`/malformed schemes.
+- **VULN-03**: UNC/network paths are rejected by `PathGuard` for images, links, recent files and
+  session restore (no SMB/NTLM probe from rendering or startup).
+- **VULN-04**: block nesting (64) and TeX math recursion (100) are bounded, with an info diagnostic
+  and safe text fallback instead of a stack overflow.
+- **VULN-05**: image loading caps files at 64 MB, data URIs at 10 MB and images at 100 MP / 32 000 px
+  per side, using `validateImageData: true` everywhere.
+- **VULN-06 / VULN-07 / VULN-08 / HARD-02**: size-capped atomic settings, HWND ownership check for
+  tab drops, `--force` required to overwrite CLI export outputs (exit code 3), 64 MB open-file cap
+  with binary-file confirmation (`FileGuard`).
+- **HARD-01**: `global.json` uses `latestPatch`, `AllowUnsafeBlocks` removed (P/Invoke via
+  `DllImport`), `build.ps1 -Task checksum` writes SHA-256 `artifacts/checksums.txt` on publish.
+- **Additional 1.4.1 audit fixes**: live reload captures its session at event time and debounces;
+  single-bitmap render limit (32 000 px side / 64 M pixels) prevents OOM in PNG export and printing;
+  CLI hardening rejects non-finite numbers and catches export I/O errors (exit code 1); malformed
+  OLE drag payloads no longer throw; `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` is
+  called at start-up; undisposed `SolidBrush`/`Pen` in painted chrome are disposed per paint.
+- **Links from a document can no longer launch arbitrary programs.** Web links are limited to
+  `http`/`https`/`mailto`/`ftp`; local targets resolve through `LinkPolicy`, UNC/device paths are
+  refused, executables/scripts/installers are blocked, other local files reach the shell only after
+  an explicit confirmation; `.md`/`.txt` links still open as tabs. Saves are atomic
+  (`TextFile.WriteAtomic`: sibling temp file, `Flush(true)`, replace) for documents and settings.
 
 ### Added
 
-- **Copy as Markdown / Copy as HTML** — two toolbar buttons (icons drawn in code), items in the new
-  **Edit** menu and the shortcuts `Ctrl+Shift+C` / `Ctrl+Shift+H` (both were free; the shortcut list
-  and both help arms updated). Markdown copies the open document's source text unchanged; HTML copies
-  the full standalone export from the same `HtmlExporter` AST path, now as **CF_HTML** (`DataObject`
-  with `TextDataFormat.Html`: `Version:0.9`, `StartHTML/EndHTML/StartFragment/EndFragment`, byte
-  offsets computed after fixed-width placeholders) plus the HTML as `UnicodeText` for text-only
-  receivers. Large documents are built off the UI thread. With no document the buttons are muted and
-  a toast explains why. `Edit → Copy as HTML fragment` copies body-only markup with CF_HTML and no
-  `<html>/<head>/styles` wrapper.
-- **Encodings** — byte-level detection on open: BOM (UTF-8, UTF-16 LE/BE), strict UTF-8 validation,
-  then Windows-1251 fallback; the status bar shows the real encoding (was a constant). `File →
-  Encoding → Reload as UTF-8 / UTF-16 / Windows-1251` overrides it, and `Ctrl+S` writes back in the
-  source encoding and BOM through an atomic temp-file replace. `--export` reads through the same
-  detector.
-- **Recent files** (`File → Recent`, up to ten, persisted, missing paths skipped silently, *Clear
-  list*), **navigation history** (`Alt+←` / `Alt+→`, menu items, depth 100, consecutive duplicates
-  collapse), **document statistics** (`View → Statistics…`: words, characters with/without spaces,
-  lines, headings, code blocks, images, reading time at 200 wpm) with a compact words · characters ·
-  reading summary in the status bar, **Open in external editor** (system `.md` association by default,
-  selectable command in the File menu, safe `ArgumentList` quoting, live reload picks up the save),
-  **`--portable`** (settings next to `mdview.exe`; `mdview.portable` marker enables it automatically;
-  `--diagnostics` names the source), **Copy file path / name** (menu plus clicking the status-bar
-  path), **Reload all tabs** (`Shift+F5`).
+- **Interface languages**: English, Russian, German, Spanish, Chinese and Hindi with a
+  **Settings → Language** selector (click or Left/Right to cycle; `auto` follows Windows) and
+  `--lang auto|en|ru|de|es|zh|hi`; the saved language is applied at startup and live after OK.
+  All UI strings are translated for all six languages; 6 new localization tests.
+- **Copy as Markdown / Copy as HTML / Copy HTML fragment**: toolbar buttons (code-drawn icons) and
+  Edit menu items with `Ctrl+Shift+C` / `Ctrl+Shift+H`; HTML is delivered as a real `CF_HTML`
+  clipboard payload (`Version:0.9` with UTF-8 byte offsets and fragment markers) next to
+  `UnicodeText`, with a body-only fragment variant.
+- **Encodings**: BOM (UTF-8/UTF-16LE/UTF-16BE), strict UTF-8 and Windows-1251 auto-detection with
+  the File → Encoding reopen menu; status bar shows the actual encoding and saving preserves it,
+  including the BOM.
+- **Recent files**, **navigation history** (`Alt+Left`/`Alt+Right`, depth 100), **document
+  statistics** dialog and compact words · chars in the status bar, **open in external editor** with
+  configurable command, **portable mode** (`--portable` / `mdview.portable` marker) and
+  **Reload all tabs** (`Shift+F5`), plus copy file path/name from the File menu and status bar.
 - **Direct PDF export** — `File → Export → PDF…` and `--export pdf` write a PDF 1.4 file without a
   print dialog: every page is painted by the same AST → layout → paint pipeline into a bitmap and
   embedded as a JPEG image in a hand-written minimal PDF (catalog, pages, xref table, `startxref`).
   No external library and no new dependency.
 - **Command palette** (`Ctrl+K`) — a filterable list of commands (open/save/reload/copy/statistics/
   export/modes/theme/settings), the open document's headings and recent files; type to filter, arrows
-  to move, Enter to run, Esc to close. Both arms of the interface strings updated.
-- Tests: 193 → 246 checks; new suites for CF_HTML offsets, encodings, clipboard, navigation history,
+  to move, Enter to run, Esc to close. (In the editor `Ctrl+K` keeps inserting a link.)
+- Tests: 193 → 282 checks; new suites for CF_HTML offsets, encodings, clipboard, navigation history,
   statistics, recent files, external editor, portable mode, link/image policy, parser depth limits,
-  HTML escaping, CLI hardening, render limits, PDF export and the command palette.
-
-### Security
-
-- **Links from a document can no longer launch arbitrary programs.** `HandleLink` passed any
-  existing local target (including `file:` links and relative `.exe`/`.bat`/`.lnk` files) to
-  `Process.Start(UseShellExecute = true)`; UNC links could trigger an SMB connection. Web links are
-  now limited to `http`/`https`/`mailto`; local targets resolve through `LinkPolicy`, UNC/device
-  paths are refused, executables/scripts/installers are blocked, other local files reach the shell
-  only after an explicit confirmation; `.md`/`.txt` links still open as tabs.
-- **UNC images are refused** before GDI+ can open a network path (the offline guarantee), `file:`
-  image URLs are not loaded, and oversized `data:` images are rejected before base64 decoding.
-- **Parser recursion is capped** in `BlockParser` (containers), `InlineParser` (nested labels and
-  emphasis) and `MathParser` (TeX groups/commands) so hostile nesting cannot cause a stack overflow.
-- **Saves are atomic** (`TextFile.WriteAtomic`: sibling temp file, `Flush(true)`, replace) for
-  documents and the settings file; a crash mid-save can no longer truncate the document.
-- **Live reload captures its session** at event time and debounces, so switching tabs before the UI
-  callback can no longer reload the wrong document.
-- **Single-bitmap render limit** (32 000 px side / 64 M pixels) prevents OOM in PNG export and
-  printing; oversize requests fail with a normal error instead of allocating.
-- **CLI hardening**: non-finite numbers (`NaN`, `1e999`) are rejected for zoom/scroll, dev switch
-  counters and screenshot delay are capped, headless export catches I/O and size errors and returns
-  exit code 1 instead of an unhandled exception.
-- **OLE drag-and-drop** payloads from other processes are parsed inside a guard; malformed data no
-  longer throws out of `TabDrag.TryRead`/`OnDragDrop`.
-- `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` is called at start-up so the current
-  directory is not searched for native DLLs; the settings loader ignores files over 4 MB.
-- Undisposed `SolidBrush`/`Pen` objects in the always-painted chrome (`PaintToolbar`, `ToolStrip`
-  panels, `OutlinePanel`, `StatusBarView`, `FindBar`, `DocumentView` tooltip, `MarkdownRenderer.
-  PaintSheet`) are now disposed per paint.
-
-### Changed
-
-- The toolbar gained the two copy buttons; `File → Encoding`, `File → Recent`, `File → Copy file
-  path/name`, `File → Open in external editor`, `File → Export → PDF…` and `Shift+F5`;
-  `View → Statistics…`; `Ctrl+K` opens the command palette; the `Edit` submenu owns the copy
-  commands. `README.md`/`README.ru.md`, `docs/CLI.md`, `docs/TESTING.md` and
-  `docs/ARCHITECTURE.md` updated in both languages.
-
+  HTML escaping, CLI hardening, render limits, PDF export, the command palette, localization, the
+  1.4.1 audit regression suites, `--force` export guard and the file guard (64 MB/binary).
 - **Formulas now speak the KaTeX/MathJax vocabulary** — the same commands a document written for
   either engine uses — while layout stays our own (no MathJax, no KaTeX, no web fonts, no network).
   * The symbol table grew from 110 to ~210 commands: Greek with variants, the full binary/relation/
@@ -100,10 +85,24 @@ All notable changes to this project are documented here. The format follows
   * Bold math is a real face change: `\boldsymbol{\alpha}` draws bold glyphs, not upright text.
 - **A new test suite, `math coverage`**: 110 formulas covering ~900 commands, each of which must parse
   without a fallback node and lay out to a box with real metrics. A vocabulary regression now fails
-  the build instead of appearing as raw TeX in a document. 188 → 193 checks.
+  the build instead of appearing as raw TeX in a document.
 
 ### Fixed
 
+- **UI layout**: the toolbar document title/subtitle now starts after the copy buttons and is
+  ellipsized (or omitted on narrow windows) instead of being painted underneath them; the mode
+  switcher is placed without overlapping the right-hand buttons; the language choice is a real
+  dropdown list (opens, selects, closes) instead of click-cycling; the About dialog sizes its
+  label column from the longest translated label; the Settings hint wraps and fits, the FindBar
+  count no longer covers the navigation icons, the outline header ellipsizes; dialogs use the dark
+  title bar in the dark theme; the installer is localized for all six interface languages.
+- **Security hardening**: exported HTML drops unsafe URL schemes (`javascript:`, `data:` in links,
+  non-image data URLs, `file:`) and UNC paths; document link clicks are limited to HTTP/HTTPS/mailto
+  and local `.md/.txt` files (no shell execution of arbitrary files/UNC); UNC image paths are
+  rejected; parser nesting depth is bounded; CLI rejects non-finite numbers and clamps runaway
+  click/delay values; `--export` refuses to overwrite its own source; settings and document saves
+  use temporary files + atomic replace; malformed OLE drag payloads and non-file drops are ignored;
+  paint-path GDI brushes are disposed.
 - **The English README showed a screenshot with Russian text.** `docs/img/mermaid.png` was captured
   from `samples/mermaid.md`, whose diagram labels are Russian, and the same file was used by both
   READMEs. Screenshots now come in two complete sets: the plain names in `docs/img` are English
@@ -123,12 +122,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Documentation and wiki were brought in line with every feature and security audit fix**
+  (VULN-01…08, HARD-01/02): updated `docs/ARCHITECTURE.md`, `docs/BUILD.md`, `docs/CLI.md`,
+  `docs/MARKDOWN.md`, `docs/TESTING.md`, `docs/DESIGN.md`, `docs/INSTALLER.md`, all six READMEs,
+  and the full wiki; localized READMEs and localized wiki page sets (`-ru`, `-de`, `-es`, `-zh`,
+  `-hi`).
 - **Development builds no longer produce a runnable-looking `mdview.exe`.** The `dotnet build`
   output was a framework-dependent apphost: double-clicking it showed *“You must install or update
   .NET to run this application”* even though the shipped file carries its own runtime. The project
   sets `UseAppHost=false` unless the build is self-contained, so the only `mdview.exe` in the tree is
   the published one; `build.ps1 -Task run` starts `mdview.dll` through the SDK. `--version` and the
   About diagnostics now say whether the runtime is embedded or the build needs .NET.
+- The toolbar gained the two copy buttons; `File → Encoding`, `File → Recent`, `File → Copy file
+  path/name`, `File → Open in external editor`, `File → Export → PDF…` and `Shift+F5`;
+  `View → Statistics…`; `Ctrl+K` opens the command palette; the `Edit` submenu owns the copy
+  commands.
 
 ## [1.4.1] — 2026-11-24
 

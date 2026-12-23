@@ -209,6 +209,7 @@ public sealed class AppSettings
     public void Reset()
     {
         Theme = "auto";
+        Language = "auto";
         Mode = "render";
         Zoom = 1f;
         WidthMode = "full";

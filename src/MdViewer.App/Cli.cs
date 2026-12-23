@@ -67,6 +67,9 @@ public sealed class LaunchOptions
     /// <summary>Keep settings and session next to mdview.exe (also enabled by the marker file).</summary>
     public bool Portable { get; set; }
 
+    /// <summary>Overwrite an existing output file (export, screenshots, icon/dialog captures).</summary>
+    public bool Force { get; set; }
+
     public bool ResetSettings { get; set; }
 
     public bool Help { get; set; }
@@ -315,8 +318,19 @@ public sealed class LaunchOptions
                     break;
 
                 case "--lang":
-                    options.Language = NextValue();
+                {
+                    string? language = NextValue();
+                    if (language is not null && !L.IsSupportedLanguage(language))
+                    {
+                        options.Errors.Add($"bad language '{language}'");
+                    }
+                    else if (language is not null)
+                    {
+                        options.Language = language;
+                    }
+
                     break;
+                }
 
                 case "--no-session":
                     options.NoSession = true;
@@ -324,6 +338,10 @@ public sealed class LaunchOptions
 
                 case "--portable":
                     options.Portable = true;
+                    break;
+
+                case "--force":
+                    options.Force = true;
                     break;
 
                 case "--reset-settings":
@@ -485,11 +503,12 @@ public sealed class LaunchOptions
         sb.AppendLine("OUTPUT");
         sb.AppendLine("  --export <html|text|png|pdf|md> export instead of showing a window");
         sb.AppendLine("  --out <file>                   export target (default: next to the source)");
+        sb.AppendLine("  --force                        overwrite an existing output file");
         sb.AppendLine("  --print                        open the print dialog");
         sb.AppendLine();
         sb.AppendLine("OTHER");
         sb.AppendLine("  --watch                        reload the file when it changes on disk");
-        sb.AppendLine("  --lang <ru|en>                 interface language");
+        sb.AppendLine("  --lang <auto|en|ru|de|es|zh|hi> interface language (default: settings)");
         sb.AppendLine("  --no-session                   ignore the saved session");
         sb.AppendLine("  --portable                     settings next to mdview.exe (marker: mdview.portable)");
         sb.AppendLine("  --reset-settings               restore defaults and exit");

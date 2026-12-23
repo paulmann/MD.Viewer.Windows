@@ -11,24 +11,40 @@ installer 34.8 MB · portable exe 50 MB
 | --- | --- |
 | **Modes** | Rendered · Source (highlighted, read-only) · Editor (`Ctrl+E`; `Ctrl+Shift+P` splits a live preview) |
 | **Themes** | Light, dark, and *follow Windows* — one click flips the appearance |
-| **Tabs** | Every document in a tab; drag a tab to another monitor to give it its own window, drag it onto another window to make it a tab there |
+| **Tabs** | Every document in a tab; drag a tab to another monitor to give it its own window, or onto another window to make it a tab there (the source HWND is verified) |
 | **Width** | 100 % / 75 % / 50 % of the pane next to the magnifier; 100 % is measured after the outline |
 | **Formulas** | TeX typeset by the built-in engine: fractions, roots, scripts, matrices, cases, limits, growing fences. The **vocabulary is KaTeX/MathJax** — ~210 symbols and the whole command set |
 | **Diagrams** | Mermaid drawn natively: flowchart, sequence, pie, class, state, gantt, journey |
-| **Export** | Standalone HTML, plain text, PNG, Markdown copy, print |
-| **Command line** | File(s), mode, theme, zoom, width, line, anchor, print, export |
+| **Copy / Export** | Copy as Markdown (`Ctrl+Shift+C`), Copy as HTML/CF_HTML (`Ctrl+Shift+H`), Copy HTML fragment; standalone HTML, plain text, PNG, direct PDF, print; command palette (`Ctrl+K`) |
+| **Encodings** | BOM (UTF-8/UTF-16LE/BE), strict UTF-8 and Windows-1251 auto-detection; “Reopen as…” menu; saving preserves encoding and BOM |
+| **Navigation** | Recent files (10), back/forward history (`Alt+←/→`), reload all (`Shift+F5`), outline, search, anchors |
+| **Tools** | Document statistics, open in external editor, copy file path/name, portable mode (`--portable` / `mdview.portable`) |
+| **Languages** | English, Russian, German, Spanish, Chinese and Hindi (Settings → Language, `--lang`) |
+| **Security** | Link confirmation policy, no executable launch, UNC/network paths rejected, URL sanitizer, parser/image/file limits, atomic saves, `--force` output guard |
+| **Command line** | File(s), mode, theme, zoom, width, line, anchor, print, export, portable, diagnostics |
 | **Offline** | No network requests at all — remote images are marked, never fetched |
 
 ## Where to read next
 
-* **[Getting Started](Getting-Started)** — install, first run, keyboard.
+* **[Getting Started](Getting-Started)** — install, first run, keyboard, new features.
 * **[Tabs and Screens](Tabs-and-Screens)** — moving documents between windows and monitors.
 * **[Formulas](Formulas)** — what the TeX engine typesets, command by command.
-* **[Markdown Support](Markdown-Support)** — the construct-by-construct matrix.
-* **[Command Line](Command-Line)** — every switch.
-* **[Building](Building)** — toolchain, tasks, and the traps of this workspace.
-* **[Troubleshooting](Troubleshooting)** — the “install .NET” dialog and other confusions.
+* **[Markdown Support](Markdown-Support)** — the construct-by-construct matrix and safety limits.
+* **[Command Line](Command-Line)** — every switch and exit code.
+* **[Building](Building)** — toolchain, tasks, checksums and signing TODO.
+* **[Troubleshooting](Troubleshooting)** — link confirmation, limits, encodings, diagnostics.
 * **[Changelog](Changelog)** — what changed and when.
+
+## Other languages
+
+The wiki is available as the English base plus localized page sets (`Home-ru`, `Home-de`,
+`Home-es`, `Home-zh`, `Home-hi`). The README is available in
+[English](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.md),
+[Русский](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.ru.md),
+[Deutsch](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.de.md),
+[Español](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.es.md),
+[中文](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.zh.md),
+[हिन्दी](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README.hi.md).
 
 The long-form documentation lives in the repository: [`docs/`](https://github.com/paulmann/MD.Viewer.Windows/tree/main/docs).
 

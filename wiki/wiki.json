@@ -9,6 +9,11 @@
     {"title": "Start", "pages": ["Getting-Started.md"]},
     {"title": "Using MD Viewer", "pages": ["Tabs-and-Screens.md", "Formulas.md", "Markdown-Support.md", "Command-Line.md"]},
     {"title": "Development", "pages": ["Building.md"]},
-    {"title": "Help", "pages": ["Troubleshooting.md", "Changelog.md"]}
+    {"title": "Help", "pages": ["Troubleshooting.md", "Changelog.md"]},
+    {"title": "Русский", "pages": ["Home-ru.md", "Getting-Started-ru.md", "Tabs-and-Screens-ru.md", "Formulas-ru.md", "Markdown-Support-ru.md", "Command-Line-ru.md", "Building-ru.md", "Troubleshooting-ru.md", "Changelog-ru.md"]},
+    {"title": "Deutsch", "pages": ["Home-de.md", "Getting-Started-de.md", "Tabs-and-Screens-de.md", "Formulas-de.md", "Markdown-Support-de.md", "Command-Line-de.md", "Building-de.md", "Troubleshooting-de.md", "Changelog-de.md"]},
+    {"title": "Español", "pages": ["Home-es.md", "Getting-Started-es.md", "Tabs-and-Screens-es.md", "Formulas-es.md", "Markdown-Support-es.md", "Command-Line-es.md", "Building-es.md", "Troubleshooting-es.md", "Changelog-es.md"]},
+    {"title": "中文", "pages": ["Home-zh.md", "Getting-Started-zh.md", "Tabs-and-Screens-zh.md", "Formulas-zh.md", "Markdown-Support-zh.md", "Command-Line-zh.md", "Building-zh.md", "Troubleshooting-zh.md", "Changelog-zh.md"]},
+    {"title": "हिन्दी", "pages": ["Home-hi.md", "Getting-Started-hi.md", "Tabs-and-Screens-hi.md", "Formulas-hi.md", "Markdown-Support-hi.md", "Command-Line-hi.md", "Building-hi.md", "Troubleshooting-hi.md", "Changelog-hi.md"]}
   ]
 }

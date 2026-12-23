@@ -13,9 +13,9 @@ internal static partial class Program
 {
     private const uint LoadLibrarySearchDefaultDirs = 0x00001000;
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetDefaultDllDirectories(uint directoryFlags);
+    private static extern bool SetDefaultDllDirectories(uint directoryFlags);
 
     [STAThread]
     private static int Main(string[] args)
@@ -23,7 +23,7 @@ internal static partial class Program
         // Do not search the current directory for native DLLs when started from an untrusted folder.
         SetDefaultDllDirectories(LoadLibrarySearchDefaultDirs);
         LaunchOptions options = LaunchOptions.Parse(args);
-        L.Use(options.Language is null or "auto" ? null : options.Language);
+        L.Use(options.Language);
         AppSettings.ConfigurePortable(options.Portable);
 
         if (options.Help || options.Errors.Count > 0)
@@ -86,6 +86,7 @@ internal static partial class Program
         // being written into the saved preferences (a `--theme light` run must not pin the
         // theme for every later launch).
         AppSettings settings = AppSettings.Load();
+        L.Use(options.Language ?? settings.Language);
 
         using var form = new MainForm(settings, options);
 
@@ -142,6 +143,11 @@ internal static partial class Program
 
         if (options.SaveIcon is { Length: > 0 } iconPath)
         {
+            if (!EnsureWritableOrReport(iconPath, options.Force))
+            {
+                return 3;
+            }
+
             using var bridge = new ConsoleBridge();
             AppIcon.Save(iconPath);
             Console.WriteLine("icon: " + iconPath + " (" + new FileInfo(iconPath).Length + " bytes)");
@@ -150,7 +156,13 @@ internal static partial class Program
 
         if (options.AboutShot is { Length: > 0 } aboutShot)
         {
-            var about = new AboutDialog(ThemeCatalog.Resolve(settings.Theme).WithScale(settings.Zoom));
+            if (!EnsureWritableOrReport(aboutShot, options.Force))
+            {
+                return 3;
+            }
+
+            Theme shotTheme = ThemeCatalog.Resolve((options.Theme?.ToString() ?? settings.Theme).ToLowerInvariant()).WithScale(options.Zoom ?? settings.Zoom);
+            var about = new AboutDialog(shotTheme);
             var timer = new System.Windows.Forms.Timer { Interval = 600 };
             timer.Tick += (_, _) =>
             {
@@ -172,7 +184,12 @@ internal static partial class Program
 
         if (options.PrefsShot is { Length: > 0 } prefsShot)
         {
-            Theme prefsTheme = ThemeCatalog.Resolve(settings.Theme).WithScale(settings.Zoom);
+            if (!EnsureWritableOrReport(prefsShot, options.Force))
+            {
+                return 3;
+            }
+
+            Theme prefsTheme = ThemeCatalog.Resolve((options.Theme?.ToString() ?? settings.Theme).ToLowerInvariant()).WithScale(options.Zoom ?? settings.Zoom);
             var prefs = new SettingsDialog(settings, settings.WidthMode, prefsTheme);
             var prefsTimer = new System.Windows.Forms.Timer { Interval = 600 };
             prefsTimer.Tick += (_, _) =>
@@ -247,6 +264,11 @@ internal static partial class Program
 
         if (options.ScreenshotPath is { Length: > 0 } screenshot)
         {
+            if (!EnsureWritableOrReport(screenshot, options.Force))
+            {
+                return 3;
+            }
+
             var capture = new System.Windows.Forms.Timer { Interval = Math.Max(100, options.ScreenshotDelay) };
             capture.Tick += (_, _) =>
             {
@@ -328,6 +350,19 @@ internal static partial class Program
             _ => ".md",
         });
 
+        int check = OutputGuard.ValidateExport(source, output, options.Force);
+        if (check == 2)
+        {
+            Console.Error.WriteLine("error: output path equals the source file");
+            return 2;
+        }
+
+        if (check == 3)
+        {
+            Console.Error.WriteLine($"error: output already exists: {output} (use --force to overwrite)");
+            return 3;
+        }
+
         Theme theme = ThemeCatalog.Resolve(options.Theme?.ToString().ToLowerInvariant() ?? "light").WithScale(options.Zoom ?? 1f);
         try
         {
@@ -374,6 +409,18 @@ internal static partial class Program
         return 0;
     }
 
+    private static bool EnsureWritableOrReport(string path, bool force)
+    {
+        if (OutputGuard.CanWrite(path, force))
+        {
+            return true;
+        }
+
+        using var bridge = new ConsoleBridge();
+        Console.Error.WriteLine($"error: output already exists: {path} (use --force to overwrite)");
+        return false;
+    }
+
     /// <summary>Keeps a requested window origin fully inside the virtual desktop.</summary>
     private static Point ClampToScreen(Point origin, Size size)
     {
@@ -404,13 +451,13 @@ internal sealed partial class ConsoleBridge : IDisposable
 {
     private const int AttachParentProcess = -1;
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool AttachConsole(int processId);
+    private static extern bool AttachConsole(int processId);
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool FreeConsole();
+    private static extern bool FreeConsole();
 
     private readonly bool _attached;
 

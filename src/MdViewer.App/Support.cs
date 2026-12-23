@@ -12,8 +12,11 @@ namespace MdViewer.App;
 /// <summary>Themed modal dialog for the shortcut list and the About box.</summary>
 internal sealed class InfoDialog : Form
 {
+    private readonly Theme _theme;
+
     public InfoDialog(string title, string body, Theme theme)
     {
+        _theme = theme;
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
@@ -49,6 +52,12 @@ internal sealed class InfoDialog : Form
         Controls.Add(ok);
         AcceptButton = ok;
         CancelButton = ok;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
     }
 }
 

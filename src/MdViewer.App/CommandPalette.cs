@@ -160,6 +160,12 @@ public sealed class CommandPaletteForm : Form
 
     public PaletteItem? SelectedItem { get; private set; }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);

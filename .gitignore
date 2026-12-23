@@ -18,5 +18,6 @@ _tools/
 tests-out/
 screenshots/*.tmp.png
 
-# Experiment workspace
+# Experiment workspace and local RAGRAF index
 .work/
+.ragraf/

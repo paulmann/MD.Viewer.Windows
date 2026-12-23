@@ -1,11 +1,11 @@
-## Formulas
+# Formulas
 
 `$inline$` and `$$display$$` are read by the built-in TeX parser and typeset by the built-in layout
 engine. The **vocabulary is KaTeX's** — a formula written for KaTeX or MathJax parses here — but
 nothing is loaded: no MathJax, no KaTeX, no web fonts, no network. The upright face is Cambria Math,
 which ships with Windows.
 
-### Structures
+# Structures
 
 | Construct | Commands |
 | --- | --- |
@@ -26,7 +26,7 @@ which ships with Windows.
 | Links | `\href{url}{text}`, `\url{…}` |
 | Styles | `\displaystyle`, `\textstyle`, `\scriptstyle`, `\scriptscriptstyle`, `\limits`, `\nolimits` |
 
-### Symbols
+# Symbols
 
 About 210 commands: Greek with variants (`\epsilon`/`\varepsilon`, `\phi`/`\varphi`, `\varkappa`),
 the binary operators (`\oplus` … `\curlyvee`), relations (`\leqslant`, `\precsim`, `\vDash`,
@@ -37,7 +37,7 @@ the binary operators (`\oplus` … `\curlyvee`), relations (`\leqslant`, `\precs
 (`\ldots`, `\cdots`, `\vdots`, `\ddots`, `\iddots`), corners, `\checkmark`, `\maltese`, `\pounds`,
 `\yen`, `\TeX`, `\LaTeX`.
 
-### Environments
+# Environments
 
 `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `smallmatrix` (and the `*` forms),
 `array` with a per-column preamble — `\begin{array}{l|cr}` — `darray`, `subarray`, `cases`, `dcases`,
@@ -60,7 +60,7 @@ n & n^2 \\
 $$
 ```
 
-### What is not supported
+# What is not supported
 
 * **Equation numbering** — `\label`, `\tag`, `\nonumber`, `\notag` are parsed and produce no ink.
 * **Colours** — `\color`, `\textcolor`, `\colorbox` are parsed and ignored; a formula has the colour of
@@ -69,13 +69,20 @@ $$
 * Anything else — an unknown command, an unknown `\begin{}` environment, broken input — is printed as
   its source, in place, and the rest of the page keeps rendering. **A formula can never throw.**
 
-### How it is verified
+# Safety
+
+Recursion depth is limited to `MarkdownOptions.MaxMathDepth` (100). Excessively nested braces or
+environments mark the formula erroneous and return a safe empty row instead of overflowing the
+stack; no input can crash the viewer. A legitimate 30-level nesting is unaffected.
+
+# How it is verified
 
 `math coverage` in the test suite parses 110 formulas covering roughly 900 commands and requires each
 one to produce a laid-out box with real metrics and no fallback node. A vocabulary regression fails the
-build; it cannot reach a document as raw TeX.
+build; it cannot reach a document as raw TeX. Depth-limit regressions are covered in
+`fix-04 recursion limits`.
 
-### Exports
+# Exports
 
 The screen, the printer and the PNG export share the same typeset layout. The HTML export keeps the
 TeX source in `<span class="math-inline">` / `<span class="math-display">`, ready for a web renderer.

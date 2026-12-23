@@ -10,9 +10,9 @@ namespace MdViewer.App;
 /// </summary>
 public static partial class WindowCapture
 {
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
 
     public static void Save(Form form, string path, bool clientOnly = false)
     {

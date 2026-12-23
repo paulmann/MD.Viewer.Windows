@@ -1,0 +1,4 @@
+{
+  "exclude_dirs": ["obj", "bin", "artifacts", "publish", "_tools", "tests-out"],
+  "safe_email_domains": ["deynekin.com"]
+}

@@ -172,7 +172,7 @@ internal static partial class AppIcon
         return memory.ToArray();
     }
 
-    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static partial bool DestroyIcon(IntPtr handle);
+    private static extern bool DestroyIcon(IntPtr handle);
 }

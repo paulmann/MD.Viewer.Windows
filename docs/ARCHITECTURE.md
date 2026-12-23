@@ -3,8 +3,8 @@
 ```
 file.md ──► SourceText ──► MarkdownParser ──► MarkdownDocument (AST + outline + footnotes)
                                 │
-                                ├─► HtmlExporter / PlainTextExporter        (Text output)
-                                └─► LayoutEngine ──► DocumentLayout          (Visual output)
+                                ├─► HtmlExporter / PlainTextExporter / PdfExporter   (Text output)
+                                └─► LayoutEngine ──► DocumentLayout                 (Visual output)
                                                         │
                                         ┌───────────────┼────────────────┐
                                         ▼               ▼                ▼
@@ -22,18 +22,20 @@ changes it for the screen, the printer and the exporter at the same time.
 | Type | Role |
 | --- | --- |
 | `SourceText` | Text normalisation (BOM, CRLF, tabs), line index, offset↔line mapping |
-| `MarkdownParser` | Orchestrates: front matter, link reference definitions, footnote definitions, block parsing, post-processing, heading ids and numbering, statistics |
-| `BlockParser` | Line-oriented block parser; containers recurse on de-indented content |
-| `InlineParser` | Emphasis, code spans, links/images/references, autolinks, math, emoji, footnotes, escapes |
+| `MarkdownParser` | Orchestrates: front matter, link reference definitions, footnote definitions, block parsing, post-processing, heading ids and numbering, statistics, diagnostics |
+| `BlockParser` | Line-oriented block parser; containers recurse on de-indented content up to `MarkdownOptions.MaxBlockDepth` (64) with an info diagnostic and text fallback |
+| `InlineParser` | Emphasis, code spans, links/images/references, autolinks, math, emoji, footnotes, escapes; `SanitizeUrl` strips control characters and enforces the scheme allowlist |
+| `MarkdownOptions` | Feature switches plus `MaxBlockDepth` (64) and `MaxMathDepth` (100) |
 | `Ast` | `closed` hierarchies `Block` / `Inline` — exhaustive switches are compiler-checked |
 | `SyntaxHighlighter` | Line tokenizer + language families, stateful for block comments and multi-line strings |
-| `MermaidFlowchart` | Flowchart subset parser: nodes, shapes, edges, labels |
+| `MermaidFlowchart` | Flowchart subset parser: nodes, shapes, edges, labels (and six more diagram parsers) |
 | `MathParser`, `MathSymbols`, `MathNode` | TeX reader: fractions, roots, scripts, fences, matrices, accents, operators; never throws, unreadable input becomes a node that prints itself |
 | `HtmlExporter` | Self-contained HTML with embedded CSS and token classes; `ToHtmlFragment` for body-only copy |
+| `PlainTextExporter` | Structure-preserving plain text (copy, export) |
 | `CfHtml` | Windows "HTML Format" clipboard header/offsets (full document and fragment) |
 | `TextFile` | Byte-level detection (BOM, strict UTF-8, Windows-1251), encode and atomic save |
+| `PathGuard` | Rejects UNC/network paths before any `File.Exists`/read can trigger SMB/NTLM |
 | `DocumentStatistics` | Words, characters, lines, headings/code/images, reading time from the AST |
-| `PlainTextExporter` | Structure-preserving plain text (copy, export) |
 
 ### `MdViewer.Render` — layout and paint
 
@@ -46,19 +48,26 @@ changes it for the screen, the printer and the exporter at the same time.
 | `LayoutEngine` | Measures blocks into absolutely positioned `BlockLayout` objects |
 | `BlockLayout` subclasses | Text, heading, code, table, list, quote, alert, image, diagram, footnotes, TOC… |
 | `PaintContext` | Cached brushes/pens, run painting, rounded paths |
-| `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps |
-| `PdfExporter` | Direct PDF 1.4 writer: pages rendered by the layout engine, embedded as JPEG images |
+| `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit) |
+| `ImageCache` | Loads local/data images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; rejects UNC |
+| `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images |
 
 ### `MdViewer.App` — shell
 
 | Type | Role |
 | --- | --- |
-| `Program` | CLI dispatch, headless exports, screenshot mode, fatal handler |
-| `MainForm` | Sessions, modes, chrome layout, shortcuts, menus, export and print commands |
+| `Program` | CLI dispatch, headless exports/checks, screenshot mode, exit codes, fatal handler, `SetDefaultDllDirectories` |
+| `MainForm` | Sessions, modes, chrome layout, shortcuts, menus, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
 | `DocumentView` | Scrolling sheet, link hit-testing, copy buttons, search overlays, smooth scroll |
 | `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |
-| `AppSettings` | JSON preferences and session in `%APPDATA%\MD.Viewer` |
+| `CommandPalette.cs` | `Ctrl+K` filterable list of commands, headings and recent files |
+| `LinkPolicy` | Link classification: http/https/mailto/ftp, local documents, viewable types, executables, network, confirmation, blocked |
+| `ClipboardSupport` / `RecentFiles` | CF_HTML clipboard delivery and the persisted recent-file list |
+| `FileGuard` / `OutputGuard` | 64 MB open limit + binary sniff; CLI/GUI output overwrite protection and `--force` |
+| `NavigationHistory` / `ExternalEditor` | Back/forward stack (depth 100) and external editor command launch |
+| `AppSettings` | JSON preferences and session in `%APPDATA%\MD.Viewer` (or next to exe in portable mode), 1 MB cap, atomic temp-file save |
+| `TabDrag` | Dragged-tab payload, source-HWND ownership check (`GetWindowThreadProcessId`), menu placement |
 
 ## Coordinate model
 
@@ -83,13 +92,30 @@ background tasks, so there is no document state that can be observed half-update
 
 ## Security posture
 
-* No network client exists in the app; UNC image paths are refused before GDI+ can open SMB.
+* No network client exists in the app; `PathGuard` refuses UNC/device paths and `file://host/…`
+  before GDI+, link handling, session restore or the recent list can touch the file system.
 * Raw HTML is never parsed or executed; it is displayed as escaped text.
-* `javascript:`/`vbscript:`/`data:text/html` links are stripped at parse time.
-* Web links are limited to `http`, `https` and `mailto`; local targets resolve against the
-  document folder, executables/scripts are blocked, UNC paths are refused, and other local files
-  go through the shell only after the user confirms.
-* Saves are atomic (sibling temp file + replace) in the document's encoding and BOM; the settings
-  file is written the same way.
-* Parser nesting is capped (block containers, inline labels/emphasis, TeX groups) and single-bitmap
-  rendering has a size limit so a hostile document cannot overflow the stack or exhaust memory.
+* `InlineParser.SanitizeUrl` removes control characters (U+0000–U+001F, U+007F), allows only
+  `http`, `https`, `mailto`, `ftp`, relative URLs and `data:image/(png|jpeg|gif|webp);`; all other
+  schemes (`javascript:`, `vbscript:`, `file:`, `data:text/html`, unknown) become empty. Link
+  reference definitions pass through the same sanitizer; `HtmlExporter.SafeUrl` uses the same policy.
+* `LinkPolicy`: executable extensions (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, scripts, installers,
+  app packages) are never launched — they are only revealed in Explorer through `ArgumentList`.
+  Readable documents/images/PDFs inside the document folder open normally; everything else,
+  including any target outside the folder, requires a confirmation dialog. `file:` links must be
+  absolute local URIs (`uri.IsFile && !uri.IsUnc`).
+* Parser nesting is capped via `MarkdownOptions.MaxBlockDepth` (64) and `MarkdownOptions.MaxMathDepth`
+  (100); block-limit hits add an info diagnostic, math limits set the parser error flag, and
+  `MathLayout` has its own depth guard. Images are bounded by file size (64 MB), data-URI length
+  (10 MB), pixel count (100 MP) and side length (32 000), with `validateImageData: true`.
+* `FileGuard` caps documents at 64 MB and confirms binary heads (NUL in the first 4 KB).
+* Saves are atomic (sibling temp file + replace) in the document's encoding and BOM; `settings.json`
+  is written through `settings.json.tmp` and replaced, with files over 1 MB ignored on load.
+* Single-bitmap rendering has a size limit (32 000 px side / 64 MP) so a hostile document cannot
+  exhaust memory.
+* Tab drops with a non-zero source HWND are accepted only when `GetWindowThreadProcessId` reports
+  this process; foreign or invalid handles return `DragDropEffects.None`.
+* CLI `--export` refuses `out == source` (exit 2) and existing targets without `--force` (exit 3);
+  the same guard applies to `--screenshot`, `--save-icon`, `--about-shot` and `--prefs-shot`.
+* `Diagnostics` prints environment metadata only (version, runtime, fonts, settings path/source) —
+  never document content.

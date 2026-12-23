@@ -3,22 +3,105 @@ using System.Globalization;
 namespace MdViewer.App;
 
 /// <summary>
-/// Two-language interface strings. Russian is used when the OS UI language is
-/// Russian or <c>--lang ru</c> is passed; everything else falls back to English.
+/// Interface strings for English, Russian, German, Spanish, Chinese and Hindi.
+/// <c>Use</c> accepts <c>auto</c> (follow Windows), a language code or a culture tag;
+/// unknown values fall back to English. Settings persist <c>auto</c> or a code.
 /// </summary>
-public static class L
+public static partial class L
 {
-    private static bool _ru;
+    public static readonly string[] SupportedLanguages = ["en", "ru", "de", "es", "zh", "hi"];
 
-    public static bool Russian => _ru;
+    public static readonly string[] LanguageCodes = ["auto", .. SupportedLanguages];
+
+    private static string _language = "en";
+
+    public static string Current => _language;
+
+    public static string CurrentLanguage => _language;
+
+    public static bool Russian => _language == "ru";
 
     public static void Use(string? language)
     {
-        string tag = (language ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName).ToLowerInvariant();
-        _ru = tag.StartsWith("ru", StringComparison.Ordinal);
+        string tag = string.IsNullOrWhiteSpace(language) || language.Equals("auto", StringComparison.OrdinalIgnoreCase)
+            ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
+            : language.Trim();
+        tag = tag.ToLowerInvariant();
+        _language = tag switch
+        {
+            _ when tag.StartsWith("ru", StringComparison.Ordinal) => "ru",
+            _ when tag.StartsWith("de", StringComparison.Ordinal) => "de",
+            _ when tag.StartsWith("es", StringComparison.Ordinal) => "es",
+            _ when tag.StartsWith("zh", StringComparison.Ordinal) => "zh",
+            _ when tag.StartsWith("hi", StringComparison.Ordinal) => "hi",
+            _ when tag.StartsWith("en", StringComparison.Ordinal) => "en",
+            _ => "en",
+        };
     }
 
-    public static string T(string key) => _ru ? Ru(key) : En(key);
+    public static string NormalizeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            return "auto";
+        }
+
+        string value = language.Trim().ToLowerInvariant();
+        if (value == "auto")
+        {
+            return "auto";
+        }
+
+        if (value.StartsWith("ru", StringComparison.Ordinal)) return "ru";
+        if (value.StartsWith("de", StringComparison.Ordinal)) return "de";
+        if (value.StartsWith("es", StringComparison.Ordinal)) return "es";
+        if (value.StartsWith("zh", StringComparison.Ordinal)) return "zh";
+        if (value.StartsWith("hi", StringComparison.Ordinal)) return "hi";
+        if (value.StartsWith("en", StringComparison.Ordinal)) return "en";
+        return "auto";
+    }
+
+    public static bool IsSupportedLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            return false;
+        }
+
+        string value = language.Trim().ToLowerInvariant();
+        return value is "auto" or "en" or "ru" or "de" or "es" or "zh" or "hi";
+    }
+
+    public static string LanguageName(string? code) => NormalizeLanguage(code) switch
+    {
+        "en" => "English",
+        "ru" => "Русский",
+        "de" => "Deutsch",
+        "es" => "Español",
+        "zh" => "中文",
+        "hi" => "हिन्दी",
+        _ => T("prefs.language.auto"),
+    };
+
+    public static string StepLanguage(string? current, int delta)
+    {
+        string code = NormalizeLanguage(current);
+        int index = Array.IndexOf(LanguageCodes, code);
+        int step = ((index + delta) % LanguageCodes.Length + LanguageCodes.Length) % LanguageCodes.Length;
+        return LanguageCodes[step];
+    }
+
+    public static string NextLanguage(string? current) => StepLanguage(current, 1);
+
+    public static string T(string key) => _language switch
+    {
+        "ru" => Ru(key),
+        "de" => De(key),
+        "es" => Es(key),
+        "zh" => Zh(key),
+        "hi" => Hi(key),
+        _ => En(key),
+    };
 
     private static string En(string key) => key switch
     {
@@ -78,6 +161,8 @@ public static class L
         "prefs.width" => "Width",
         "prefs.rememberMode" => "Remember the last view mode",
         "prefs.outline" => "Show the outline sidebar",
+        "prefs.language" => "Language",
+        "prefs.language.auto" => "System language",
         "prefs.ok" => "OK",
         "prefs.cancel" => "Cancel",
         "menu.help" => "Help",
@@ -246,6 +331,8 @@ public static class L
         "prefs.width" => "Ширина",
         "prefs.rememberMode" => "Запоминать режим просмотра",
         "prefs.outline" => "Показывать панель оглавления",
+        "prefs.language" => "Язык",
+        "prefs.language.auto" => "Системный язык",
         "prefs.ok" => "ОК",
         "prefs.cancel" => "Отмена",
         "menu.help" => "Справка",

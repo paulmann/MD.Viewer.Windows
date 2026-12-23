@@ -14,8 +14,8 @@ internal static partial class WindowChrome
 
     private const int DwmwcpRound = 2;
 
-    [LibraryImport("dwmapi.dll")]
-    private static partial int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     public static void Apply(IntPtr handle, bool dark, Color caption, Color text)
     {
@@ -53,8 +53,8 @@ internal static partial class WindowChrome
 
     private static int ToColorRef(Color color) => color.R | (color.G << 8) | (color.B << 16);
 
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr SendMessageW(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessageW(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     private const int WmSetRedraw = 0x000B;
 
@@ -75,7 +75,7 @@ internal static partial class WindowChrome
         }
     }
 
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool InvalidateRect(IntPtr hWnd, IntPtr rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    private static extern bool InvalidateRect(IntPtr hWnd, IntPtr rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
 }

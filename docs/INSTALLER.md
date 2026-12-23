@@ -1,6 +1,6 @@
 # Installer
 
-`MD.Viewer-1.3.0-setup.exe` — one file, **34.8 MB**, published as a release asset
+`MD.Viewer-1.5.0-setup.exe` — one file, **34.8 MB**, published as a release asset
 (**[latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)**) and built with
 Inno Setup 6.7.4. It installs the same self-contained `mdview.exe` (no .NET needed) and adds
 everything Windows expects from a desktop application.
@@ -10,10 +10,20 @@ everything Windows expects from a desktop application.
 | | |
 | --- | --- |
 | Install path | `C:\Program Files\Deynekin\MD.Viewer` (machine-wide, admin) |
-| Payload | `mdview.exe`, README (both languages), CHANGELOG, LICENSE, `docs\`, `samples\` |
-| Installed apps entry | “MD Viewer 1.3.0”, publisher, icon, size, support URL, quiet uninstall |
+| Payload | `mdview.exe`, README in all six interface languages (en/ru/de/es/zh/hi), CHANGELOG, LICENSE, `docs\`, `samples\` |
+| Installed apps entry | “MD Viewer 1.5.0”, publisher, icon, size, support URL, quiet uninstall |
 | Uninstaller | `unins000.exe`, removes files, shortcuts, registry entries it created |
 | Association | `.md`, `.markdown`, `.mdown` → `MDViewer.Markdown` + “Open with” + Default apps |
+
+## Languages
+
+The installer UI, custom task texts and the README shortcut follow the same six languages as the
+application: English, Russian, German, Spanish, Simplified Chinese and Hindi. German, Spanish and
+Russian message files ship with Inno Setup; the Simplified Chinese and Hindi files live in
+`installer\languages\` (`ChineseSimplified.isl` and `Hindi.islu`) and are compiled in as-is. The
+silent switch `/LANG=german` (or `russian`, `spanish`, `chinesesimplified`, `hindi`, `english`)
+selects the language explicitly; without it Setup shows its language chooser and preselects the
+Windows UI language when it is one of the six.
 
 ## Options the user sees
 
@@ -32,7 +42,7 @@ Finish page (checkboxes):
 | Checkbox | Effect |
 | --- | --- |
 | Launch MD Viewer | Starts the viewer once, right after installation |
-| Open README.md | Opens the installed README in the viewer (`README.ru.md` for the Russian UI) |
+| Open README.md | Opens the installed README in the viewer in the selected installer language (`README.md`, `README.ru.md`, `README.de.md`, `README.es.md`, `README.zh.md`, `README.hi.md`) |
 
 ## Honest notes about two of them
 
@@ -77,11 +87,11 @@ uninstall → install; the same settings come back.
 
 ```powershell
 # quiet install with everything but the desktop icon
-.\MD.Viewer-1.3.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
+.\MD.Viewer-1.5.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
     /TASKS="startmenu,quicklaunch,associate"
 
 # custom directory (still needs admin for Program Files)
-.\MD.Viewer-1.3.0-setup.exe /VERYSILENT /DIR="D:\Apps\MD.Viewer"
+.\MD.Viewer-1.5.0-setup.exe /VERYSILENT /DIR="D:\Apps\MD.Viewer"
 
 # uninstall quietly
 & "C:\Program Files\Deynekin\MD.Viewer\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
@@ -117,15 +127,22 @@ That is why the installer does not simply wrap the portable download: LZMA2 beat
 compression by ~10 MB. `installer-art.ps1` draws the wizard bitmaps from `assets/mdview.ico`, so the
 repository keeps no hand-made artwork.
 
+## Checksums and signing
+
+`-Task publish` and `-Task installer` write SHA-256 hashes for the built artifacts to
+`artifacts/checksums.txt` (`<hash>  <relative/path>`). Unsigned builds are expected until a code
+signing certificate and `signtool.exe` are provided in the release environment; see the
+**Signing (TODO)** section in [BUILD.md](BUILD.md).
+
 ## Verification performed
 
 Install → check → uninstall → check, on Windows 11 (build 26300), elevated:
 
-* files land in `C:\Program Files\Deynekin\MD.Viewer`, `mdview.exe --version` reports 1.3.0;
+* files land in `C:\Program Files\Deynekin\MD.Viewer`, `mdview.exe --version` reports 1.5.0;
 * all six shortcuts appear with the right names, including `Favorites\MD Viewer.lnk`;
 * `HKLM\Software\Classes\.md` = `MDViewer.Markdown`, the ProgID command points at the installed exe,
   `App Paths\mdview.exe` works from Win+R;
-* Installed apps shows “MD Viewer 1.3.0” with icon, publisher, size and both uninstall strings;
+* Installed apps shows “MD Viewer 1.5.0” with icon, publisher, size and both uninstall strings;
 * after uninstall: no folder, no ARP entry, no `MDViewer` keys, no shortcuts, `.md` value cleared.
 
 Not covered by automation: the wizard pages themselves (Inno runs its UI in a temporary

@@ -7,7 +7,8 @@ the pill under the pointer. Many tabs shrink instead of running off the window.
 
 New files open in tabs by default. **View → Settings…** (`Ctrl+,`) switches to *open in a new
 window*; that preference only affects files opened from the interface — start-up, session restore and
-the command line always stay in the window that is already running.
+the command line always stay in the window that is already running. **File → Reload all tabs**
+(`Shift+F5`) re-reads every file-backed tab.
 
 ## Dragging a tab
 
@@ -19,6 +20,10 @@ the command line always stay in the window that is already running.
 | with unsaved changes | the file is saved first; if saving fails, the tab stays where it was |
 
 An untitled document cannot be moved (there is no file to hand over) — it stays in its window.
+
+**Security:** the receiver verifies that the payload's source HWND belongs to the current process
+(`WindowIdentity.IsOwnWindow`). A foreign or invalid handle is rejected with `DragDropEffects.None`;
+drops of non-files are ignored.
 
 How it works, for the curious: the drag carries the path plus the window handle in a custom
 clipboard format (with a prefixed text fallback). The receiving window answers `Move` (“I took it”) or

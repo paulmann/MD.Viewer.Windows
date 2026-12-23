@@ -1,0 +1,54 @@
+# 故障排除
+
+## “You must install or update .NET to run this application”
+
+你运行的是**开发构建**：`dotnet build` 生成 `mdview.dll`，没有 exe。仓库中唯一的 `mdview.exe` 是
+`artifacts/publish/mdview.exe`（以及发布页文件），运行时已内置，无需安装 .NET。
+
+## 链接打不开或要求确认
+
+只有 `http`/`https`/`mailto`/`ftp` 以及文档目录内的本地 `.md`/`.mdown`/`.txt` 会直接打开。其他本地文件
+和目录外路径会弹出确认（默认**否**）。可执行文件（`.exe`、`.bat`、`.hta`、`.msi`、`.lnk` 等审计黑名单）
+**从不启动**——只提供在资源管理器中定位（通过 `ArgumentList` 传入 `explorer.exe /select`）。
+
+UNC/网络路径（`\\host\share`、`//host/share`、`file://server/...`）在链接、图片、最近文件、`OpenFile`
+和会话恢复中一律忽略，避免触发 SMB/NTLM 请求。目录内 `png/jpg/jpeg/gif/webp/pdf` 链接通过系统关联打开。
+导出的 HTML 会删除控制字符以及 `javascript:`、`data:text/html`、`file:`、畸形 `java<TAB>script:`。
+
+## 文件太大或像二进制文件
+
+`FileGuard` 拒绝超过 **64 MB** 的文档；前 4 KB 出现 NUL 时询问“仍要打开？”（默认否）。
+图片限制：文件 64 MB / data URI 10 MB / 1 亿像素 / 单边 32 000 px。
+
+## 文档卡住或公式栈溢出
+
+块嵌套上限 64（`MaxBlockDepth`），产生 `info` 诊断 `Block nesting limit reached`；TeX 递归上限 100
+（`MaxMathDepth`）。超出部分安全降级为文本或空公式行。
+
+## 公式显示为源码
+
+未知命令或环境——见 [公式](Formulas-zh)；公式永远不会破坏页面。
+
+## 设置在哪里？
+
+`%APPDATA%\MD.Viewer\settings.json`；使用 `--portable` 或 `mdview.portable` 标记时位于 exe 旁。原子写入，
+超过 1 MB 忽略，`--reset-settings` 恢复默认；`--diagnostics` 显示目录和来源（`roaming`/`portable`/`override`）。
+诊断信息不包含文档内容。
+
+## 模式或编码不对
+
+文件始终以渲染模式打开；**视图 → 记住上次视图模式** 可恢复旧行为。编码：BOM → 严格 UTF-8 →
+Windows-1251；**文件 → 编码 → 重新载入为…** 可强制指定；保存保留编码与 BOM。
+
+## 截图空白
+
+`Control.DrawToBitmap` 无法捕获双缓冲控件——使用 `--screenshot`（`PrintWindow`）或 `-Task shots`；
+已存在文件需 `--force`。
+
+## 诊断
+
+```powershell
+mdview.exe --version
+mdview.exe --diagnostics
+mdview.exe --ui-dump
+```

@@ -1,0 +1,35 @@
+# Änderungsprotokoll
+
+Die vollständige Historie steht in
+[CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
+
+## 1.5.0 — 2026-12-23
+
+* **Oberfläche und Installer**: der Werkzeugleisten-Titel überlappt nicht mehr die Kopierknöpfe; die Sprachauswahl ist eine Dropdown-Liste; About/Einstellungen/FindBar-Texte passen in alle sechs Sprachen; der Installer ist für alle sechs Oberflächensprachen lokalisiert.
+* **Kopieren**: als Markdown (`Ctrl+Shift+C`), als HTML (`Ctrl+Shift+H`) in echtem `CF_HTML`
+  (`Version:0.9`, UTF-8-Byte-Offsets, Marker) + `UnicodeText`, HTML-Fragment (nur Body).
+* **Kodierungen**: BOM (UTF-8/UTF-16LE/BE), striktes UTF-8, Windows-1251; Datei → Kodierung;
+  Statusleiste zeigt echte Kodierung; Speichern erhält Kodierung und BOM.
+* **Navigation/Werkzeuge**: Zuletzt verwendet (10), Verlauf (`Alt+←/→`, Tiefe 100), Statistik,
+  externer Editor mit konfigurierbarem Befehl, Pfad/Name kopieren, alle Tabs neu laden (`Shift+F5`),
+  portabler Modus (`--portable` / `mdview.portable`).
+* **Sicherheit (VULN-01…08, HARD-01/02)**: Link-Bestätigung und kein Executable-Start, `file:` per
+  `Uri`, UNC-Block, URL-Sanitizer mit Steuerzeichenbereinigung, Rekursionslimits 64/100, Bildlimits
+  64 MB/10 MB/100 MP/32 000 px, atomare Einstellungen mit 1-MB-Limit, HWND-Prüfung beim Tab-Drop,
+  CLI-`--force`, 64-MB-Dateilimit und Binärbestätigung, `DllImport` ohne `AllowUnsafeBlocks`,
+  `latestPatch`, `artifacts/checksums.txt`.
+* **Doku**: docs, beide READMEs und englische Wiki aktualisiert; lokalisierte READMEs und Wiki-Sätze
+  (`-ru`, `-de`, `-es`, `-zh`, `-hi`) ergänzt.
+* **PDF und Befehlspalette**: direkter PDF-1.4-Export („Datei → Export → PDF…“, `--export pdf`) über
+  die Layout-Engine; Befehlspalette (`Ctrl+K`) für Befehle, Überschriften und zuletzt verwendete
+  Dateien; sechs Oberflächensprachen (Einstellungen → Sprache, `--lang`).
+* **Formeln**: KaTeX/MathJax-Vokabular (~210 Symbole), `math coverage`; 221 → 282 Prüfungen.
+
+## 1.4.1 — 2026-11-24
+
+* Fix: File-Menü konnte auf einem anderen Monitor öffnen; Tab-Dragging, `--position`, `--menu-dump`.
+
+## 1.4.0 — 2026-11-24
+
+* Fix: Tabellentext lief über den Rand; Formeln, 100/75/50-%-Breite, Einstellungsdialog, mehrere
+  Dateien auf der Kommandozeile.

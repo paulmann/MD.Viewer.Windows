@@ -22,7 +22,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('build', 'test', 'publish', 'installer', 'run', 'shots', 'clean', 'all')]
+    [ValidateSet('build', 'test', 'publish', 'installer', 'run', 'shots', 'clean', 'all', 'checksum')]
     [string]$Task = 'build',
 
     [ValidateSet('Debug', 'Release')]
@@ -201,6 +201,31 @@ function Publish-Installer {
     }
 }
 
+function Write-Checksums {
+    Write-Host '» checksum (SHA-256)' -ForegroundColor Cyan
+    $files = @()
+    $publishExe = Join-Path $publishDir 'mdview.exe'
+    if (Test-Path $publishExe) { $files += $publishExe }
+    $installerDir = Join-Path $repoRoot 'artifacts\installer'
+    if (Test-Path $installerDir) {
+        $files += Get-ChildItem -Path $installerDir -Filter '*.exe' -File |
+            Sort-Object Name | ForEach-Object { $_.FullName }
+    }
+    if ($files.Count -eq 0) {
+        Write-Host '  no artifacts to checksum' -ForegroundColor DarkGray
+        return
+    }
+
+    $lines = foreach ($file in $files) {
+        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+        $relative = [System.IO.Path]::GetRelativePath($repoRoot, $file).Replace('\', '/')
+        "$hash  $relative"
+    }
+    $outFile = Join-Path $repoRoot 'artifacts\checksums.txt'
+    Set-Content -Path $outFile -Value $lines -Encoding utf8
+    Write-Host "  checksums: $outFile" -ForegroundColor Green
+}
+
 function Invoke-App {
     Write-Host '» run' -ForegroundColor Cyan
     # Development builds have no apphost on purpose (see MdViewer.App.csproj), so the
@@ -225,8 +250,9 @@ function Clear-All {
 switch ($Task) {
     'build' { Build-Solution }
     'test' { Build-Solution; Test-All }
-    'publish' { Build-Solution; Publish-App }
-    'installer' { Build-Solution; Publish-Installer }
+    'publish' { Build-Solution; Publish-App; Write-Checksums }
+    'installer' { Build-Solution; Publish-Installer; Write-Checksums }
+    'checksum' { Write-Checksums }
     'run' { Build-Solution; Invoke-App }
     'clean' { Clear-All }
     'shots' { Build-Solution; & $shotScript -Configuration $Configuration }

@@ -1,0 +1,59 @@
+# Solución de problemas
+
+## «You must install or update .NET to run this application»
+
+Es una **compilación de desarrollo**: `dotnet build` genera `mdview.dll` sin exe. El único `mdview.exe`
+del árbol es `artifacts/publish/mdview.exe` (y el de la release); el runtime va dentro y no requiere
+instalar .NET.
+
+## Un enlace no abre o pide confirmación
+
+Solo abren directamente `http`/`https`/`mailto`/`ftp` y archivos locales `.md`/`.mdown`/`.txt` dentro
+de la carpeta del documento. Otros archivos locales y rutas fuera de la carpeta piden confirmación
+(por defecto **No**). Los ejecutables (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk` y la lista de auditoría)
+**nunca se lanzan**: solo se ofrece mostrarlos en el Explorador (`explorer.exe /select` vía
+`ArgumentList`).
+
+Las rutas UNC/red (`\\host\share`, `//host/share`, `file://server/...`) se ignoran en enlaces,
+imágenes, recientes, `OpenFile` y sesión para evitar peticiones SMB/NTLM. Los enlaces a
+`png/jpg/jpeg/gif/webp/pdf` dentro de la carpeta abren por asociación del sistema. El HTML exportado
+elimina controles y `javascript:`, `data:text/html`, `file:`, `java<TAB>script:` malformado.
+
+## Archivo demasiado grande o binario
+
+`FileGuard` rechaza documentos de más de **64 MB**; un NUL en los primeros 4 KB pregunta «¿Abrir de
+todos modos?» (No por defecto). Imágenes: 64 MB archivo / 10 MB data URI / 100 MP / 32 000 px por lado.
+
+## El documento se cuelga o una fórmula desborda
+
+Profundidad de bloques 64 (`MaxBlockDepth`) con diagnóstico info `Block nesting limit reached`;
+recursión TeX 100 (`MaxMathDepth`). El exceso pasa a texto o fila vacía.
+
+## Una fórmula se muestra como fuente
+
+Comando/entorno desconocido — ver [Fórmulas](Formulas-es); nunca rompe la página.
+
+## ¿Dónde están los ajustes?
+
+`%APPDATA%\MD.Viewer\settings.json`; con `--portable` o marcador `mdview.portable`, junto al exe.
+Escritura atómica, > 1 MB ignorado, `--reset-settings` restaura; `--diagnostics` muestra carpeta y
+origen (`roaming`/`portable`/`override`). Los diagnósticos no incluyen texto de documentos.
+
+## Modo o codificación incorrectos
+
+Los archivos abren renderizados; **Ver → Recordar el último modo** restaura el comportamiento.
+Codificación: BOM → UTF-8 estricto → Windows-1251; **Archivo → Codificación → Reabrir como…** la fuerza;
+guardar conserva codificación y BOM.
+
+## Capturas en blanco
+
+`Control.DrawToBitmap` no captura controles con doble búfer — usar `--screenshot` (`PrintWindow`) o
+`-Task shots`; un archivo existente requiere `--force`.
+
+## Diagnóstico
+
+```powershell
+mdview.exe --version
+mdview.exe --diagnostics
+mdview.exe --ui-dump
+```

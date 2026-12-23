@@ -4,12 +4,31 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
-## Unreleased
+## 1.5.0 — 2026-12-23
 
-* **Formulas speak the KaTeX/MathJax vocabulary** — ~210 symbol commands and the full construct set
-  (infix `\over`, `\genfrac`, `\substack`, `\overset`/`\underset`, braces, `\boxed`, `\cancel`,
-  bold math, `\hline` in arrays, more environments), typeset by our own engine.
-* New `math coverage` suite: 110 formulas / ~900 commands; 188 → 193 checks.
+* **UI and installer**: the toolbar title no longer overlaps the copy buttons; the language picker is a dropdown list; About/Settings/FindBar text fits all six languages; the installer is localized for all six interface languages.
+* **Copy/export**: Copy as Markdown (`Ctrl+Shift+C`), Copy as HTML (`Ctrl+Shift+H`) as valid
+  `CF_HTML` (`Version:0.9`, UTF-8 byte offsets, fragment markers) plus `UnicodeText`, and Copy HTML
+  fragment (body only).
+* **Encodings**: BOM (UTF-8/UTF-16LE/BE), strict UTF-8, Windows-1251 fallback; File → Encoding
+  reopen menu; status bar shows actual encoding; saving preserves encoding and BOM.
+* **Navigation and tools**: recent files (10), navigation history (`Alt+←/→`, depth 100), document
+  statistics dialog and status-bar words · chars, open in external editor with configurable command,
+  copy file path/name, reload all tabs (`Shift+F5`), portable mode (`--portable` / `mdview.portable`).
+* **Security (VULN-01…08, HARD-01/02)**: link confirmation policy with no executable launch, URI
+  `file:` resolution, UNC blocking for images/links/recent/session, URL sanitizer stripping control
+  chars and unsafe schemes, bounded block/math recursion (64/100), image limits (64 MB/10 MB/100 MP/
+  32 000 px), atomic settings with 1 MB cap, HWND-verified tab drops, CLI `--force` overwrite guard,
+  64 MB open-file cap and binary confirmation, P/Invoke via `DllImport`, SDK `latestPatch`,
+  `artifacts/checksums.txt` on publish, signing TODO.
+* **Docs**: updated architecture, build, CLI, Markdown, testing, design, installer docs; localized
+  READMEs and wiki sets (ru/de/es/zh/hi).
+* **PDF and command palette**: direct PDF 1.4 export (`File → Export → PDF…`, `--export pdf`) through
+  the layout engine; `Ctrl+K` command palette (commands, headings, recent files); six interface
+  languages with Settings → Language and `--lang`.
+* **Formulas**: KaTeX/MathJax vocabulary — ~210 symbols and the full construct set, typeset by our
+  own engine; `math coverage` suite (110 formulas / ~900 commands); 221 → 282 checks with audit
+  regression suites.
 
 ## 1.4.1 — 2026-11-24
 

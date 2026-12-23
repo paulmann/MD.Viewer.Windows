@@ -4,7 +4,7 @@
 
 | Component | Version used | Notes |
 | --- | --- | --- |
-| .NET SDK | `11.0.100-rc.3.26522.148` | pinned by `global.json` (`allowPrerelease: true`) |
+| .NET SDK | `11.0.100-rc.3.26522.148` | pinned by `global.json` (`rollForward: latestPatch`, `allowPrerelease: true`) |
 | Target framework | `net11.0-windows` | Windows Desktop runtime, WinForms |
 | Language | C# 15 (`LangVersion=preview`) | union types, closed hierarchies, collection arguments |
 | Packages | none | `dotnet list package` is empty by design |
@@ -16,11 +16,16 @@ C# 15 ships with the .NET 11 SDK; the three features used here (union types, `cl
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # compile
-pwsh -File build/build.ps1 -Task test       # compile + all checks
-pwsh -File build/build.ps1 -Task publish    # self-contained single-file exe
+pwsh -File build/build.ps1 -Task test       # compile + all checks (282)
+pwsh -File build/build.ps1 -Task publish    # self-contained single-file exe + checksums
+pwsh -File build/build.ps1 -Task checksum   # SHA-256 of existing artifacts/checksums.txt
+pwsh -File build/build.ps1 -Task installer  # Inno Setup package + checksums
 pwsh -File build/build.ps1 -Task shots      # UI smoke suite (needs a desktop session)
 pwsh -File build/build.ps1 -Task clean
 ```
+
+The app uses no `unsafe` blocks; `AllowUnsafeBlocks` is not set and P/Invoke declarations use
+`DllImport` so the generated `LibraryImport` marshalling code is not required.
 
 `-Configuration Debug|Release` (default `Release`) and `-DotNetRoot <path>` are supported.
 
@@ -36,6 +41,11 @@ dotnet publish src/MdViewer.App -c Release -r win-x64 --self-contained true
   -p:DebugType=none
   -o artifacts/publish
 ```
+
+`-Task publish` then runs the `checksum` step: `artifacts/checksums.txt` receives one line per
+published artifact in `<sha256>  <relative/path>` form (for example
+`0800098e…  artifacts/publish/mdview.exe`); existing installer `.exe` files are included when
+present. `-Task checksum` regenerates the file without rebuilding.
 
 Result: a single `mdview.exe` (~50 MB) that runs on a Windows 10/11 machine with **no .NET
 installed**. Verify by clearing the environment and running it:
@@ -93,3 +103,7 @@ pwsh -File build/build.ps1 -Task publish
 ```
 
 `-Task test` exits non-zero on the first failing check and prints the assertion that failed.
+
+## Signing (TODO)
+
+Code signing is not performed by `build/build.ps1`. When a certificate and `signtool.exe` are available in the release environment, sign `artifacts/publish/mdview.exe` and the Inno Setup installer after `-Task publish` / `-Task installer` using environment-provided certificate variables (never commit secrets), then regenerate `artifacts/checksums.txt` with `-Task checksum`. Until then releases remain unsigned and the checksum file covers the unsigned binaries.

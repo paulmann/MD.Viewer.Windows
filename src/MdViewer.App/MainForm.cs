@@ -58,6 +58,7 @@ public sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer _statsTimer;
     private readonly System.Windows.Forms.Timer _watchTimer;
     private readonly NavigationHistory _history = new();
+    private readonly Dictionary<ToolButton, ToolTip> _buttonTips = [];
     private int _nextSessionId;
     private bool _navigatingHistory;
     private Session? _pendingReload;
@@ -88,6 +89,9 @@ public sealed class MainForm : Form
     private ViewMode _mode;
     private bool _outlineVisible;
     private bool _previewVisible;
+    private int _toolbarLeftEnd;
+    private float _toolbarTitleLeft;
+    private float _toolbarTitleRight;
     private string? _toast;
     private FileSystemWatcher? _watcher;
     private bool _suppressEditorEvents;
@@ -107,6 +111,7 @@ public sealed class MainForm : Form
     {
         LaunchOptions options = launch ?? new LaunchOptions();
         _settings = settings;
+        L.Use(options.Language ?? settings.Language);
 
         _serif = options.Serif ?? settings.Serif;
         _lineNumbers = options.LineNumbers ?? settings.LineNumbers;
@@ -135,7 +140,7 @@ public sealed class MainForm : Form
         };
 
         Text = L.T("app.title");
-        MinimumSize = new Size(640, 420);
+        MinimumSize = new Size(760, 460);
         StartPosition = FormStartPosition.Manual;
         Icon = AppIcon.Create();
         KeyPreview = true;
@@ -291,6 +296,7 @@ public sealed class MainForm : Form
         button.Click += (_, _) => action();
         var tip = new ToolTip();
         tip.SetToolTip(button, tooltip);
+        _buttonTips[button] = tip;
         _toolbar.Controls.Add(button);
         return button;
     }
@@ -314,21 +320,50 @@ public sealed class MainForm : Form
             return;
         }
 
+        float maxWidth = _toolbarTitleRight - _toolbarTitleLeft;
+        if (maxWidth < 40f)
+        {
+            // A narrow window gives the buttons and the mode switcher priority: the
+            // document name is still in the window caption, so the title is omitted
+            // instead of being painted underneath them.
+            return;
+        }
+
         Font nameFont = _renderer.Fonts.UiFont(13f * _theme.Scale, FontStyle.Bold);
         Font pathFont = _renderer.Fonts.UiFont(10.8f * _theme.Scale);
-        float x = 122f * (_theme.Scale * DeviceDpi / 96f);
-        float maxWidth = Math.Max(80f, _modes.Left - x - 16f);
+        float x = _toolbarTitleLeft;
         string title = _active.Title + (_active.Dirty ? " •" : string.Empty);
         using (var titleBrush = new SolidBrush(colors.Text))
         using (var pathBrush = new SolidBrush(colors.TextFaint))
         {
-            g.DrawString(title, nameFont, titleBrush, x, _toolbar.Height / 2f - 17f);
+            g.DrawString(FitToolbarText(title, nameFont, maxWidth), nameFont, titleBrush, x, _toolbar.Height / 2f - 17f);
             string subtitle = _active.Subtitle;
             if (subtitle.Length > 0)
             {
-                g.DrawString(subtitle, pathFont, pathBrush, x, _toolbar.Height / 2f + 3f);
+                g.DrawString(FitToolbarText(subtitle, pathFont, maxWidth), pathFont, pathBrush, x, _toolbar.Height / 2f + 3f);
             }
         }
+    }
+
+    private string FitToolbarText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (_renderer.Fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && _renderer.Fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
     }
 
     protected override void OnResize(EventArgs e)
@@ -404,6 +439,8 @@ public sealed class MainForm : Form
         Place(_btnSave);
         Place(_btnCopyMd);
         Place(_btnCopyHtml);
+        int leftEnd = x - gap;
+        int leftBoundary = x + (int)(8 * dpi);
 
         Size modesSize = _modes.GetPreferredSize(Size.Empty);
         _modes.Bounds = new Rectangle(0, 0, modesSize.Width + (int)(6 * dpi), (int)(34 * dpi));
@@ -429,8 +466,36 @@ public sealed class MainForm : Form
 
         PlaceRight(_btnSearch);
 
+        int rightBoundary = right - (int)(8 * dpi);
         int centerX = (_toolbar.Width - _modes.Width) / 2;
-        _modes.Location = new Point(Math.Max(x + 8, centerX), (int)(9 * dpi));
+        int titleMinimum = (int)(120 * dpi);
+        int modesLeft;
+
+        if (centerX >= leftBoundary
+            && centerX + _modes.Width <= rightBoundary
+            && centerX - leftBoundary >= titleMinimum + (int)(12 * dpi))
+        {
+            // Centered switcher with room for the document title on its left.
+            modesLeft = centerX;
+            _toolbarTitleLeft = leftBoundary;
+            _toolbarTitleRight = modesLeft - (int)(8 * dpi);
+        }
+        else
+        {
+            // Tight window: keep the switcher right after the buttons and let the title
+            // use whatever room is left before the right-hand group.
+            modesLeft = leftBoundary;
+            if (modesLeft + _modes.Width > rightBoundary)
+            {
+                modesLeft = Math.Max(leftBoundary, rightBoundary - _modes.Width);
+            }
+
+            _toolbarTitleLeft = modesLeft + _modes.Width + (int)(8 * dpi);
+            _toolbarTitleRight = rightBoundary;
+        }
+
+        _modes.Location = new Point(modesLeft, (int)(9 * dpi));
+        _toolbarLeftEnd = leftEnd;
     }
 
     // -------------------------------------------------------------- sessions
@@ -469,6 +534,33 @@ public sealed class MainForm : Form
         var session = new Session { Id = ++_nextSessionId, Path = fullPath };
         try
         {
+            long length = new FileInfo(fullPath).Length;
+            if (!FileGuard.CanOpen(fullPath, length))
+            {
+                MessageBox.Show(
+                    this,
+                    L.T("error.tooLarge"),
+                    L.T("app.title"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (FileGuard.LooksBinary(FileGuard.ReadHead(fullPath)))
+            {
+                DialogResult binary = MessageBox.Show(
+                    this,
+                    L.T("dialog.binary"),
+                    L.T("app.title"),
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2);
+                if (binary != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
             TextFileContent content = TextFile.Read(fullPath);
             session.Text = content.Text;
             session.Encoding = content.Encoding;
@@ -1621,8 +1713,10 @@ public sealed class MainForm : Form
             return;
         }
 
+        string previousLanguage = _settings.Language;
         _settings.OpenInNewWindow = dialog.OpenInNewWindow;
         _settings.RememberMode = dialog.RememberLastMode;
+        _settings.Language = L.NormalizeLanguage(dialog.Language);
         _settings.Save();
 
         if (dialog.ShowOutline != _outlineVisible)
@@ -1632,6 +1726,54 @@ public sealed class MainForm : Form
 
         SetWidthMode(dialog.WidthMode, persist: true);
         _settings.Save();
+
+        if (!string.Equals(previousLanguage, _settings.Language, StringComparison.OrdinalIgnoreCase))
+        {
+            L.Use(_settings.Language);
+            ApplyLanguage();
+        }
+    }
+
+    private void ApplyLanguage()
+    {
+        void Tip(ToolButton button, string key)
+        {
+            string text = L.T(key);
+            button.ToolTipText = text;
+            if (_buttonTips.TryGetValue(button, out ToolTip? tip))
+            {
+                tip.SetToolTip(button, text);
+            }
+        }
+
+        Tip(_btnOutline, "menu.outline");
+        Tip(_btnOpen, "menu.open");
+        Tip(_btnSave, "menu.save");
+        Tip(_btnCopyMd, "menu.copyMarkdown.tip");
+        Tip(_btnCopyHtml, "menu.copyHtml.tip");
+        Tip(_btnSearch, "find.placeholder");
+        Tip(_btnZoomOut, "menu.zoomOut");
+        Tip(_btnZoomIn, "menu.zoomIn");
+        Tip(_btnWidth, "menu.width.tip");
+        Tip(_btnTheme, "menu.theme.tip");
+        Tip(_btnMore, "menu.file");
+
+        _modes.Items = [L.T("mode.render"), L.T("mode.source"), L.T("mode.editor")];
+        _modes.SelectedIndex = (int)_mode;
+        _modes.Invalidate();
+        UpdateTitle();
+        UpdateTabs();
+        if (_active is not null)
+        {
+            _outline.SetHeader(_active.Title, Stats(_active));
+        }
+
+        _outline.Invalidate();
+        UpdateStatus();
+        _toolbar.Invalidate();
+        _view.Invalidate();
+        _editor.Invalidate();
+        _find.Invalidate();
     }
 
     private void ShowMenu()
@@ -3055,6 +3197,21 @@ public sealed class MainForm : Form
     public void FocusFind() => ShowFind();
 
     public void PrintCurrentDocument() => PrintDocument();
+
+    /// <summary>Development / tests: toolbar control rectangles and the title span in client pixels.</summary>
+    public (Rectangle[] Controls, RectangleF Title) DescribeToolbar()
+    {
+        var controls = new List<Rectangle>();
+        foreach (Control control in _toolbar.Controls)
+        {
+            if (control is ToolButton || ReferenceEquals(control, _modes))
+            {
+                controls.Add(control.Bounds);
+            }
+        }
+
+        return (controls.ToArray(), new RectangleF(_toolbarTitleLeft, 0f, Math.Max(0f, _toolbarTitleRight - _toolbarTitleLeft), _toolbar.Height));
+    }
 
     public string DescribeLayout()
     {

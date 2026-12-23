@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use MD Viewer in research or in a published workflow, cite it as below."
+title: "MD Viewer for Windows"
+abstract: "Native Markdown viewer and editor for Windows 10/11 with its own CommonMark/GFM parser, layout engine and GDI+ painting; no browser engine, no .NET install, no telemetry."
+type: software
+authors:
+  - family-names: Deynekin
+    given-names: Mikhail
+version: 1.5.0
+date-released: 2026-12-23
+license: PolyForm-Noncommercial-1.0.0
+repository-code: "https://github.com/paulmann/MD.Viewer.Windows"
+keywords:
+  - markdown
+  - markdown-viewer
+  - markdown-editor
+  - windows
+  - csharp
+  - winforms
+  - mermaid

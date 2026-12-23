@@ -689,10 +689,11 @@ public sealed class OutlinePanel : ChromeControl
         Font subFont = UiFont(11.2f);
         using var titleBrush = new SolidBrush(Colors.Text);
         using var subBrush = new SolidBrush(Colors.TextFaint);
-        g.DrawString(string.IsNullOrEmpty(_title) ? "DOCUMENT" : _title, titleFont, titleBrush, S(16f), S(16f));
+        float headerWidth = MathF.Max(S(40f), ClientSize.Width - S(28f));
+        g.DrawString(FitText(string.IsNullOrEmpty(_title) ? "DOCUMENT" : _title, titleFont, headerWidth), titleFont, titleBrush, S(16f), S(16f));
         if (!string.IsNullOrEmpty(_subtitle))
         {
-            g.DrawString(_subtitle, subFont, subBrush, S(16f), S(36f));
+            g.DrawString(FitText(_subtitle, subFont, headerWidth), subFont, subBrush, S(16f), S(36f));
         }
 
         Font itemFont = UiFont(12.2f);
@@ -725,15 +726,7 @@ public sealed class OutlinePanel : ChromeControl
             Color color = active ? Colors.Accent : heading.Level <= 2 ? Colors.Text : Colors.TextMuted;
             string text = heading.Text.Length == 0 ? "(untitled)" : heading.Text;
             float maxWidth = row.Width - indent - S(22f);
-            if (Fonts.Measure(text, itemFont) > maxWidth)
-            {
-                while (text.Length > 1 && Fonts.Measure(text + "…", itemFont) > maxWidth)
-                {
-                    text = text[..^1];
-                }
-
-                text += "…";
-            }
+            text = FitText(text, itemFont, maxWidth);
 
             float textY = row.Top + (RowHeight - Fonts.Metrics(itemFont).LineSpacing) / 2f;
             using var itemBrush = new SolidBrush(color);
@@ -802,6 +795,27 @@ public sealed class OutlinePanel : ChromeControl
         _scroll = Math.Clamp(_scroll - e.Delta * 0.5f, 0f, MathF.Max(0f, content - ClientSize.Height));
         Invalidate();
         base.OnMouseWheel(e);
+    }
+
+    private string FitText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (Fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && Fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
     }
 }
 
@@ -949,6 +963,7 @@ public sealed class FindBar : ChromeControl
     public void SetCount(int current, int total)
     {
         _count = total == 0 ? L.T("find.none") : string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("find.count"), current + 1, total);
+        PerformLayout();
         Invalidate();
     }
 
@@ -970,7 +985,10 @@ public sealed class FindBar : ChromeControl
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        _input.SetBounds((int)S(40f), (int)((ClientSize.Height - _input.PreferredHeight) / 2f) + 1, ClientSize.Width - (int)S(150f), _input.PreferredHeight);
+        float countWidth = string.IsNullOrEmpty(_count) ? 0f : Fonts.Measure(_count, UiFont(11.4f));
+        float rightReserved = S(84f) + (countWidth > 0f ? countWidth + S(12f) : 0f);
+        int inputWidth = Math.Max((int)S(60f), ClientSize.Width - (int)S(40f) - (int)MathF.Ceiling(rightReserved));
+        _input.SetBounds((int)S(40f), (int)((ClientSize.Height - _input.PreferredHeight) / 2f) + 1, inputWidth, _input.PreferredHeight);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -993,7 +1011,7 @@ public sealed class FindBar : ChromeControl
         float y = (ClientSize.Height - Fonts.Metrics(font).LineSpacing) / 2f;
         float countWidth = string.IsNullOrEmpty(_count) ? 0f : Fonts.Measure(_count, font);
         using var countBrush = new SolidBrush(Colors.TextFaint);
-        g.DrawString(_count, font, countBrush, ClientSize.Width - S(96f) - countWidth + S(50f), y);
+        g.DrawString(_count, font, countBrush, ClientSize.Width - S(84f) - countWidth, y);
 
         DrawIcon(g, IconKind.ChevronUp, new RectangleF(ClientSize.Width - S(74f), (ClientSize.Height - S(16f)) / 2f, S(16f), S(16f)), Colors.TextMuted);
         DrawIcon(g, IconKind.ChevronDown, new RectangleF(ClientSize.Width - S(48f), (ClientSize.Height - S(16f)) / 2f, S(16f), S(16f)), Colors.TextMuted);

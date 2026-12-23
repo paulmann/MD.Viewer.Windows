@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue
+    url: https://github.com/paulmann/MD.Viewer.Windows/security/policy
+    about: Report vulnerabilities privately, never as a public issue.
+  - name: Documentation
+    url: https://github.com/paulmann/MD.Viewer.Windows/wiki
+    about: Installation, configuration and operating guides.

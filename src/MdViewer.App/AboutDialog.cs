@@ -45,6 +45,12 @@ public sealed class AboutDialog : Form
         Icon = AppIcon.Create();
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, Colors.Surface, Colors.Text);
+    }
+
     private float Dpi => DeviceDpi / 96f;
 
     private float S(float value) => value * _theme.Scale * Dpi;
@@ -95,12 +101,27 @@ public sealed class AboutDialog : Form
         FillCard(g, card);
 
         float rowTop = card.Top + S(14f);
+        string[] labels =
+        [
+            L.T("about.version"),
+            L.T("about.runtime"),
+            L.T("about.license"),
+            L.T("about.author"),
+            L.T("about.build"),
+        ];
+        Font labelFont = Ui(11.4f);
         float labelWidth = S(92f);
-        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, L.T("about.version"), $"{Version}  ·  C# 15");
-        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, L.T("about.runtime"), $"{RuntimeShort()}  ·  {L.T("about.embedded")}");
-        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, L.T("about.license"), "PolyForm Noncommercial 1.0.0", LicenseUrl, "license");
-        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, L.T("about.author"), $"{AuthorName}  <{AuthorEmail}>", AuthorSite, "site");
-        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, L.T("about.build"), L.T("about.buildValue"));
+        foreach (string label in labels)
+        {
+            labelWidth = MathF.Max(labelWidth, _fonts.Measure(label, labelFont) + S(14f));
+        }
+
+        float valueMaxWidth = card.Width - S(32f) - labelWidth;
+        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, labels[0], $"{Version}  ·  C# 15", maxWidth: valueMaxWidth);
+        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, labels[1], $"{RuntimeShort()}  ·  {L.T("about.embedded")}", maxWidth: valueMaxWidth);
+        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, labels[2], "PolyForm Noncommercial 1.0.0", LicenseUrl, "license", valueMaxWidth);
+        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, labels[3], $"{AuthorName}  <{AuthorEmail}>", AuthorSite, "site", valueMaxWidth);
+        DrawRow(g, card.Left + S(16f), ref rowTop, labelWidth, labels[4], L.T("about.buildValue"), maxWidth: valueMaxWidth);
 
         y = card.Bottom + S(14f);
 
@@ -162,17 +183,18 @@ public sealed class AboutDialog : Form
         g.DrawPath(pen, path);
     }
 
-    private void DrawRow(Graphics g, float x, ref float top, float labelWidth, string label, string value, string? url = null, string? action = null)
+    private void DrawRow(Graphics g, float x, ref float top, float labelWidth, string label, string value, string? url = null, string? action = null, float maxWidth = 0f)
     {
         g.DrawString(label, Ui(11.4f), new SolidBrush(Colors.TextFaint), x, top);
 
         Color color = url is null ? Colors.Text : Colors.Link;
         Font font = Ui(11.8f);
-        g.DrawString(value, font, new SolidBrush(color), x + labelWidth, top);
+        string shown = maxWidth > 0f ? FitText(value, font, maxWidth) : value;
+        g.DrawString(shown, font, new SolidBrush(color), x + labelWidth, top);
 
         if (url is not null && action is not null)
         {
-            float width = _fonts.Measure(value, font);
+            float width = _fonts.Measure(shown, font);
             var bounds = new RectangleF(x + labelWidth, top - S(2f), width, _fonts.Metrics(font).LineSpacing + S(4f));
             _hits.RemoveAll(h => h.Action == action);
             _hits.Add((bounds, action));
@@ -186,6 +208,27 @@ public sealed class AboutDialog : Form
         }
 
         top += _fonts.Metrics(font).LineSpacing + S(7f);
+    }
+
+    private string FitText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (_fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && _fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
     }
 
     private float DrawButton(Graphics g, float x, float y, string text, string action, bool accent = false)
