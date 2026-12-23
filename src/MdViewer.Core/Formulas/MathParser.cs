@@ -27,6 +27,7 @@ public sealed class MathParser
     private int _i;
     private bool _errors;
     private int _depth;
+    private string? _tag;
 
     private MathParser(string tex, bool display, int maxDepth)
     {
@@ -35,7 +36,8 @@ public sealed class MathParser
         _maxDepth = Math.Max(1, maxDepth);
     }
 
-    public static MathLines Parse(string tex, bool display, int maxDepth = 100) => new MathParser(tex, display, maxDepth).ParseLines();
+    public static MathLines Parse(string tex, bool display, int maxDepth = 100) =>
+        new MathParser(MathMacros.Expand(tex ?? string.Empty), display, maxDepth).ParseLines();
 
     /// <summary>Plain-text form used by the text/HTML exporters.</summary>
     public static string ToPlainText(string tex, bool display, int maxDepth = 100)
@@ -185,6 +187,9 @@ public sealed class MathParser
             case MathStyle style:
                 AppendPlain(style.Body, sb);
                 break;
+            case MathColor colored:
+                AppendPlain(colored.Body, sb);
+                break;
             case MathUnsupported unsupported:
                 sb.Append(unsupported.Tex);
                 break;
@@ -234,7 +239,7 @@ public sealed class MathParser
             rows.Add(new MathRow(nodes));
         }
 
-        return new MathLines(rows, _display) { HasErrors = _errors };
+        return new MathLines(rows, _display) { HasErrors = _errors, Tag = _tag };
     }
 
     /// <summary>Parses until <paramref name="stop"/> (left unconsumed) or the end.</summary>
@@ -600,7 +605,7 @@ public sealed class MathParser
             case "mathtt":
                 return new MathText(ReadRawGroup(), MathTextStyle.Monospace);
 
-            case "mathbb":
+            case "mathbb" or "mathds":
                 return new MathText(TransformRaw(ReadRawGroup(), MathSymbols.Blackboard), MathTextStyle.Upright);
 
             case "mathcal" or "mathscr":
@@ -754,8 +759,9 @@ public sealed class MathParser
 
             case "color" or "textcolor" or "colorbox":
             {
-                _ = ReadRawGroup();
-                return ParseAtom();
+                string colorName = ReadRawGroup().Trim();
+                MathNode body = ParseArgument();
+                return new MathColor(body, colorName);
             }
 
             case "phantom" or "hphantom" or "vphantom":
@@ -924,12 +930,76 @@ public sealed class MathParser
             case "strut" or "mathstrut" or "displaystyle*":
                 return null;
 
-            case "tag" or "tag*" or "label" or "nonumber" or "notag":
+            case "tag":
+            {
+                SkipSpaces();
+                if (!AtEnd && Peek() == '*')
+                {
+                    _i++;
+                }
+
+                SkipSpaces();
+                _tag = ReadRawGroupIfAny();
+                return null;
+            }
+
+            case "label" or "nonumber" or "notag":
                 _ = ReadRawGroupIfAny();
                 return null;
 
-            case "ce" or "pu":
-                return new MathText(ReadRawGroup(), MathTextStyle.Upright);
+            case "ce":
+                return MathExtensions.Chemistry(ReadRawGroup());
+
+            case "pu":
+                return MathExtensions.PhysicalUnit(ReadRawGroup());
+
+            case "si" or "unit":
+                return MathExtensions.Units(ReadRawGroup());
+
+            case "qty":
+            {
+                string value = ReadRawGroup();
+                string unit = ReadRawGroup();
+                return MathExtensions.Quantity(value, unit, _maxDepth);
+            }
+
+            case "bra":
+                return new MathRow(
+                [
+                    new MathText("⟨", MathTextStyle.Upright),
+                    ParseArgument(),
+                    new MathText("|", MathTextStyle.Upright),
+                ]);
+
+            case "ket":
+                return new MathRow(
+                [
+                    new MathText("|", MathTextStyle.Upright),
+                    ParseArgument(),
+                    new MathText("⟩", MathTextStyle.Upright),
+                ]);
+
+            case "braket":
+                return new MathRow(
+                [
+                    new MathText("⟨", MathTextStyle.Upright),
+                    ParseArgument(),
+                    new MathText("⟩", MathTextStyle.Upright),
+                ]);
+
+            case "dv" or "pdv":
+            {
+                MathNode numerator = ParseArgument();
+                MathNode denominator = ParseArgument();
+                string symbol = command == "pdv" ? "∂" : "d";
+                return new MathFraction(
+                    new MathRow([new MathText(symbol, MathTextStyle.Upright), numerator]),
+                    new MathRow([new MathText(symbol, MathTextStyle.Upright), denominator]),
+                    barred: true);
+            }
+
+            case "slashed":
+                return new MathAccent(ParseArgument(), "\u0338", under: false);
         }
 
         if (MathSymbols.TryGet(command, out string text, out MathAtomKind kind))

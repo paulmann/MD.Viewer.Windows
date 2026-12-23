@@ -24,7 +24,10 @@ public sealed class LinkRegion
 /// <summary>Base class for every positioned block visual (coordinates are sheet-absolute).</summary>
 public abstract class BlockLayout
 {
-    public required Block Source { get; init; }
+    public required Block Source { get; set; }
+
+    /// <summary>Content fingerprint used by incremental layout to reuse an unchanged block.</summary>
+    public string? Fingerprint { get; set; }
 
     public float Top { get; set; }
 
@@ -48,6 +51,11 @@ public abstract class BlockLayout
 
     /// <summary>First line box for scroll-to-block behaviour.</summary>
     public virtual RectangleF SelectionBounds => new(Left, Top, Width, Height);
+
+    /// <summary>Appends the block's text lines to the selectable text map.</summary>
+    public virtual void CollectText(TextSelectionMap map)
+    {
+    }
 }
 
 public sealed record RenderSettings
@@ -59,6 +67,12 @@ public sealed record RenderSettings
     public bool CodeLineNumbers { get; init; }
 
     public bool WrapCode { get; init; } = true;
+
+    /// <summary>Long code cards show a preview and a "show all" bar until expanded.</summary>
+    public bool CollapseCode { get; init; }
+
+    /// <summary>Anchor ids of code cards the reader expanded.</summary>
+    public IReadOnlySet<string>? ExpandedCode { get; init; }
 
     public bool ShowFrontMatter { get; init; } = true;
 
@@ -83,6 +97,9 @@ public sealed class DocumentLayout
 
     /// <summary>Top inset used by the reading sheet.</summary>
     public float ContentTop { get; set; }
+
+    /// <summary>Theme/width/DPI fingerprint: blocks are only reused for an identical signature.</summary>
+    public string? Signature { get; set; }
 
     public BlockLayout? FindBlock(float y)
     {

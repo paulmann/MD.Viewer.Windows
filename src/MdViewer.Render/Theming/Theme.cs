@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Globalization;
+using System.Reflection;
 
 namespace MdViewer.Render.Theming;
 
@@ -97,6 +99,17 @@ public sealed class Palette
 
     public required Color Punctuation { get; init; }
 
+    /// <summary>Diff view: added line background, removed line background and their text/bar tones.</summary>
+    public required Color DiffAddBg { get; init; }
+
+    public required Color DiffDelBg { get; init; }
+
+    public required Color DiffAddText { get; init; }
+
+    public required Color DiffDelText { get; init; }
+
+    public required Color DiffHunkText { get; init; }
+
     public Color WithAlpha(Color color, int alpha) => Color.FromArgb(alpha, color);
 
     /// <summary>Linear blend of two colours (0 = a, 1 = b).</summary>
@@ -108,6 +121,64 @@ public sealed class Palette
             (int)Math.Round(a.R + (b.R - a.R) * amount),
             (int)Math.Round(a.G + (b.G - a.G) * amount),
             (int)Math.Round(a.B + (b.B - a.B) * amount));
+    }
+
+    /// <summary>
+    /// Returns a copy with the named colour properties replaced; unknown or
+    /// non-colour names are ignored (user palette JSON is untrusted input).
+    /// </summary>
+    public Palette WithOverrides(IReadOnlyDictionary<string, Color> overrides)
+    {
+        var clone = (Palette)MemberwiseClone();
+        foreach ((string name, Color color) in overrides)
+        {
+            PropertyInfo? property = typeof(Palette).GetProperty(
+                name,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            if (property is { CanWrite: true } && property.PropertyType == typeof(Color))
+            {
+                property.SetValue(clone, color);
+            }
+        }
+
+        return clone;
+    }
+
+    /// <summary>Parses <c>#RRGGBB</c> or <c>#AARRGGBB</c> (the leading # is optional).</summary>
+    public static bool TryParseHexColor(string? text, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string hex = text.Trim();
+        if (hex.StartsWith('#'))
+        {
+            hex = hex[1..];
+        }
+
+        if (hex.Length is not (6 or 8)
+            || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint value))
+        {
+            return false;
+        }
+
+        if (hex.Length == 6)
+        {
+            color = Color.FromArgb(255, (int)((value >> 16) & 0xFF), (int)((value >> 8) & 0xFF), (int)(value & 0xFF));
+        }
+        else
+        {
+            color = Color.FromArgb(
+                (int)((value >> 24) & 0xFF),
+                (int)((value >> 16) & 0xFF),
+                (int)((value >> 8) & 0xFF),
+                (int)(value & 0xFF));
+        }
+
+        return true;
     }
 }
 
@@ -187,6 +258,55 @@ public sealed class Theme
         Type = Type,
         Scale = Scale,
         SerifReading = serif,
+    };
+
+    /// <summary>Applies reader typography: body size in dip and line-height multiplier.</summary>
+    public Theme WithReading(float baseSize, float lineHeight)
+    {
+        float size = Math.Clamp(baseSize, 12f, 28f);
+        float ratio = size / Type.BaseSize;
+        var type = new Typography
+        {
+            BaseSize = size,
+            LineHeight = Math.Clamp(lineHeight, 1.2f, 2.4f),
+            MonoSize = Type.MonoSize * ratio,
+            MonoLineHeight = Type.MonoLineHeight,
+            HeadingSizes = [.. Type.HeadingSizes.Select(v => v * ratio)],
+            HeadingSpaceBefore = [.. Type.HeadingSpaceBefore.Select(v => v * ratio)],
+            HeadingSpaceAfter = [.. Type.HeadingSpaceAfter.Select(v => v * ratio)],
+            ParagraphGap = Type.ParagraphGap * ratio,
+            ListIndent = Type.ListIndent * ratio,
+            ListItemGap = Type.ListItemGap * ratio,
+            BlockGap = Type.BlockGap * ratio,
+            PagePaddingX = Type.PagePaddingX,
+            PagePaddingTop = Type.PagePaddingTop,
+            PagePaddingBottom = Type.PagePaddingBottom,
+            MaxReadingWidth = Type.MaxReadingWidth,
+            MinReadingWidth = Type.MinReadingWidth,
+            MaxPageWidth = Type.MaxPageWidth,
+        };
+
+        return new Theme
+        {
+            Id = Id,
+            Name = Name,
+            IsDark = IsDark,
+            Colors = Colors,
+            Type = type,
+            Scale = Scale,
+            SerifReading = SerifReading,
+        };
+    }
+
+    public Theme WithColors(Palette colors) => new()
+    {
+        Id = Id,
+        Name = Name,
+        IsDark = IsDark,
+        Colors = colors,
+        Type = Type,
+        Scale = Scale,
+        SerifReading = SerifReading,
     };
 
     public float S(float value) => value * Scale;

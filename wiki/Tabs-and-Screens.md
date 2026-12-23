@@ -33,8 +33,10 @@ the drop point via `--position`.
 ## Width of the reading column
 
 The button next to the magnifier cycles **100 % → 75 % → 50 %** of the free pane. 100 % is measured
-*after* the outline sidebar, so a 2560-pixel screen is used instead of a narrow column. The choice is
-remembered; `--width <px>` still pins an explicit column for one session.
+*after* the outline sidebar, so a 2560-pixel screen is used instead of a narrow column. **View →
+Column width** pins an explicit column — Auto or 600 / 720 / 840 / 960 px — and the choice is
+remembered; `--width <px>` still pins an explicit column for one session. **View → Focus mode** dims
+the part of the page outside the block at the centre of the viewport.
 
 ## Monitors
 

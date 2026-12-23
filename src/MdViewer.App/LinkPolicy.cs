@@ -25,13 +25,13 @@ public static class LinkPolicy
 
     private static readonly HashSet<string> DocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".md", ".markdown", ".mdown", ".txt",
+        ".md", ".markdown", ".mdown", ".txt", ".csv", ".tsv", ".ipynb", ".rst", ".adoc", ".asciidoc", ".tex", ".latex", ".rmd", ".qmd",
     };
 
     /// <summary>Types that may open via the viewer or the system association without a prompt.</summary>
     private static readonly HashSet<string> OpenableExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".md", ".markdown", ".mdown", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf",
+        ".md", ".markdown", ".mdown", ".txt", ".csv", ".tsv", ".ipynb", ".rst", ".adoc", ".asciidoc", ".tex", ".latex", ".rmd", ".qmd", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf",
     };
 
     /// <summary>

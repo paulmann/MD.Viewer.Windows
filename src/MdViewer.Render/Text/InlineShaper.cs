@@ -41,6 +41,9 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
 
     public bool UnderlineLinks { get; set; }
 
+    /// <summary>Document equation tags, used to resolve \eqref{...} inside inline math.</summary>
+    public IReadOnlyDictionary<string, string>? EquationTagMap { get; set; }
+
     /// <summary>Shapes <paramref name="inlines"/> into lines no wider than <paramref name="maxWidth"/>.</summary>
     private float _lineHeightFactor = 1.55f;
 
@@ -190,7 +193,8 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
                 TextStyle child = style.Clone();
                 child.Color = theme.Colors.Text;
                 float pixels = style.SizeDip * fonts.DpiScale;
-                MathLines parsed = MathParser.Parse(math.Tex, math.Display, MaxMathDepth);
+                string tex = MdViewer.Core.Formulas.EquationTags.Substitute(math.Tex, EquationTagMap);
+                MathLines parsed = MathParser.Parse(tex, math.Display, MaxMathDepth);
                 MathBox box = new MathLayout(fonts, theme.Colors.Text).Build(parsed, pixels * 1.02f, math.Display);
                 atoms.Add(new Atom
                 {
@@ -213,6 +217,20 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
                 child.Color = theme.Colors.Accent;
                 child.Footnote = foot.Index;
                 AddText(foot.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), child, atoms, breakable: false);
+                break;
+            }
+
+            case KbdInline kbd:
+            {
+                TextStyle keyStyle = style.Clone();
+                keyStyle.Family = fonts.MonoFamily;
+                keyStyle.SizeDip = style.SizeDip * 0.86f;
+                keyStyle.Font = fonts.MonoFont(keyStyle.SizeDip);
+                keyStyle.Background = theme.Colors.InlineCodeBg;
+                keyStyle.RoundedBackground = true;
+                keyStyle.Color = theme.Colors.Text;
+                keyStyle.PaddingX = MathF.Round(4f * theme.Scale * fonts.DpiScale, 1);
+                AddText(kbd.Text, keyStyle, atoms, breakable: false);
                 break;
             }
 

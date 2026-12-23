@@ -17,9 +17,16 @@ success, `2` bad arguments/missing input/output equal to source, `3` output alre
 | `--zoom <1.25\|125%\|+10%>` | zoom factor; non-finite values rejected |
 | `--width <px>` | reading column width (380…2400); cannot exceed the pane |
 | `--serif` / `--sans` | reading font family |
+| `--reading-font <name>` | body font family (empty = theme default) |
+| `--font-size <12…28>` | reading text size in dip (default 16) |
+| `--line-height <1.2…2.4>` | line-height multiplier (default 1.62) |
+| `--palette <json>` | palette overrides, e.g. `{"Surface":"#fdf6e3"}` |
+| `--focus` / `--no-focus` | focus mode: dim blocks outside the viewport centre |
 | `--numbering` / `--no-numbering` | number the headings |
 | `--toc` / `--no-toc` | outline sidebar |
-| `--line-numbers` / `--no-line-numbers`, `--wrap` / `--no-wrap` | code presentation |
+| `--line-numbers` / `--no-line-numbers` | line numbers in the editor and code blocks |
+| `--wrap` / `--no-wrap` | wrap long code lines |
+| `--collapse-code` / `--no-collapse-code` | collapse code blocks over 24 lines to a preview |
 | `--maximized`, `--fullscreen` | window state |
 | `--position <x,y>` | window origin in screen coordinates (used by a dragged tab) |
 
@@ -34,9 +41,12 @@ success, `2` bad arguments/missing input/output equal to source, `3` output alre
 
 | Switch | Meaning |
 | --- | --- |
-| `--export <html\|text\|png\|pdf\|md>` | export and exit, without a window (`pdf` writes PDF 1.4 through the layout engine) |
+| `--export <html\|text\|png\|pdf\|md\|epub\|svg>` | export and exit, without a window (`pdf` writes PDF 1.4 through the layout engine; `epub` builds an EPUB 3 archive; `svg` wraps the rendered page in one SVG with an embedded PNG) |
+| `--export-scale <0.5…4>` | raster scale for HTML/PNG/SVG/EPUB export |
+| `--paper <a4\|letter>` | page size for `--export pdf` (default `a4`) |
 | `--out <file>` | export target; defaults to the source name with a new extension |
 | `--force` | overwrite an existing output file (export, screenshots, dialog/icon captures) |
+| `--allow-remote-images` | let headless `--export png`/`pdf` load external http(s) images |
 | `--print` | open the print dialog |
 
 `--export` refuses to overwrite the source file (code `2`) and refuses an existing target without

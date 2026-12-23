@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MdViewer.Core.Markdown;
 
@@ -102,6 +103,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
     {
         var nodes = new List<Inline>(8);
         var buffer = new StringBuilder(64);
+        List<Delimiter>? delims = null;
 
         void FlushBuffer()
         {
@@ -245,6 +247,34 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
 
                 case '*':
                 case '_':
+                {
+                    // CommonMark delimiter run: collected and resolved after the whole
+                    // sequence is parsed (process emphasis over the delimiter stack).
+                    int run = CountRun(s, i, c);
+                    ComputeFlanking(s, i, run, c, out bool canOpen, out bool canClose);
+                    if (!canOpen && !canClose)
+                    {
+                        buffer.Append(c, run);
+                        i += run;
+                        continue;
+                    }
+
+                    FlushBuffer();
+                    var placeholder = new TextInline(new string(c, run));
+                    nodes.Add(placeholder);
+                    (delims ??= []).Add(new Delimiter
+                    {
+                        Marker = c,
+                        Count = run,
+                        OriginalLength = run,
+                        CanOpen = canOpen,
+                        CanClose = canClose,
+                        Placeholder = placeholder,
+                    });
+                    i += run;
+                    continue;
+                }
+
                 case '~':
                 case '=':
                 case '^':
@@ -301,6 +331,13 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
                         continue;
                     }
 
+                    if (TryParseSafeHtml(s, ref i, out Inline? safe))
+                    {
+                        FlushBuffer();
+                        nodes.Add(safe!);
+                        continue;
+                    }
+
                     buffer.Append(c);
                     i++;
                     continue;
@@ -329,10 +366,257 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
 
         TrimTrailingSpaces(buffer);
         FlushBuffer();
-        return nodes;
+        return delims is { Count: > 0 } ? ResolveEmphasis(nodes, delims) : nodes;
     }
 
     // ------------------------------------------------------------- emphasis
+
+    /// <summary>A <c>*</c>/<c>_</c> run on the delimiter stack (CommonMark "process emphasis").</summary>
+    private sealed class Delimiter
+    {
+        public char Marker;
+        public int Count;
+        public int OriginalLength;
+        public bool CanOpen;
+        public bool CanClose;
+        public bool Removed;
+        public required TextInline Placeholder;
+        public LinkedListNode<object>? Node;
+    }
+
+    private static void ComputeFlanking(string s, int start, int run, char marker, out bool canOpen, out bool canClose)
+    {
+        int before = start - 1;
+        if (before > 0 && char.IsLowSurrogate(s[before]) && char.IsHighSurrogate(s[before - 1]))
+        {
+            before--;
+        }
+
+        int after = start + run;
+        bool beforeWhitespace = before < 0 || char.IsWhiteSpace(s[before]);
+        bool afterWhitespace = after >= s.Length || char.IsWhiteSpace(s[after]);
+        bool beforePunct = !beforeWhitespace && IsUnicodePunctuation(s, before);
+        bool afterPunct = !afterWhitespace && IsUnicodePunctuation(s, after);
+
+        bool leftFlanking = !afterWhitespace && (!afterPunct || beforeWhitespace || beforePunct);
+        bool rightFlanking = !beforeWhitespace && (!beforePunct || afterWhitespace || afterPunct);
+
+        if (marker == '_')
+        {
+            // Intraword underscores never open or close emphasis.
+            canOpen = leftFlanking && (!rightFlanking || beforePunct);
+            canClose = rightFlanking && (!leftFlanking || afterPunct);
+        }
+        else
+        {
+            canOpen = leftFlanking;
+            canClose = rightFlanking;
+        }
+    }
+
+    private static bool IsUnicodePunctuation(string s, int index)
+    {
+        if (index < 0 || index >= s.Length)
+        {
+            return false;
+        }
+
+        char c = s[index];
+        if (char.IsHighSurrogate(c) && index + 1 < s.Length && char.IsLowSurrogate(s[index + 1]))
+        {
+            return IsPunctuationCategory(System.Globalization.CharUnicodeInfo.GetUnicodeCategory(s, index));
+        }
+
+        if (char.IsLowSurrogate(c))
+        {
+            return false;
+        }
+
+        return IsPunctuationCategory(char.GetUnicodeCategory(c));
+    }
+
+    private static bool IsPunctuationCategory(System.Globalization.UnicodeCategory category) => category is
+        System.Globalization.UnicodeCategory.ConnectorPunctuation
+        or System.Globalization.UnicodeCategory.DashPunctuation
+        or System.Globalization.UnicodeCategory.OpenPunctuation
+        or System.Globalization.UnicodeCategory.ClosePunctuation
+        or System.Globalization.UnicodeCategory.InitialQuotePunctuation
+        or System.Globalization.UnicodeCategory.FinalQuotePunctuation
+        or System.Globalization.UnicodeCategory.OtherPunctuation
+        or System.Globalization.UnicodeCategory.MathSymbol
+        or System.Globalization.UnicodeCategory.CurrencySymbol
+        or System.Globalization.UnicodeCategory.ModifierSymbol
+        or System.Globalization.UnicodeCategory.OtherSymbol;
+
+    /// <summary>
+    /// CommonMark "process emphasis": walks the delimiters left to right, matches each
+    /// closer with the nearest compatible opener (rule of three respected), nests inner
+    /// spans first and leaves unmatched runs as literal text.
+    /// </summary>
+    private static List<Inline> ResolveEmphasis(List<Inline> nodes, List<Delimiter> delimiters)
+    {
+        var byPlaceholder = new Dictionary<TextInline, Delimiter>(delimiters.Count);
+        foreach (Delimiter delimiter in delimiters)
+        {
+            byPlaceholder[delimiter.Placeholder] = delimiter;
+        }
+
+        var list = new LinkedList<object>();
+        foreach (Inline node in nodes)
+        {
+            if (node is TextInline text && byPlaceholder.TryGetValue(text, out Delimiter? owner))
+            {
+                owner.Node = list.AddLast(owner);
+            }
+            else
+            {
+                list.AddLast(node);
+            }
+        }
+
+        var openersBottom = new Dictionary<(char Marker, int Mod, bool CanOpen), int>();
+        int current = 0;
+        while (current < delimiters.Count)
+        {
+            Delimiter closer = delimiters[current];
+            if (closer.Removed || !closer.CanClose)
+            {
+                current++;
+                continue;
+            }
+
+            var key = (closer.Marker, closer.OriginalLength % 3, closer.CanOpen);
+            int bottom = openersBottom.TryGetValue(key, out int stored) ? stored : -1;
+            int found = -1;
+            for (int j = current - 1; j > bottom; j--)
+            {
+                Delimiter opener = delimiters[j];
+                if (opener.Removed || opener.Marker != closer.Marker || !opener.CanOpen)
+                {
+                    continue;
+                }
+
+                if ((opener.CanClose || closer.CanOpen)
+                    && (opener.OriginalLength + closer.OriginalLength) % 3 == 0
+                    && (opener.OriginalLength % 3 != 0 || closer.OriginalLength % 3 != 0))
+                {
+                    continue;
+                }
+
+                found = j;
+                break;
+            }
+
+            if (found < 0)
+            {
+                int previous = current - 1;
+                while (previous >= 0 && delimiters[previous].Removed)
+                {
+                    previous--;
+                }
+
+                openersBottom[key] = previous;
+                if (!closer.CanOpen)
+                {
+                    closer.Removed = true;
+                }
+
+                current++;
+                continue;
+            }
+
+            Delimiter open = delimiters[found];
+            int use = open.Count >= 2 && closer.Count >= 2 ? 2 : 1;
+            open.Count -= use;
+            closer.Count -= use;
+
+            for (int k = found + 1; k < current; k++)
+            {
+                Delimiter middle = delimiters[k];
+                if (middle.Node is null)
+                {
+                    continue;
+                }
+
+                middle.Removed = true;
+                MaterializeDelimiter(middle, list);
+            }
+
+            var children = new List<Inline>();
+            LinkedListNode<object>? node = open.Node!.Next;
+            while (node is not null && node != closer.Node)
+            {
+                LinkedListNode<object>? next = node.Next;
+                list.Remove(node);
+                switch (node.Value)
+                {
+                    case Inline inline:
+                        children.Add(inline);
+                        break;
+                    case Delimiter leftover when leftover.Count > 0:
+                        children.Add(new TextInline(new string(leftover.Marker, leftover.Count)));
+                        break;
+                }
+
+                node = next;
+            }
+
+            Inline wrapped = use == 2
+                ? new StyledInline(InlineStyle.Strong, [.. children])
+                : new StyledInline(InlineStyle.Emphasis, [.. children]);
+            list.AddAfter(open.Node!, wrapped);
+
+            if (open.Count == 0)
+            {
+                open.Removed = true;
+                list.Remove(open.Node!);
+                open.Node = null;
+            }
+
+            if (closer.Count == 0)
+            {
+                closer.Removed = true;
+                list.Remove(closer.Node!);
+                closer.Node = null;
+                current++;
+            }
+        }
+
+        var result = new List<Inline>(list.Count);
+        foreach (object item in list)
+        {
+            switch (item)
+            {
+                case Inline inline:
+                    result.Add(inline);
+                    break;
+                case Delimiter leftover when leftover.Count > 0:
+                    result.Add(new TextInline(new string(leftover.Marker, leftover.Count)));
+                    break;
+            }
+        }
+
+        return result;
+    }
+
+    private static void MaterializeDelimiter(Delimiter delimiter, LinkedList<object> list)
+    {
+        if (delimiter.Node is null)
+        {
+            return;
+        }
+
+        if (delimiter.Count > 0)
+        {
+            delimiter.Node.Value = new TextInline(new string(delimiter.Marker, delimiter.Count));
+        }
+        else
+        {
+            list.Remove(delimiter.Node);
+        }
+
+        delimiter.Node = null;
+    }
 
     private bool TryParseStyled(string s, ref int i, char marker, int run, out Inline? result)
     {
@@ -366,44 +650,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
             return TryParseDelimited(s, ref i, '=', 2, InlineStyle.Mark, out result, allowSpaces: true);
         }
 
-        if (marker is not ('*' or '_'))
-        {
-            return false;
-        }
-
-        int use = run >= 3 ? 3 : run;
-        int start = i;
-        int after = i + use;
-        if (after >= s.Length || char.IsWhiteSpace(s[after]))
-        {
-            return false;
-        }
-
-        if (marker == '_' && i > 0 && char.IsLetterOrDigit(s[i - 1]))
-        {
-            // intraword_underscores are not emphasis
-            return false;
-        }
-
-        int close = FindCloser(s, after, marker, use);
-        if (close < 0)
-        {
-            return false;
-        }
-
-        int innerStart = after;
-        int innerEnd = close;
-        Inline[] kids = ParseNested(s[innerStart..innerEnd]);
-
-        result = use switch
-        {
-            1 => new StyledInline(InlineStyle.Emphasis, kids),
-            2 => new StyledInline(InlineStyle.Strong, kids),
-            _ => new StyledInline(InlineStyle.Strong, [new StyledInline(InlineStyle.Emphasis, kids)]),
-        };
-
-        i = close + use;
-        return true;
+        return false;
     }
 
     private bool TryParseDelimited(string s, ref int i, char marker, int run, InlineStyle style, out Inline? result, bool allowSpaces)
@@ -451,54 +698,6 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         result = new StyledInline(style, ParseNested(s[start..close]));
         i = close + run;
         return true;
-    }
-
-    private static int FindCloser(string s, int from, char marker, int need)
-    {
-        for (int j = from; j < s.Length; j++)
-        {
-            char c = s[j];
-            if (c == '\\')
-            {
-                j++;
-                continue;
-            }
-
-            if (c == '`')
-            {
-                int tickRun = CountRun(s, j, '`');
-                int close = FindBacktickClose(s, j + tickRun, tickRun);
-                if (close > 0)
-                {
-                    j = close + tickRun - 1;
-                }
-
-                continue;
-            }
-
-            if (c != marker)
-            {
-                continue;
-            }
-
-            int run = CountRun(s, j, marker);
-            if (run != need)
-            {
-                j += run - 1;
-                continue;
-            }
-
-            bool canClose = j > 0 && !char.IsWhiteSpace(s[j - 1]);
-            if (!canClose)
-            {
-                j += run - 1;
-                continue;
-            }
-
-            return j;
-        }
-
-        return -1;
     }
 
     private static int FindBacktickClose(string s, int from, int run)
@@ -1008,6 +1207,85 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
 
     // -------------------------------------------------------------- autolinks
 
+    /// <summary>
+    /// Parses the safe inline HTML subset into native nodes: &lt;br&gt;, &lt;kbd&gt;,
+    /// &lt;mark&gt;, &lt;sub&gt; and &lt;sup&gt;. Nothing is executed or passed through.
+    /// </summary>
+    private bool TryParseSafeHtml(string s, ref int i, out Inline? result)
+    {
+        result = null;
+        if (i + 2 >= s.Length)
+        {
+            return false;
+        }
+
+        int nameStart = i + 1;
+        int nameEnd = nameStart;
+        while (nameEnd < s.Length && char.IsAsciiLetter(s[nameEnd]))
+        {
+            nameEnd++;
+        }
+
+        string name = s[nameStart..nameEnd].ToLowerInvariant();
+        int after = nameEnd;
+
+        if (name == "br")
+        {
+            int cursor = after;
+            while (cursor < s.Length && s[cursor] == ' ')
+            {
+                cursor++;
+            }
+
+            if (cursor < s.Length && s[cursor] == '/')
+            {
+                cursor++;
+            }
+
+            if (cursor < s.Length && s[cursor] == '>')
+            {
+                i = cursor + 1;
+                result = new LineBreakInline(true);
+                return true;
+            }
+
+            return false;
+        }
+
+        if (name is "kbd" or "mark" or "sub" or "sup")
+        {
+            if (after >= s.Length || s[after] != '>')
+            {
+                return false;
+            }
+
+            string closing = "</" + name + ">";
+            int close = s.IndexOf(closing, after + 1, StringComparison.OrdinalIgnoreCase);
+            if (close < 0)
+            {
+                return false;
+            }
+
+            string inner = s[(after + 1)..close];
+            if (inner.Contains('<') && inner.Contains('>') && name == "kbd")
+            {
+                inner = Regex.Replace(inner, "<[^>]+>", string.Empty);
+            }
+
+            result = name switch
+            {
+                "kbd" => new KbdInline(inner.Trim()),
+                "mark" => new StyledInline(InlineStyle.Mark, ParseNested(inner)),
+                "sub" => new StyledInline(InlineStyle.Subscript, ParseNested(inner)),
+                _ => new StyledInline(InlineStyle.Superscript, ParseNested(inner)),
+            };
+            i = close + closing.Length;
+            return true;
+        }
+
+        return false;
+    }
+
     private bool TryParseAutolink(string s, ref int i, out Inline? result)
     {
         result = null;
@@ -1275,6 +1553,9 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
                     break;
                 case FootnoteRefInline foot:
                     sb.Append('[').Append(foot.Index).Append(']');
+                    break;
+                case KbdInline kbd:
+                    sb.Append(kbd.Text);
                     break;
             }
         }

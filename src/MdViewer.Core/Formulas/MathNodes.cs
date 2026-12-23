@@ -263,6 +263,15 @@ public sealed class MathUnsupported(string tex, string reason) : MathNode
     public string Reason { get; } = reason;
 }
 
+/// <summary>A coloured fragment: \color, \textcolor, \colorbox.</summary>
+public sealed class MathColor(MathNode body, string color) : MathNode
+{
+    public MathNode Body { get; } = body;
+
+    /// <summary>CSS-style colour name or #rrggbb literal.</summary>
+    public string Color { get; } = color;
+}
+
 /// <summary>A whole formula: display math may contain several rows separated by \\\\ .</summary>
 public sealed class MathLines(IReadOnlyList<MathRow> rows, bool display)
 {
@@ -272,4 +281,7 @@ public sealed class MathLines(IReadOnlyList<MathRow> rows, bool display)
 
     /// <summary>True when the parser had to give up somewhere (kept for diagnostics).</summary>
     public bool HasErrors { get; init; }
+
+    /// <summary>Equation tag from \tag{...}, drawn at the right of a display formula.</summary>
+    public string? Tag { get; init; }
 }

@@ -14,7 +14,7 @@ Zero dependencies, no NuGet packages, no binary assets: `dotnet list package` mu
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # compile everything
-pwsh -File build/build.ps1 -Task test      # build + 339 checks
+pwsh -File build/build.ps1 -Task test      # build + 460 checks
 pwsh -File build/build.ps1 -Task publish    # single-file mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum   # SHA-256 of publish/installer artifacts
 pwsh -File build/build.ps1 -Task installer  # Inno Setup package + checksums (needs Inno Setup 6)

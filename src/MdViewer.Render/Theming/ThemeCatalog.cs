@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json;
 
 namespace MdViewer.Render.Theming;
 
@@ -58,6 +59,11 @@ public static class ThemeCatalog
             TypeName = Color.FromArgb(0x17, 0x5F, 0xD6),
             Function = Color.FromArgb(0x66, 0x39, 0xBA),
             Punctuation = Color.FromArgb(0x57, 0x60, 0x6E),
+            DiffAddBg = Color.FromArgb(0xEA, 0xF7, 0xEE),
+            DiffDelBg = Color.FromArgb(0xFD, 0xEE, 0xEE),
+            DiffAddText = Color.FromArgb(0x14, 0x6C, 0x2E),
+            DiffDelText = Color.FromArgb(0xB4, 0x23, 0x18),
+            DiffHunkText = Color.FromArgb(0x1D, 0x4E, 0xD8),
         },
     };
 
@@ -114,10 +120,65 @@ public static class ThemeCatalog
             TypeName = Color.FromArgb(0x93, 0xB7, 0xFF),
             Function = Color.FromArgb(0xD2, 0xA8, 0xFF),
             Punctuation = Color.FromArgb(0x9A, 0xA2, 0xB0),
+            DiffAddBg = Color.FromArgb(0x16, 0x29, 0x1E),
+            DiffDelBg = Color.FromArgb(0x2E, 0x1A, 0x1A),
+            DiffAddText = Color.FromArgb(0x7E, 0xD8, 0x9C),
+            DiffDelText = Color.FromArgb(0xFF, 0x9A, 0x94),
+            DiffHunkText = Color.FromArgb(0x86, 0xB0, 0xFF),
         },
     };
 
     public static Theme Get(string? id) => string.Equals(id, "dark", StringComparison.OrdinalIgnoreCase) ? Dark : Light;
+
+    /// <summary>
+    /// Applies a user palette: a JSON object whose keys are <see cref="Palette"/>
+    /// colour property names and values are <c>#RRGGBB</c>/<c>#AARRGGBB</c>.
+    /// Malformed JSON or unknown names leave the theme unchanged.
+    /// </summary>
+    public static Theme ApplyPaletteJson(Theme theme, string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return theme;
+        }
+
+        Dictionary<string, Color> overrides = new(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return theme;
+            }
+
+            foreach (JsonProperty property in document.RootElement.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.String
+                    && IsPaletteColor(property.Name)
+                    && Palette.TryParseHexColor(property.Value.GetString(), out Color color))
+                {
+                    overrides[property.Name] = color;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return theme;
+        }
+
+        return overrides.Count == 0 ? theme : theme.WithColors(theme.Colors.WithOverrides(overrides));
+    }
+
+    /// <summary>Convenience: theme id/auto resolution plus palette JSON in one step.</summary>
+    public static Theme Resolve(string? id, string? paletteJson) => ApplyPaletteJson(Resolve(id), paletteJson);
+
+    private static bool IsPaletteColor(string name)
+    {
+        System.Reflection.PropertyInfo? property = typeof(Palette).GetProperty(
+            name,
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+        return property is { CanWrite: true } && property.PropertyType == typeof(Color);
+    }
 
     /// <summary>Reads the Windows "Choose your default app mode" setting (Personalize).</summary>
     public static bool SystemPrefersDark()

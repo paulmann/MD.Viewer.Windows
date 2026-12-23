@@ -67,7 +67,7 @@ public static class DiagramTests
 
         Harness.Test("unsupported diagram falls back to source card", () =>
         {
-            var document = new MarkdownParser().Parse("```mermaid\nerDiagram\n  CUSTOMER ||--o{ ORDER : places\n```");
+            var document = new MarkdownParser().Parse("```mermaid\nsankey-beta\n  A,B,10\n```");
             using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
             renderer.SetDocument(document);
             DocumentLayout layout = renderer.EnsureLayout(700f)!;
@@ -217,6 +217,153 @@ public static class DiagramTests
             Harness.Equal("Me, Cat", diagram.Sections[0].Tasks[1].Actors, "actors");
         });
 
+        Harness.Suite("mermaid: extra types");
+
+        const string Er = """
+            erDiagram
+                CUSTOMER ||--o{ ORDER : places
+                CUSTOMER {
+                    string name PK
+                    string email
+                }
+                ORDER {
+                    int id PK
+                    int customerId FK
+                }
+            """;
+
+        const string Git = """
+            gitGraph
+                commit id: "init"
+                commit id: "second" tag: "v1.0"
+                branch develop
+                checkout develop
+                commit id: "feature"
+                checkout main
+                merge develop
+            """;
+
+        const string Mindmap = """
+            mindmap
+              root((Project))
+                Core
+                  Parser
+                  Layout
+                Docs
+            """;
+
+        const string Timeline = """
+            timeline
+                title History
+                2002 : LinkedIn
+                2004 : Facebook
+                     : Google
+            """;
+
+        const string Quadrant = """
+            quadrantChart
+                title Reach
+                x-axis Low --> High
+                y-axis Weak --> Strong
+                quadrant-1 Expand
+                quadrant-2 Promote
+                quadrant-3 Re-evaluate
+                quadrant-4 Improve
+                Campaign A: [0.3, 0.6]
+                Campaign B: [0.8, 0.2]
+            """;
+
+        const string XyChart = """
+            xychart-beta
+                title "Sales"
+                x-axis [jan, feb, mar]
+                y-axis "Revenue" 1000 --> 5000
+                bar [3000, 4000, 5000]
+                line [2500, 3800, 4600]
+            """;
+
+        const string Blocks = """
+            block-beta
+                columns 3
+                a["Input"] b["Parse"] c["Render"]
+                d["Output"]:2 e["Done"]
+            """;
+
+        Harness.Test("erDiagram parses entities, attributes and relations", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Er, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var er = (ErDiagram)diagram!;
+            Harness.Equal(2, er.Entities.Count, "entities");
+            Harness.Equal(2, er.Entity("CUSTOMER").Attributes.Count, "attributes");
+            Harness.Equal("PK", er.Entity("CUSTOMER").Attributes[0].Key, "key");
+            Harness.Equal(1, er.Relations.Count, "relations");
+            Harness.Equal("1", er.Relations[0].FromCardinality, "from cardinality");
+            Harness.Equal("0..N", er.Relations[0].ToCardinality, "to cardinality");
+            Harness.Equal("places", er.Relations[0].Label, "label");
+        });
+
+        Harness.Test("gitGraph tracks branches, commits, merges and tags", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Git, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var git = (GitGraphDiagram)diagram!;
+            Harness.Equal(2, git.Branches.Count, "branches");
+            Harness.Equal(4, git.Commits.Count, "commits");
+            Harness.Equal("v1.0", git.Commits[1].Tag ?? "", "tag");
+            Harness.Equal("develop", git.Commits[2].Branch, "branch lane");
+            Harness.True(git.Commits[3].IsMerge, "merge commit");
+            Harness.Equal(1, git.Commits[3].SourceLane, "merge source lane");
+        });
+
+        Harness.Test("mindmap builds an indented tree", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Mindmap, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var map = (MindmapDiagram)diagram!;
+            Harness.Equal("Project", map.Root!.Text, "root");
+            Harness.Equal(2, map.Root.Children.Count, "children");
+            Harness.Equal(2, map.Root.Children[0].Children.Count, "grandchildren");
+        });
+
+        Harness.Test("timeline collects periods and events", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Timeline, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var timeline = (TimelineDiagram)diagram!;
+            Harness.Equal("History", timeline.Title ?? "", "title");
+            Harness.Equal(2, timeline.Periods.Count, "periods");
+            Harness.Equal(2, timeline.Periods[1].Events.Count, "continued events");
+        });
+
+        Harness.Test("quadrantChart parses axes, quadrants and points", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Quadrant, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var quadrant = (QuadrantDiagram)diagram!;
+            Harness.Equal("Low", quadrant.XLow ?? "", "x low");
+            Harness.Equal("High", quadrant.XHigh ?? "", "x high");
+            Harness.Equal("Expand", quadrant.Quadrants[0] ?? "", "quadrant 1");
+            Harness.Equal(2, quadrant.Points.Count, "points");
+            Harness.True(MathF.Abs(quadrant.Points[0].X - 0.3f) < 0.001f, "x coordinate");
+        });
+
+        Harness.Test("xychart parses categories, range and series", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(XyChart, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var chart = (XyChartDiagram)diagram!;
+            Harness.Equal(3, chart.Categories.Count, "categories");
+            Harness.Equal(1000f, chart.Min, "min");
+            Harness.Equal(5000f, chart.Max, "max");
+            Harness.Equal(3, chart.Bars.Count, "bars");
+            Harness.Equal(3, chart.Lines.Count, "lines");
+        });
+
+        Harness.Test("block-beta parses columns, labels and spans", () =>
+        {
+            Harness.True(MermaidDiagrams.TryParse(Blocks, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
+            var grid = (BlockDiagram)diagram!;
+            Harness.Equal(3, grid.Columns, "columns");
+            Harness.Equal(5, grid.Blocks.Count, "blocks");
+            Harness.Equal("Input", grid.Blocks[0].Label, "label");
+            Harness.Equal(2, grid.Blocks[3].Span, "span");
+        });
+
         Harness.Suite("mermaid: dispatch");
 
         Harness.Test("dispatcher picks the right model per header", () =>
@@ -240,6 +387,13 @@ public static class DiagramTests
                 "stateDiagram-v2\n [*] --> A\n A --> [*]",
                 Gantt,
                 "journey\n section S\n Task: 3: Me",
+                Er,
+                Git,
+                Mindmap,
+                Timeline,
+                Quadrant,
+                XyChart,
+                Blocks,
             ];
 
             foreach (string block in blocks)

@@ -169,16 +169,31 @@ internal sealed class UrlPromptDialog : Form
 public sealed class DocumentPrinter
 {
     private readonly MarkdownRenderer _renderer;
-    private int _page;
+    private readonly string _title;
+    private List<PageSpan>? _pages;
+    private int _pageIndex;
 
-    public DocumentPrinter(MarkdownDocument document, Theme theme)
+    public DocumentPrinter(MarkdownDocument document, Theme theme, bool allowRemoteImages = false)
     {
         // 100 units per inch (GraphicsUnit.Display) — scale DIPs the same way.
         _renderer = new MarkdownRenderer(ThemeCatalog.Light.WithScale(1f), 100f / 96f);
-        _renderer.Images.AllowRemoteImages = true;
+        _renderer.Images.AllowRemoteImages = allowRemoteImages;
         _renderer.SetDocument(document);
+        _title = document.Title ?? document.FileName ?? string.Empty;
         _ = theme;
     }
+
+    /// <summary>Whether external images may be fetched while paginating (consent-gated).</summary>
+    public bool AllowRemoteImages => _renderer.Images.AllowRemoteImages;
+
+    /// <summary>First printed page, 1-based (PrintDialog "Pages").</summary>
+    public int PageFrom { get; set; } = 1;
+
+    /// <summary>Last printed page, 1-based; <see cref="int.MaxValue"/> prints to the end.</summary>
+    public int PageTo { get; set; } = int.MaxValue;
+
+    /// <summary>Total pages after the first layout pass (0 until the first page is printed).</summary>
+    public int TotalPages => _pages?.Count ?? 0;
 
     public void PrintPage(object? sender, PrintPageEventArgs e)
     {
@@ -193,17 +208,55 @@ public sealed class DocumentPrinter
             return;
         }
 
+        _pages ??= PagePaginator.Paginate(layout, margin.Height);
+        while (_pageIndex < _pages.Count && (_pageIndex + 1 < PageFrom || _pageIndex + 1 > PageTo))
+        {
+            _pageIndex++;
+        }
+
+        if (_pageIndex >= _pages.Count)
+        {
+            e.HasMorePages = false;
+            return;
+        }
+
+        PageSpan page = _pages[_pageIndex];
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         GraphicsState state = g.Save();
         g.TranslateTransform(margin.Left, margin.Top);
-        var pageClip = new RectangleF(0, _page * margin.Height, contentWidth, margin.Height);
-        g.SetClip(pageClip);
-        _renderer.PaintContent(g, _page * margin.Height);
+        g.SetClip(new RectangleF(0f, 0f, contentWidth, margin.Height), System.Drawing.Drawing2D.CombineMode.Intersect);
+        g.TranslateTransform(0f, -page.Start);
+        _renderer.PaintContent(g, 0f);
         g.Restore(state);
 
-        _page++;
-        e.HasMorePages = _page * margin.Height < layout.Height;
+        Font footerFont = _renderer.Fonts.UiFont(8.5f);
+        using var brush = new SolidBrush(ThemeCatalog.Light.Colors.TextFaint);
+        string footer = (_pageIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + " / " + _pages.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        float footerWidth = _renderer.Fonts.Measure(footer, footerFont);
+        g.DrawString(footer, footerFont, brush, margin.Left + (margin.Width - footerWidth) / 2f, margin.Bottom + 10f);
+
+        if (_title.Length > 0)
+        {
+            string header = _title.Length > 90 ? _title[..87] + "…" : _title;
+            g.DrawString(header, footerFont, brush, margin.Left, margin.Top - footerFont.Height - 8f);
+        }
+
+        _pageIndex++;
+        bool more = false;
+        while (_pageIndex < _pages.Count)
+        {
+            if (_pageIndex + 1 >= PageFrom && _pageIndex + 1 <= PageTo)
+            {
+                more = true;
+                break;
+            }
+
+            _pageIndex++;
+        }
+
+        e.HasMorePages = more;
     }
 }
 

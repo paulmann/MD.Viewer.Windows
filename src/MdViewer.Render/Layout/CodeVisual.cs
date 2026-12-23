@@ -7,6 +7,15 @@ using MdViewer.Render.Text;
 
 namespace MdViewer.Render.Layout;
 
+public enum CodeDiffKind
+{
+    None,
+    Added,
+    Removed,
+    Hunk,
+    Header,
+}
+
 public sealed class CodeLine
 {
     public List<Run> Runs { get; } = [];
@@ -14,6 +23,12 @@ public sealed class CodeLine
     public float Width { get; set; }
 
     public float Height { get; set; }
+
+    /// <summary>1-based source line number; 0 for a wrapped continuation segment.</summary>
+    public int Number { get; set; }
+
+    /// <summary>Diff role of the line (added/removed/…), <see cref="CodeDiffKind.None"/> otherwise.</summary>
+    public CodeDiffKind Diff { get; set; }
 }
 
 /// <summary>Fenced code card: language header, highlighted runs, copy control.</summary>
@@ -32,7 +47,35 @@ public sealed class CodeVisual : BlockLayout
 
     public RectangleF CopyButton { get; set; }
 
+    /// <summary>Width reserved for the line-number gutter (0 when numbers are off).</summary>
+    public float Gutter { get; init; }
+
+    public bool LineNumbers { get; init; }
+
+    /// <summary>True when the card is collapsed to a preview with a "show all" bar.</summary>
+    public bool Collapsible { get; init; }
+
+    /// <summary>True for cards long enough to be collapsed when collapsing is enabled.</summary>
+    public bool CanCollapse { get; init; }
+
+    public int HiddenLines { get; init; }
+
+    public float CollapseBarHeight { get; init; }
+
+    public RectangleF CollapseButton { get; set; }
+
     public bool HasHeader => Title is not null || Language.Length > 0;
+
+    public override void CollectText(TextSelectionMap map)
+    {
+        float y = Top + (HasHeader ? Ctx.Px(HeaderHeight) : 0f) + Ctx.Px(9f);
+        float left = Left + Ctx.Px(Padding);
+        foreach (CodeLine line in Lines)
+        {
+            map.AddRuns(line.Runs, left, y, line.Height, line.Width);
+            y += line.Height;
+        }
+    }
 
     public override void Paint(PaintContext ctx)
     {
@@ -76,14 +119,71 @@ public sealed class CodeVisual : BlockLayout
         }
 
         y += Ctx.Px(9f);
+        Font? numberFont = LineNumbers
+            ? ctx.Fonts.MonoFont(Ctx.Theme.Type.MonoSize * 0.86f * Ctx.Theme.Scale)
+            : null;
+        FontLineMetrics numberMetrics = numberFont is null ? default : ctx.Fonts.Metrics(numberFont);
+        float numberRight = Left + Ctx.Px(Padding) + Gutter - Ctx.Px(14f);
+
         foreach (CodeLine line in Lines)
         {
+            if (line.Diff == CodeDiffKind.Added)
+            {
+                ctx.Fill(new RectangleF(Left + Ctx.Px(1f), y, Width - Ctx.Px(2f), line.Height), Ctx.Colors.DiffAddBg);
+                ctx.Fill(new RectangleF(Left + Ctx.Px(1f), y, Ctx.Px(3f), line.Height), Ctx.Colors.DiffAddText);
+            }
+            else if (line.Diff == CodeDiffKind.Removed)
+            {
+                ctx.Fill(new RectangleF(Left + Ctx.Px(1f), y, Width - Ctx.Px(2f), line.Height), Ctx.Colors.DiffDelBg);
+                ctx.Fill(new RectangleF(Left + Ctx.Px(1f), y, Ctx.Px(3f), line.Height), Ctx.Colors.DiffDelText);
+            }
+
+            if (LineNumbers && line.Number > 0 && numberFont is not null)
+            {
+                string number = line.Number.ToString(CultureInfo.InvariantCulture);
+                float numberWidth = ctx.Fonts.Measure(number, numberFont);
+                var numberRun = new Run
+                {
+                    Text = number,
+                    Style = new TextStyle
+                    {
+                        Font = numberFont,
+                        Family = ctx.Fonts.MonoFamily,
+                        SizeDip = Ctx.Theme.Type.MonoSize * 0.86f * Ctx.Theme.Scale,
+                        Color = Ctx.Colors.TextFaint,
+                    },
+                    Width = numberWidth,
+                    Height = numberMetrics.LineSpacing,
+                    Ascent = numberMetrics.Ascent,
+                };
+                ctx.DrawRun(numberRun, numberRight - numberWidth, y);
+            }
+
             foreach (Run run in line.Runs)
             {
                 ctx.DrawRun(run, Left + Ctx.Px(Padding), y);
             }
 
             y += line.Height;
+        }
+
+        if (Collapsible && HiddenLines > 0)
+        {
+            float barTop = y;
+            float barHeight = CollapseBarHeight > 0f ? CollapseBarHeight : Ctx.Px(30f);
+            ctx.G.DrawLine(ctx.Pen(Ctx.Colors.CodeBorder, MathF.Max(1f, Ctx.Scale)), Left + Ctx.Px(Padding), barTop, Left + Width - Ctx.Px(Padding), barTop);
+            bool hover = string.Equals(ctx.HoverControl, "expand:" + AnchorId, StringComparison.Ordinal);
+            Font expandFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.76f * Ctx.Theme.Scale);
+            string expandLabel = "Show all " + HiddenLines + " more lines ▾";
+            float expandWidth = ctx.Fonts.Measure(expandLabel, expandFont);
+            float expandX = Left + (Width - expandWidth) / 2f;
+            float expandY = barTop + (barHeight - ctx.Fonts.Metrics(expandFont).LineSpacing) / 2f;
+            ctx.G.DrawString(expandLabel, expandFont, ctx.Brush(hover ? Ctx.Colors.Accent : Ctx.Colors.TextMuted), expandX, expandY);
+            CollapseButton = new RectangleF(Left, barTop, Width, barHeight);
+        }
+        else
+        {
+            CollapseButton = RectangleF.Empty;
         }
     }
 }
@@ -183,6 +283,21 @@ public sealed class ImageVisual : BlockLayout
                 ctx.DrawRun(run, ImageRect.Left + (ImageRect.Width - line.Width) / 2f, y);
             }
 
+            y += line.Height;
+        }
+    }
+
+    public override void CollectText(TextSelectionMap map)
+    {
+        if (CaptionText is null)
+        {
+            return;
+        }
+
+        float y = CaptionTop;
+        foreach (ShapedLine line in CaptionText.Lines)
+        {
+            map.AddRuns(line.Runs, ImageRect.Left + (ImageRect.Width - line.Width) / 2f, y, line.Height, line.Width);
             y += line.Height;
         }
     }

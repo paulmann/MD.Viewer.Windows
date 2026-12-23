@@ -16,11 +16,70 @@ public sealed class MathLayout(FontBook fonts, Color color)
     private const int MaxLayoutDepth = 100;
     private int _depth;
 
-    private readonly record struct Ctx(float Size, bool Display, int Level, bool Bold = false)
+    private readonly record struct Ctx(float Size, bool Display, int Level, bool Bold = false, Color? Ink = null)
     {
         public Ctx Script() => this with { Size = Size * 0.72f, Display = false, Level = Level + 1 };
 
         public Ctx TextStyle() => this with { Display = false, Size = Size * 0.94f };
+    }
+
+    private static readonly Dictionary<string, Color> NamedColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["black"] = Color.FromArgb(0, 0, 0),
+        ["white"] = Color.FromArgb(255, 255, 255),
+        ["red"] = Color.FromArgb(200, 40, 40),
+        ["green"] = Color.FromArgb(30, 140, 60),
+        ["blue"] = Color.FromArgb(40, 80, 200),
+        ["cyan"] = Color.FromArgb(0, 150, 160),
+        ["aqua"] = Color.FromArgb(0, 150, 160),
+        ["magenta"] = Color.FromArgb(190, 40, 150),
+        ["yellow"] = Color.FromArgb(200, 170, 0),
+        ["orange"] = Color.FromArgb(230, 130, 20),
+        ["purple"] = Color.FromArgb(120, 60, 160),
+        ["violet"] = Color.FromArgb(130, 80, 180),
+        ["pink"] = Color.FromArgb(220, 100, 140),
+        ["brown"] = Color.FromArgb(130, 80, 40),
+        ["gray"] = Color.FromArgb(110, 110, 110),
+        ["grey"] = Color.FromArgb(110, 110, 110),
+        ["navy"] = Color.FromArgb(20, 40, 110),
+        ["teal"] = Color.FromArgb(0, 120, 120),
+        ["olive"] = Color.FromArgb(110, 110, 20),
+        ["maroon"] = Color.FromArgb(120, 20, 30),
+        ["lime"] = Color.FromArgb(110, 200, 40),
+    };
+
+    private static Color? ResolveColor(string name)
+    {
+        string value = name.Trim();
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        if (value[0] == '#' && (value.Length == 4 || value.Length == 7 || value.Length == 9))
+        {
+            try
+            {
+                if (value.Length == 4)
+                {
+                    int r = Convert.ToInt32(new string(value[1], 2), 16);
+                    int g = Convert.ToInt32(new string(value[2], 2), 16);
+                    int b = Convert.ToInt32(new string(value[3], 2), 16);
+                    return Color.FromArgb(r, g, b);
+                }
+
+                int red = Convert.ToInt32(value.Substring(1, 2), 16);
+                int green = Convert.ToInt32(value.Substring(3, 2), 16);
+                int blue = Convert.ToInt32(value.Substring(5, 2), 16);
+                return Color.FromArgb(red, green, blue);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+
+        return NamedColors.TryGetValue(value, out Color color) ? color : null;
     }
 
     public MathBox Build(MathLines lines, float size, bool display)
@@ -133,6 +192,9 @@ public sealed class MathLayout(FontBook fonts, Color color)
 
             case MathHLine:
                 return new MathSpaceBox(0f, 0f, 0f);
+
+            case MathColor colored:
+                return Build(colored.Body, ctx with { Ink = ResolveColor(colored.Color) ?? ctx.Ink });
 
             case MathUnsupported unsupported:
                 return BuildFallback("\\" + unsupported.Tex.TrimStart('\\'), ctx);
@@ -289,7 +351,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         float width = fonts.Measure(atom.Text, font);
         float ascent = size * (atom.Kind == MathAtomKind.LargeOperator ? 0.78f : 0.75f);
         float depth = size * 0.22f;
-        return new MathGlyphBox(atom.Text, font, fonts.Metrics(font).Ascent, width, color, ascent, depth);
+        return new MathGlyphBox(atom.Text, font, fonts.Metrics(font).Ascent, width, ctx.Ink ?? color, ascent, depth);
     }
 
     private MathBox BuildText(FormulaText text, Ctx ctx)
@@ -312,14 +374,14 @@ public sealed class MathLayout(FontBook fonts, Color color)
 
         Font font = fonts.PixelFont(family, ctx.Size, style);
         float width = fonts.Measure(content, font);
-        return new MathGlyphBox(content, font, fonts.Metrics(font).Ascent, width, color, ctx.Size * 0.75f, ctx.Size * 0.22f);
+        return new MathGlyphBox(content, font, fonts.Metrics(font).Ascent, width, ctx.Ink ?? color, ctx.Size * 0.75f, ctx.Size * 0.22f);
     }
 
     private MathBox BuildFallback(string tex, Ctx ctx)
     {
         Font font = fonts.PixelFont(fonts.MathMonospaceFamily, ctx.Size * 0.9f, FontStyle.Regular);
         float width = fonts.Measure(tex, font);
-        return new MathFallbackBox(tex, font, fonts.Metrics(font).Ascent, width, color);
+        return new MathFallbackBox(tex, font, fonts.Metrics(font).Ascent, width, ctx.Ink ?? color);
     }
 
     // -------------------------------------------------------------- fractions
@@ -419,7 +481,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         float signWidth = fonts.Measure("√", signFont);
         MathBox? index = radical.Index is null ? null : Build(radical.Index, ctx.Script());
 
-        return new MathRadicalBox(body, index, signFont, fonts.Metrics(signFont).Ascent, "√", signWidth, rule, color);
+        return new MathRadicalBox(body, index, signFont, fonts.Metrics(signFont).Ascent, "√", signWidth, rule, ctx.Ink ?? color);
     }
 
     // ---------------------------------------------------------------- scripts
@@ -481,7 +543,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         {
             float width = text == "|" ? MathF.Max(1.2f, ctx.Size * 0.05f) : MathF.Max(2f, ctx.Size * 0.12f);
             return new MathDelimiterBox(text, fonts.PixelFont(fonts.MathFamily, ctx.Size), ctx.Size, ctx.Size, line: true,
-                color, text == "|" ? width : width / 2f, ascent, depth);
+                ctx.Ink ?? color, text == "|" ? width : width / 2f, ascent, depth);
         }
 
         float size = ctx.Size;
@@ -492,7 +554,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
 
         Font font = fonts.PixelFont(fonts.MathFamily, size, FontStyle.Regular);
         float glyphWidth = fonts.Measure(text, font);
-        return new MathDelimiterBox(text, font, fonts.Metrics(font).Ascent, size, line: false, color, glyphWidth, ascent, depth)
+        return new MathDelimiterBox(text, font, fonts.Metrics(font).Ascent, size, line: false, ctx.Ink ?? color, glyphWidth, ascent, depth)
         {
             AxisOffset = axis,
         };
@@ -509,7 +571,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         if (ruleLike)
         {
             return new MathAccentBox(body, accent.Mark, fonts.PixelFont(fonts.MathFamily, ctx.Size), ctx.Size,
-                0f, 0f, accent.Under, rule: true, rule, color);
+                0f, 0f, accent.Under, rule: true, rule, ctx.Ink ?? color);
         }
 
         Font markFont = fonts.PixelFont(fonts.MathFamily, ctx.Size * 0.8f, FontStyle.Regular);
@@ -519,7 +581,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         // the top of the body: that puts the ink just above the letter.
         float markBaseline = -body.Ascent + ctx.Size * 0.3f;
         return new MathAccentBox(body, accent.Mark, markFont, fonts.Metrics(markFont).Ascent, markX, markBaseline,
-            under: false, rule: false, rule, color);
+            under: false, rule: false, rule, ctx.Ink ?? color);
     }
 
     // ---------------------------------------------------------------- matrices

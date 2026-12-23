@@ -378,6 +378,14 @@ public sealed class MarkdownParser
                     });
                     continue;
 
+                case DetailsBlock details:
+                    output.Add(new DetailsBlock
+                    {
+                        Summary = details.Summary,
+                        Children = PostProcess(details.Children, options, registry, footnoteTexts, diagnostics),
+                    });
+                    continue;
+
                 case ListBlock list:
                 {
                     var items = new List<ListItem>(list.Items.Length);
@@ -526,6 +534,14 @@ public sealed class MarkdownParser
                 break;
             case AlertBlock a:
                 foreach (Block child in a.Children)
+                {
+                    AppendText(child, sb);
+                }
+
+                break;
+            case DetailsBlock details:
+                sb.AppendLine(InlineParser.PlainText(details.Summary));
+                foreach (Block child in details.Children)
                 {
                     AppendText(child, sb);
                 }

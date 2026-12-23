@@ -77,6 +77,15 @@ public static class AstDump
 
                 break;
 
+            case DetailsBlock details:
+                Line(sb, "details: " + Inline(details.Summary));
+                foreach (Block child in details.Children)
+                {
+                    Append(child, sb, level + 1);
+                }
+
+                break;
+
             case ListBlock l:
                 Line(sb, $"list(ordered={l.Ordered},start={l.Start},tight={l.Tight})");
                 foreach (ListItem item in l.Items)
@@ -176,6 +185,9 @@ public static class AstDump
                     break;
                 case CodeInline c:
                     sb.Append('`').Append(c.Text).Append('`');
+                    break;
+                case KbdInline kbd:
+                    sb.Append("<kbd>").Append(kbd.Text).Append("</kbd>");
                     break;
                 case StyledInline s:
                     string marker = s.Style switch

@@ -4,6 +4,52 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] — 2026-12-24
+
+### Added
+
+- **Reading experience**
+  - Selection, copy and a context menu in the rendered view: Copy, Copy link address, Copy code,
+    Copy code with line numbers, Expand/Collapse code block, Select all.
+  - Editor: formatting toolbar/menu, auto-pairs, smart typing, line operations (move, duplicate,
+    toggle comments/tasks), image insertion; **Find & Replace** (`Ctrl+H`) with search modes
+    (case, whole word, regex) and whole-document scope.
+  - Formulas: physics/chemistry/unit commands, equation numbering, colours, macros, symbol palette.
+  - Mermaid: `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`, `block`
+    drawn natively; Graphviz DOT, D2 and a PlantUML sequence/class subset are translated into the
+    native renderers (`DiagramAdapters`).
+  - Safe HTML subset mapped to native nodes: `<details>/<summary>`, `<kbd>`, `<mark>`, `<sub>`,
+    `<sup>`, `<br>`; any other raw HTML stays a labelled source card.
+  - Input formats: CSV/TSV, Jupyter `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd are
+    converted to Markdown on open (`InputFormats`).
+  - Editor↔preview synchronisation: clicking the rendered view moves the editor caret, the editor
+    viewport scrolls the preview.
+  - Large documents: block-level incremental layout reuse and background layout above 200 000
+    characters (`BackgroundLayout`, `BlockSignatures`).
+  - Code cards: optional line numbers, diff line colours (`diff`/`patch`), collapse of blocks
+    longer than 24 lines with a "show all" bar, numbered copy.
+  - Table editor dialog (`MarkdownTableModel` + `TableEditorDialog`): add/remove rows and columns,
+    alignment, round-trip to Markdown.
+  - Accessibility: document/editor accessible objects expose text, Tab/Shift+Tab cycles links,
+    Enter activates the focused link.
+  - Reader settings: text size (12–28 dip), line height (1.2–2.4), body font family, focus mode,
+    pinned column width, and user palette overrides via JSON (`{"Surface":"#rrggbb", …}`).
+  - Exports: EPUB 3 (`--export epub`), SVG (`--export svg`), PNG/HTML scale (`--export-scale`),
+    PDF page size (`--paper a4|letter`), print range selection; HTML export embeds rendered
+    formulas and diagrams as PNG data URIs (`RenderedHtmlExporter`).
+  - Parser: CommonMark delimiter-stack emphasis (rule of three, intraword underscores, Unicode
+    punctuation flanking), ~350 HTML5 named entities with HTML5 numeric rules, multi-line setext
+    headings, deterministic fuzzing of Markdown/TeX/Mermaid and a large-document benchmark.
+  - New CLI switches: `--export epub|svg`, `--export-scale`, `--paper`, `--collapse-code`,
+    `--font-size`, `--line-height`, `--reading-font`, `--palette`, `--focus`.
+
+### Changed
+
+- Tests: 339 → 460 checks (new suites: selection, editor formatting, search & replace, HTML
+  rendered export, pagination & PDF, editor-preview sync, input formats, safe HTML subset,
+  incremental & background layout, export formats, table editor, accessibility, diagram adapters,
+  parser emphasis/entities/setext/fuzzing/benchmark, code blocks, reading settings).
+
 ## [1.6.3] — 2026-12-23
 
 ### Security

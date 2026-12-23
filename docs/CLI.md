@@ -1,5 +1,7 @@
 # Command line reference
 
+*English · [Русский](CLI.ru.md) · [Deutsch](CLI.de.md) · [Español](CLI.es.md) · [中文](CLI.zh.md) · [हिन्दी](CLI.hi.md)*
+
 ```
 mdview [file.md | http(s)://… | \\server\share\file.md] [options]
 ```
@@ -31,14 +33,22 @@ http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a t
 | `--width <px>` | Reading column width, clamped to 380…2400 |
 | `--serif` / `--sans` | Reading font family |
 | `--numbering` / `--no-numbering` | Number headings |
-| `--line-numbers` / `--no-line-numbers` | Line numbers in source and editor |
+| `--line-numbers` / `--no-line-numbers` | Line numbers in source, editor and code blocks |
 | `--wrap` / `--no-wrap` | Wrap long code lines |
+| `--collapse-code` / `--no-collapse-code` | Collapse code blocks longer than 24 lines to a preview with a "show all" bar |
+| `--font-size <12…28>` | Reading text size in dip (default 16) |
+| `--line-height <1.2…2.4>` | Line-height multiplier (default 1.62) |
+| `--reading-font <name>` | Body font family (empty = theme default) |
+| `--palette <json>` | Palette overrides on top of the theme, e.g. `{"Surface":"#fdf6e3"}` |
+| `--focus` / `--no-focus` | Focus mode: dim everything outside the block at the viewport centre |
 
 ## Output
 
 | Option | Meaning |
 | --- | --- |
-| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer); the source may be an http/https URL |
+| `--export <html\|text\|png\|pdf\|md\|epub\|svg>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer; `epub` builds an EPUB 3 archive; `svg` wraps the rendered page in one SVG with an embedded PNG); the source may be an http/https URL |
+| `--export-scale <0.5…4>` | Raster scale for HTML/PNG/SVG/EPUB export (default 1 for HTML/PNG, 2 for EPUB/SVG fragments) |
+| `--paper <a4\|letter>` | Page size for `--export pdf` (default `a4`) |
 | `--out <file>` | Export target; defaults to the source name with a new extension (a URL's file name in the current directory) |
 | `--force` | Overwrite an existing output file (without it `--export` exits with code 3) |
 | `--allow-remote-images` | Let headless `--export png`/`pdf` load external http(s) images (off by default; the interactive window asks per document) |

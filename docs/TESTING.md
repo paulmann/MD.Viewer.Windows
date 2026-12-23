@@ -1,23 +1,46 @@
 # Testing
 
+*English · [Русский](TESTING.ru.md) · [Deutsch](TESTING.de.md) · [Español](TESTING.es.md) · [中文](TESTING.zh.md) · [हिन्दी](TESTING.hi.md)*
+
 ```powershell
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-339 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+460 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
 | --- | --- | --- |
-| `parser` (12 sub-suites) | 65 | Every Markdown construct, front matter, footnotes, chains, entities, statistics |
+| `parser` (12 sub-suites) | 72 | Every Markdown construct, front matter, footnotes, chains, entities, statistics |
+| `parser: CommonMark emphasis` | 9 | Delimiter stack: intraword underscores, rule of three, punctuation flanking, nested runs |
+| `parser: HTML5 entities` | 3 | Named/numeric decoding, HTML5 replacement rules, code spans untouched |
+| `parser: setext headings` | 3 | Long/indented underlines, multi-line headings, spaced dashes stay a rule |
+| `parser: fuzzing` | 4 | Random Markdown/TeX/Mermaid/adapter input never throws (parse, layout, export) |
+| `parser: benchmark` | 1 | ~400-section document parses, lays out and exports within budget |
+| `code blocks` | 7 | Line-number gutter and numbered copy, diff colours, collapse/expand, short blocks stay open |
+| `reading settings` | 8 | Palette JSON validation, `WithReading` scaling, layout effects, font fallback, focus block, column width |
+| `selection` | 5 | Copy/select-all on the rendered text map, context-menu targets, link copy |
+| `editor formatting` | 10 | Toolbar operations: bold/italic/code/heading/list/task/quote/link/image/table/rule |
+| `search & replace` | 5 | Search modes, replace one/all, whole-document scope, regex safety |
+| `html rendered export` | 4 | Formulas and diagrams embedded as PNG data URIs, image map |
+| `pagination & pdf` | 4 | Block pagination, page ranges, header/footer, bookmarks |
+| `editor-preview sync` | 3 | Line↔Y mapping, click-to-line, viewport scroll sync |
+| `input formats` | 8 | CSV/TSV, `.ipynb`, rst/adoc/tex/rmd/qmd conversion and detection |
+| `safe html subset` | 6 | `details/summary`, `kbd`, `mark`, `sub/sup`, `br` as native nodes; other HTML stays source |
+| `incremental & background layout` | 6 | Block signatures, reuse of unchanged blocks, width invalidation, background == sync |
+| `export formats` | 4 | EPUB 3 archive layout and XHTML validity, SVG wrapper, A4/Letter PDF boxes, scaled PNG |
+| `table editor` | 4 | Table model parse/serialise, add/remove rows and columns, editor range replacement |
+| `accessibility` | 3 | Document/editor accessible objects, Tab link focus, Enter activation |
+| `diagram adapters` | 6 | DOT, D2, PlantUML sequence/class → Mermaid, layout integration, fallback to code |
+| `math extensions` | 7 | Physics/chemistry/unit commands, numbering, colours, macros, palette |
 | `layout` | 13 | Wrapping, anchors, link regions, table width and overflow, zoom, pathological input |
 | `math parser` | 9 | Fractions, scripts, roots, fences, matrices, unknown environments, broken input |
 | `math layout` | 7 | Box metrics: fractions taller than letters, raised/lowered scripts, growing fences, matrix width |
 | `math coverage` | 5 | 110 KaTeX/MathJax formulas (~900 commands) parse into a box with no fallback node, symbols resolve to glyphs, unknown commands still degrade |
-| `theme` | 25 | WCAG contrast for every palette pair that carries text, both themes, plus registry detection |
+| `theme` | 27 | WCAG contrast for every palette pair that carries text (including diff tints), both themes, plus registry detection |
 | `start-up defaults`, `theme gesture` | 7 | Rendered start-up, remember-mode switch, `--mode` precedence, one-click theme flip |
 | `view width`, `tabs`, `dragged tabs`, `menu placement` | 21 | 100/75/50 % narrowing, persisted choice, two documents in tabs, tab payload across processes, drop effects (including a live own-window HWND and rejection of a zero-handle payload), menu geometry |
-| `diagrams` + `mermaid:*` | 17 | Flowchart and six more diagram types, shapes, labels, dispatch, fallbacks |
+| `diagrams` + `mermaid:*` | 24 | Flowchart, sequence, pie, class, state, gantt, journey, ER, gitGraph, mindmap, timeline, quadrant, xychart, block, shapes, labels, dispatch, fallbacks |
 | `editor` | 4 | Insert/replace/selection, find hits, caret coordinates |
 | `extras` | 19 | Emphasis corners, reference links, definition lists, typography, line breaks, glossary, images |
 | `glossary hover` | 3 | Term hit-testing on the real document view |

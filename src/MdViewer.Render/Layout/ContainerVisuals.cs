@@ -27,6 +27,17 @@ public sealed class ListVisual : BlockLayout
 
     public required ListItemVisual[] Items { get; init; }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        foreach (ListItemVisual item in Items)
+        {
+            foreach (BlockLayout child in item.Children)
+            {
+                child.CollectText(map);
+            }
+        }
+    }
+
     public override void Paint(PaintContext ctx)
     {
         foreach (ListItemVisual item in Items)
@@ -126,6 +137,14 @@ public sealed class QuoteVisual : BlockLayout
 
     public required BlockLayout[] Children { get; init; }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        foreach (BlockLayout child in Children)
+        {
+            child.CollectText(map);
+        }
+    }
+
     public override void Paint(PaintContext ctx)
     {
         var card = new RectangleF(Left, Top, Width, Height);
@@ -150,6 +169,14 @@ public sealed class AlertVisual : BlockLayout
     public required BlockLayout[] Children { get; init; }
 
     public required string Label { get; init; }
+
+    public override void CollectText(TextSelectionMap map)
+    {
+        foreach (BlockLayout child in Children)
+        {
+            child.CollectText(map);
+        }
+    }
 
     public override void Paint(PaintContext ctx)
     {
@@ -225,6 +252,18 @@ public sealed class DefinitionVisual : BlockLayout
 
     public required BlockLayout[][] Definitions { get; init; }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        map.AddShaped(Term, Left, Top);
+        foreach (BlockLayout[] definition in Definitions)
+        {
+            foreach (BlockLayout child in definition)
+            {
+                child.CollectText(map);
+            }
+        }
+    }
+
     public override void Paint(PaintContext ctx)
     {
         foreach (ShapedLine line in Term.Lines)
@@ -264,6 +303,14 @@ public sealed class FootnoteVisual : BlockLayout
 
     public required BlockLayout[] Children { get; init; }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        foreach (BlockLayout child in Children)
+        {
+            child.CollectText(map);
+        }
+    }
+
     public override void Paint(PaintContext ctx)
     {
         Font font = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.78f * Ctx.Theme.Scale, FontStyle.Bold);
@@ -298,6 +345,14 @@ public sealed class FootnotesSectionVisual : BlockLayout
 
     public required FootnoteVisual[] Notes { get; init; }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        foreach (FootnoteVisual note in Notes)
+        {
+            note.CollectText(map);
+        }
+    }
+
     public override void Paint(PaintContext ctx)
     {
         float y = Top;
@@ -306,6 +361,60 @@ public sealed class FootnotesSectionVisual : BlockLayout
         foreach (FootnoteVisual note in Notes)
         {
             note.Paint(ctx);
+        }
+    }
+}
+
+/// <summary>&lt;details&gt;/&lt;summary&gt; card: a summary bar above the body blocks.</summary>
+public sealed class DetailsVisual : BlockLayout
+{
+    public required LayoutContext Ctx { get; init; }
+
+    public required ShapedText Summary { get; init; }
+
+    public required BlockLayout[] Children { get; init; }
+
+    public override void CollectText(TextSelectionMap map)
+    {
+        map.AddShaped(Summary, Left + Ctx.Px(30f), Top + Ctx.Px(10f));
+        foreach (BlockLayout child in Children)
+        {
+            child.CollectText(map);
+        }
+    }
+
+    public override void Paint(PaintContext ctx)
+    {
+        var card = new RectangleF(Left, Top, Width, Height);
+        ctx.FillRound(card, Ctx.Px(8f), Ctx.Colors.QuoteBg);
+        ctx.StrokeRound(card, Ctx.Px(8f), Ctx.Colors.CodeBorder, MathF.Max(1f, Ctx.Scale));
+
+        // disclosure marker
+        float cx = Left + Ctx.Px(15f);
+        float cy = Top + Ctx.Px(20f);
+        float size = Ctx.Px(4.5f);
+        ctx.G.FillPolygon(ctx.Brush(Ctx.Colors.TextMuted),
+        [
+            new PointF(cx - size, cy - size * 0.6f),
+            new PointF(cx + size, cy - size * 0.6f),
+            new PointF(cx, cy + size * 0.9f),
+        ]);
+
+        float y = Top + Ctx.Px(10f);
+        float sx = Left + Ctx.Px(30f);
+        foreach (ShapedLine line in Summary.Lines)
+        {
+            foreach (Run run in line.Runs)
+            {
+                ctx.DrawRun(run, sx, y);
+            }
+
+            y += line.Height;
+        }
+
+        foreach (BlockLayout child in Children)
+        {
+            child.Paint(ctx);
         }
     }
 }

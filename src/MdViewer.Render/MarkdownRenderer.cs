@@ -25,6 +25,8 @@ public sealed class MarkdownRenderer : IDisposable
     private float _layoutWidth = -1f;
     private RenderSettings? _layoutSettings;
     private string? _layoutSignature;
+    private DocumentLayout? _reuseLayout;
+    private string? _readingFamily;
 
     public MarkdownRenderer(Theme theme, float dpiScale)
     {
@@ -51,10 +53,20 @@ public sealed class MarkdownRenderer : IDisposable
         if (Math.Abs(theme.Scale - _theme.Scale) > 0.0001f)
         {
             _fonts.Dispose();
-            _fonts = new FontBook(_fonts.DpiScale);
+            _fonts = new FontBook(_fonts.DpiScale) { ReadingFamilyOverride = _readingFamily };
         }
 
         _theme = theme;
+        _reuseLayout = null;
+        Invalidate();
+    }
+
+    /// <summary>Picks the body font by family name; empty or unknown names fall back safely.</summary>
+    public void SetReadingFont(string? family)
+    {
+        _readingFamily = string.IsNullOrWhiteSpace(family) ? null : family.Trim();
+        _fonts.ReadingFamilyOverride = _readingFamily;
+        _reuseLayout = null;
         Invalidate();
     }
 
@@ -66,12 +78,14 @@ public sealed class MarkdownRenderer : IDisposable
         }
 
         _fonts.Dispose();
-        _fonts = new FontBook(dpiScale);
+        _fonts = new FontBook(dpiScale) { ReadingFamilyOverride = _readingFamily };
+        _reuseLayout = null;
         Invalidate();
     }
 
     public void SetDocument(MarkdownDocument? document)
     {
+        _reuseLayout = _layout;
         Document = document;
         Invalidate();
     }
@@ -85,6 +99,55 @@ public sealed class MarkdownRenderer : IDisposable
         _engine = null;
     }
 
+    private static string Signature(RenderSettings settings) =>
+        $"{settings.NumberHeadings}|{settings.CodeLineNumbers}|{settings.WrapCode}|{settings.UnderlineLinks}|{settings.CollapseCode}|{ExpandedKey(settings)}";
+
+    private static string ExpandedKey(RenderSettings settings) =>
+        settings.ExpandedCode is { Count: > 0 } expanded
+            ? string.Join(",", expanded.OrderBy(id => id, StringComparer.Ordinal))
+            : string.Empty;
+
+    /// <summary>Expands or collapses a code card; the next layout reflects the new state.</summary>
+    public void ToggleCodeExpanded(string anchorId)
+    {
+        if (string.IsNullOrEmpty(anchorId))
+        {
+            return;
+        }
+
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (Settings.ExpandedCode is not null)
+        {
+            set.UnionWith(Settings.ExpandedCode);
+        }
+
+        if (!set.Remove(anchorId))
+        {
+            set.Add(anchorId);
+        }
+
+        Settings = Settings with { ExpandedCode = set };
+        Invalidate();
+    }
+
+    /// <summary>
+    /// Takes a layout computed elsewhere (background worker) as the current one.
+    /// Subsequent <see cref="EnsureLayout"/> calls return it when width and settings match.
+    /// </summary>
+    public void AdoptLayout(MarkdownDocument document, DocumentLayout layout, float contentWidth)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(layout);
+        Document = document;
+        _layout = layout;
+        _layoutWidth = contentWidth;
+        _layoutSettings = Settings;
+        _layoutSignature = Signature(Settings);
+        _engine = null;
+        _reuseLayout = layout;
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Lays the document out for the given content width (device pixels).</summary>
     public DocumentLayout? EnsureLayout(float contentWidth)
     {
@@ -93,7 +156,7 @@ public sealed class MarkdownRenderer : IDisposable
             return null;
         }
 
-        string signature = $"{Settings.NumberHeadings}|{Settings.CodeLineNumbers}|{Settings.WrapCode}|{Settings.UnderlineLinks}";
+        string signature = Signature(Settings);
         if (_layout is not null
             && Math.Abs(contentWidth - _layoutWidth) < 0.5f
             && _layoutSignature == signature)
@@ -105,7 +168,8 @@ public sealed class MarkdownRenderer : IDisposable
         _layoutWidth = contentWidth;
         _layoutSettings = Settings;
         _layoutSignature = signature;
-        _layout = _engine.Layout(Document, contentWidth);
+        _layout = _engine.Layout(Document, contentWidth, _reuseLayout);
+        _reuseLayout = _layout;
         LayoutChanged?.Invoke(this, EventArgs.Empty);
         return _layout;
     }

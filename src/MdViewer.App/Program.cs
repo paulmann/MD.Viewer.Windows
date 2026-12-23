@@ -363,6 +363,7 @@ internal static partial class Program
             return 2;
         }
 
+        text = MdViewer.Core.Formats.InputFormats.Convert(text, web ? null : source);
         MarkdownDocument document = new MarkdownParser().Parse(text, MarkdownOptions.Default, source);
 
         string extension = format switch
@@ -370,6 +371,8 @@ internal static partial class Program
             "html" => ".html",
             "png" => ".png",
             "pdf" => ".pdf",
+            "epub" => ".epub",
+            "svg" => ".svg",
             "text" or "txt" => ".txt",
             _ => ".md",
         };
@@ -391,12 +394,18 @@ internal static partial class Program
         }
 
         Theme theme = ThemeCatalog.Resolve(options.Theme?.ToString().ToLowerInvariant() ?? "light").WithScale(options.Zoom ?? 1f);
+        float exportScale = Math.Clamp(options.ExportScale ?? 1f, 0.5f, 4f);
         try
         {
             switch (format)
             {
                 case "html":
-                    File.WriteAllText(output, HtmlExporter.ToHtml(document));
+                    File.WriteAllText(output, RenderedHtmlExporter.ToHtml(
+                        document,
+                        null,
+                        RenderedHtmlExporter.DefaultWidth,
+                        options.ExportScale ?? RenderedHtmlExporter.DefaultScale,
+                        options.AllowRemoteImages));
                     break;
 
                 case "text" or "txt" or "plain":
@@ -404,15 +413,23 @@ internal static partial class Program
                     break;
 
                 case "pdf":
-                    File.WriteAllBytes(output, PdfExporter.ToPdf(document, options.AllowRemoteImages));
+                    File.WriteAllBytes(output, PdfExporter.ToPdf(document, options.AllowRemoteImages, PdfPaperOptions.ByName(options.Paper)));
+                    break;
+
+                case "epub":
+                    File.WriteAllBytes(output, EpubExporter.ToEpub(document, options.AllowRemoteImages));
+                    break;
+
+                case "svg":
+                    File.WriteAllText(output, SvgExporter.ToSvg(document, RenderedHtmlExporter.DefaultWidth, exportScale, options.AllowRemoteImages));
                     break;
 
                 case "png":
                 {
-                    using var renderer = new MarkdownRenderer(theme, 1f);
+                    using var renderer = new MarkdownRenderer(theme, exportScale);
                     renderer.Images.AllowRemoteImages = options.AllowRemoteImages;
                     renderer.SetDocument(document);
-                    float width = (options.ReadingWidth is float w ? w : 720f) + 2f * 56f;
+                    float width = ((options.ReadingWidth is float w ? w : 720f) + 2f * 56f) * exportScale;
                     using Bitmap bitmap = renderer.RenderToBitmap(width);
                     bitmap.Save(output, ImageFormat.Png);
                     break;
@@ -423,7 +440,7 @@ internal static partial class Program
                     break;
 
                 default:
-                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | pdf | md)");
+                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | pdf | epub | svg | md)");
                     return 2;
             }
         }

@@ -1,5 +1,7 @@
 # Design system
 
+*English · [Русский](DESIGN.ru.md) · [Deutsch](DESIGN.de.md) · [Español](DESIGN.es.md) · [中文](DESIGN.zh.md) · [हिन्दी](DESIGN.hi.md)*
+
 The interface is small on purpose. These are the rules the code follows; the numbers live in
 `src/MdViewer.Render/Theming/` and `src/MdViewer.App/Controls/`.
 
@@ -18,7 +20,9 @@ The interface is small on purpose. These are the rules the code follows; the num
 | Status bar | 11.2 | 400 | — |
 
 Reading measure: **720 pt maximum**, 60–85 characters per line. Serif option swaps Segoe UI for
-Cambria without touching the scale.
+Cambria without touching the scale. Readers can also pick a text size (12–28 dip), a line-height
+multiplier (1.2–2.4) and an installed body font family; `Theme.WithReading` rescales the heading,
+mono and spacing values proportionally so the rhythm stays intact.
 
 ## Spacing rhythm
 
@@ -46,8 +50,13 @@ Semantic colours for alerts (note/tip/important/warning/caution) are separate ba
 syntax highlighting has its own six-token palette per theme.
 
 **Contrast is enforced by tests.** `ThemeTests` checks every pair that carries text — body 7:1,
-muted and links 4.5:1, code 7:1, each syntax token 4.5:1, each alert title 4.5:1. Changing a colour
-means changing the test with a measurement, not relaxing the threshold.
+muted and links 4.5:1, code 7:1, each syntax token 4.5:1, each alert title 4.5:1, diff added and
+removed lines on their tints 4.5:1. Changing a colour means changing the test with a measurement,
+not relaxing the threshold.
+
+User palettes: `ThemeCatalog.ApplyPaletteJson` accepts a JSON object whose keys are `Palette`
+property names and values are `#RRGGBB` / `#AARRGGBB`; unknown names, bad colours and malformed JSON
+leave the theme untouched. The built-in palettes stay the contrast-checked reference.
 
 ## Shape and elevation
 
@@ -58,11 +67,17 @@ means changing the test with a measurement, not relaxing the threshold.
 ## Interaction
 
 * Everything clickable is 32 px tall minimum, with a hover fill on the whole hit area.
-* Links underline on hover; the pointer becomes a hand over links, copy buttons and tabs.
+* Links underline on hover; the pointer becomes a hand over links, copy and collapse buttons, tabs.
 * The outline tracks the scrolled section continuously; the active row gets the accent tint.
-* Find results are painted on top of the layout (amber for matches, accent for the current one) —
-  in rendered mode this is the only overlay, because text selection is block-level by design.
-* Keyboard first: every action in the toolbar has a shortcut, listed in `F1`.
+* Rendered text is selectable across blocks: a `TextSelectionMap` built from the layout runs turns
+  mouse positions into anchors and paints the accent-tinted selection; `Ctrl+C` and the context menu
+  copy it. Code cards expose Copy / copy-with-numbers and a collapse bar; find results are painted
+  on top of the layout (amber for matches, accent for the current one).
+* Focus mode veils everything above and below the block at the viewport centre with the surface
+  colour (alpha 150), leaving that block fully readable.
+* Diff code blocks use `DiffAddBg`/`DiffDelBg` row tints with `DiffAddText`/`DiffDelText` bars.
+* Keyboard first: every action in the toolbar has a shortcut, listed in `F1`; Tab/Shift+Tab cycles
+  links in the rendered view and Enter opens the focused one.
 * Safety dialogs use the system question/warning icon and default to **No**: opening a non-document
   local file or a path outside the document folder, opening a binary file, and revealing an
   executable in Explorer. Executables are never launched from a document link.

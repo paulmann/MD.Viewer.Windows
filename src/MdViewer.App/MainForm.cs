@@ -5,6 +5,7 @@ using System.Drawing.Printing;
 using System.Text;
 using System.Windows.Forms;
 using MdViewer.App.Controls;
+using MdViewer.Core.Formats;
 using MdViewer.Core.Markdown;
 using MdViewer.Core.Text;
 using MdViewer.Render;
@@ -106,13 +107,27 @@ public sealed class MainForm : Form
     private FileSystemWatcher? _watcher;
     private bool _suppressEditorEvents;
     private bool _uiReady;
+    private SearchOptions _searchOptions = SearchOptions.Default;
+    private List<RectangleF> _renderedHits = [];
+    private int _renderedHitIndex;
+    private ReplaceDialog? _replaceDialog;
+    private bool _syncingFromView;
+    private CancellationTokenSource? _layoutCts;
+    private int _layoutRevision;
+    private MarkdownRenderer? _backgroundRenderer;
 
     // Runtime mirror of the persisted preferences: command-line switches change these
     // for the session only, while user gestures write through to _settings.
     private bool _serif;
     private bool _lineNumbers;
     private bool _wrapCode;
+    private bool _collapseCode;
     private bool _numbering;
+    private float _readingFontSize;
+    private float _readingLineHeight;
+    private string _readingFont;
+    private string _paletteJson;
+    private bool _focusMode;
 
     /// <summary>Rendered width: <c>full</c>, <c>75</c> or <c>50</c> (percent of the free pane).</summary>
     private string _widthMode;
@@ -126,11 +141,17 @@ public sealed class MainForm : Form
         _serif = options.Serif ?? settings.Serif;
         _lineNumbers = options.LineNumbers ?? settings.LineNumbers;
         _wrapCode = options.WrapCode ?? settings.WrapCode;
+        _collapseCode = options.CollapseCode ?? settings.CollapseCode;
         _numbering = options.Numbering ?? settings.Numbering;
+        _readingFontSize = options.ReadingFontSize ?? settings.ReadingFontSize;
+        _readingLineHeight = options.ReadingLineHeight ?? settings.ReadingLineHeight;
+        _readingFont = options.ReadingFont ?? settings.ReadingFont;
+        _paletteJson = options.PaletteJson ?? settings.PaletteJson;
+        _focusMode = options.FocusMode ?? settings.FocusMode;
 
         _themeMode = options.Theme ?? ParseTheme(settings.Theme);
         float zoom = options.Zoom ?? settings.Zoom;
-        _theme = ThemeCatalog.Resolve(_themeMode.ToString().ToLowerInvariant()).WithScale(zoom).WithSerif(_serif);
+        _theme = BuildTheme(_themeMode, zoom, _serif);
         // Files open in the rendered view unless the user asked to remember the last mode
         // (or passed --mode). The saved mode is still kept for the case it is enabled.
         _mode = options.Mode ?? (settings.RememberMode ? ParseMode(settings.Mode) : ViewMode.Rendered);
@@ -145,9 +166,11 @@ public sealed class MainForm : Form
                 NumberHeadings = _numbering,
                 CodeLineNumbers = _lineNumbers,
                 WrapCode = _wrapCode,
+                CollapseCode = _collapseCode,
                 UnderlineLinks = false,
             },
         };
+        _renderer.SetReadingFont(_readingFont);
 
         Text = L.T("app.title");
         MinimumSize = new Size(760, 460);
@@ -199,17 +222,28 @@ public sealed class MainForm : Form
 
         _view = new DocumentView { Renderer = _renderer, Dock = DockStyle.None };
         // --width pins an explicit column; otherwise the toolbar decides between 100/75/50 %.
-        _view.ReadingWidthOverride = options.ReadingWidth;
+        _view.ReadingWidthOverride = options.ReadingWidth ?? (settings.ColumnWidth > 0f ? settings.ColumnWidth : null);
         _view.WidthFraction = WidthFraction(_widthMode);
+        _view.FocusMode = _focusMode;
         _view.LinkActivated += (_, url) => HandleLink(url);
         _view.ScrollChanged += (_, _) => OnViewScrolled();
         _view.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + direction * 0.1f, fromWheel: true);
         _view.Toast += (_, message) => Toast(message);
+        _view.PositionClicked += (_, contentY) => OnViewPositionClicked(contentY);
 
         _editor = new MarkdownEditor { Dock = DockStyle.None, ShowLineNumbers = _lineNumbers };
-        _editor.CaretMoved += (_, _) => UpdateStatus();
+        _editor.CaretMoved += (_, _) =>
+        {
+            UpdateStatus();
+            SyncPreviewToEditor();
+        };
+        _editor.ViewportChanged += (_, _) => SyncPreviewViewport();
         _editor.TextChangedByUser += (_, _) => OnEditorChanged();
         _editor.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + direction * 0.1f, fromWheel: true);
+        _editor.ImagePasteRequested += (_, image) => SaveEditorImage(image);
+        _editor.FilesDropped += (_, files) => InsertEditorFiles(files);
+        _editor.SymbolPaletteRequested += (_, _) => ShowSymbolPalette();
+        _editor.TableEditorRequested += (_, _) => ShowTableEditor();
 
         _find = new FindBar { Visible = false };
         _find.QueryChanged += (_, query) => RunSearch(query);
@@ -597,7 +631,7 @@ public sealed class MainForm : Form
                 }
 
                 TextFileContent content = TextFile.Decode(fetched.Bytes, fetched.Charset);
-                session.Text = content.Text;
+                session.Text = InputFormats.Convert(content.Text, session.Path);
                 session.Encoding = content.Encoding;
                 session.EncodingName = content.EncodingName;
             }
@@ -622,7 +656,7 @@ public sealed class MainForm : Form
                 }
 
                 TextFileContent content = TextFile.Read(fullPath);
-                session.Text = content.Text;
+                session.Text = InputFormats.Convert(content.Text, session.Path);
                 session.Encoding = content.Encoding;
                 session.EncodingName = content.EncodingName;
             }
@@ -856,6 +890,207 @@ public sealed class MainForm : Form
         }
     }
 
+    /// <summary>Stores a pasted image next to the document and inserts its Markdown link.</summary>
+    private void SaveEditorImage(Image image)
+    {
+        try
+        {
+            string? dir = _active?.Path is { Length: > 0 } path && !DocumentSource.IsWebUrl(path)
+                ? Path.GetDirectoryName(path)
+                : null;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                Toast(L.T("editor.noFolder"));
+                return;
+            }
+
+            string baseName = SanitizeFileName(Path.GetFileNameWithoutExtension(_active!.Path ?? "image"));
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            string name = $"{baseName}-image-{stamp}.png";
+            string full = Path.Combine(dir, name);
+            int suffix = 2;
+            while (File.Exists(full))
+            {
+                name = $"{baseName}-image-{stamp}-{suffix++}.png";
+                full = Path.Combine(dir, name);
+            }
+
+            image.Save(full, System.Drawing.Imaging.ImageFormat.Png);
+            _editor.InsertText($"![]({name})");
+            Toast(string.Format(L.T("editor.imageSaved"), name));
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+        }
+        finally
+        {
+            image.Dispose();
+        }
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        foreach (char c in Path.GetInvalidFileNameChars())
+        {
+            name = name.Replace(c, '-');
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? "image" : name;
+    }
+
+    /// <summary>Inserts links to files dropped onto the editor, relative to the document.</summary>
+    private void InsertEditorFiles(string[] files)
+    {
+        if (files.Length == 0)
+        {
+            return;
+        }
+
+        string? dir = _active?.Path is { Length: > 0 } path && !DocumentSource.IsWebUrl(path)
+            ? Path.GetDirectoryName(path)
+            : null;
+        var sb = new StringBuilder();
+        foreach (string file in files)
+        {
+            string reference = file;
+            if (!string.IsNullOrEmpty(dir))
+            {
+                try
+                {
+                    reference = Path.GetRelativePath(dir, file);
+                }
+                catch
+                {
+                    reference = file;
+                }
+            }
+
+            reference = reference.Replace('\\', '/');
+            string extension = Path.GetExtension(file).ToLowerInvariant();
+            bool image = extension is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp";
+            string label = Path.GetFileNameWithoutExtension(file);
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(image ? $"![{label}]({reference})" : $"[{label}]({reference})");
+        }
+
+        _editor.InsertText(sb.ToString());
+    }
+
+    private void ShowSymbolPalette()
+    {
+        if (_active is null || _mode != ViewMode.Editor)
+        {
+            return;
+        }
+
+        int caret = _editor.CaretIndex;
+        using var dialog = new SymbolPaletteDialog(_theme);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.InsertedText is { Length: > 0 } text)
+        {
+            _editor.Focus();
+            _editor.GoToOffset(caret);
+            _editor.InsertText(text);
+        }
+    }
+
+    private void ShowTableEditor()
+    {
+        if (_active is null || _mode != ViewMode.Editor)
+        {
+            return;
+        }
+
+        var span = _editor.TableAtCaret();
+        MarkdownTableModel model = span?.Model ?? MarkdownTableModel.Create(3, 2);
+        using var dialog = new TableEditorDialog(_theme, model);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        _editor.Focus();
+        if (span is { } existing)
+        {
+            _editor.ReplaceRange(existing.Start, existing.Length, dialog.Result.ToMarkdown());
+        }
+        else
+        {
+            _editor.InsertText("\n" + dialog.Result.ToMarkdown() + "\n");
+        }
+    }
+
+    private const int BackgroundLayoutThreshold = 200_000;
+
+    private void StartBackgroundPreview(Session session)
+    {
+        _layoutCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _layoutCts = cts;
+        int revision = ++_layoutRevision;
+        string text = session.Text;
+        string? path = session.Path;
+        MarkdownOptions options = ParseOptions();
+        Theme theme = _theme;
+        RenderSettings settings = _renderer.Settings;
+        float dpi = _renderer.Fonts.DpiScale;
+        float width = MathF.Max(120f, _view.MeasuredContentWidth);
+        bool allowRemote = session.AllowExternalImages;
+        session.LiveStatistics = null;
+
+        Task.Run(() =>
+        {
+            try
+            {
+                if (cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                MarkdownDocument document = new MarkdownParser().Parse(text, options, path);
+                BackgroundLayoutResult result = BackgroundLayout.Compute(document, theme, settings, width, dpi, allowRemote, cts.Token);
+                if (cts.IsCancellationRequested)
+                {
+                    result.Dispose();
+                    return;
+                }
+
+                BeginInvoke(() =>
+                {
+                    if (IsDisposed || revision != _layoutRevision || _active is null)
+                    {
+                        return;
+                    }
+
+                    _active.Document = result.Document;
+                    UpdateStatistics(_active);
+                    _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
+                    _renderer.AdoptLayout(result.Document, result.Layout, width);
+                    _backgroundRenderer = result.Renderer;
+                    _view.RebindLayout();
+                    _outline.SetDocument(_active.Document);
+                    _outline.SetHeader(_active.Title, Stats(_active));
+                    SyncGlossary();
+                    UpdateStatus();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                {
+                    BeginInvoke(() => Toast(ex.Message));
+                }
+            }
+        }, cts.Token);
+    }
+
     private void RefreshPreview()
     {
         if (_active is null)
@@ -863,6 +1098,15 @@ public sealed class MainForm : Form
             return;
         }
 
+        if (_active.Text.Length > BackgroundLayoutThreshold)
+        {
+            Toast(L.T("toast.layouting"));
+            StartBackgroundPreview(_active);
+            return;
+        }
+
+        _layoutCts?.Cancel();
+        _layoutRevision++;
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
         UpdateStatistics(_active);
@@ -870,11 +1114,64 @@ public sealed class MainForm : Form
         _renderer.SetDocument(_active.Document);
         UpdateExternalImagesBar();
         _view.RebindLayout();
-        _view.ScrollTo(scroll, animate: false);
+        if (_mode == ViewMode.Editor && _previewVisible)
+        {
+            SyncPreviewToEditor();
+        }
+        else
+        {
+            _view.ScrollTo(scroll, animate: false);
+        }
+
         _outline.SetDocument(_active.Document);
         _outline.SetHeader(_active.Title, Stats(_active));
         SyncGlossary();
         UpdateStatus();
+    }
+
+    // --------------------------------------------------- editor ↔ preview sync
+
+    private bool SplitPreviewActive => _mode == ViewMode.Editor && _previewVisible && _active is not null;
+
+    private void SyncPreviewToEditor()
+    {
+        if (_syncingFromView || !SplitPreviewActive || _renderer.Layout is not { } layout)
+        {
+            return;
+        }
+
+        float y = SourceLineMap.TopForLine(layout, _editor.CaretLine, _editor.LineCount);
+        _view.ScrollTo(MathF.Max(0f, y - _view.ClientSize.Height * 0.2f), animate: false);
+    }
+
+    private void SyncPreviewViewport()
+    {
+        if (_syncingFromView || !SplitPreviewActive || _renderer.Layout is not { } layout)
+        {
+            return;
+        }
+
+        float y = SourceLineMap.TopForLine(layout, _editor.FirstVisibleLine, _editor.LineCount);
+        _view.ScrollTo(MathF.Max(0f, y - 24f), animate: false);
+    }
+
+    private void OnViewPositionClicked(float contentY)
+    {
+        if (_syncingFromView || !SplitPreviewActive || _renderer.Layout is not { } layout)
+        {
+            return;
+        }
+
+        int line = SourceLineMap.LineForY(layout, contentY, _editor.LineCount);
+        _syncingFromView = true;
+        try
+        {
+            _editor.ScrollToLine(line);
+        }
+        finally
+        {
+            _syncingFromView = false;
+        }
     }
 
     private bool SaveActive(bool saveAs)
@@ -885,7 +1182,7 @@ public sealed class MainForm : Form
         }
 
         string? path = _active.Path;
-        if (saveAs || path is null || DocumentSource.IsWebUrl(path))
+        if (saveAs || path is null || DocumentSource.IsWebUrl(path) || InputFormats.IsConvertedFormat(path))
         {
             using var dialog = new SaveFileDialog
             {
@@ -1309,14 +1606,23 @@ public sealed class MainForm : Form
 
     /// <param name="persist">True for a user gesture; false for start-up, launch switches and
     /// following the Windows theme — those must not rewrite the saved preference.</param>
+    /// <summary>Resolves the theme and applies reader typography and the user palette JSON.</summary>
+    private Theme BuildTheme(ThemeMode mode, float zoom, bool serif)
+    {
+        Theme resolved = ThemeCatalog.Resolve(mode.ToString().ToLowerInvariant());
+        resolved = resolved.WithScale(zoom).WithSerif(serif).WithReading(_readingFontSize, _readingLineHeight);
+        return ThemeCatalog.ApplyPaletteJson(resolved, _paletteJson);
+    }
+
     private void ApplyTheme(bool persist = false)
     {
-        _theme = ThemeCatalog.Resolve(_themeMode.ToString().ToLowerInvariant()).WithScale(_theme.Scale).WithSerif(_serif);
+        _theme = BuildTheme(_themeMode, _theme.Scale, _serif);
         if (persist)
         {
             _settings.Theme = _themeMode.ToString().ToLowerInvariant();
         }
         _renderer.SetTheme(_theme);
+        _renderer.SetReadingFont(_readingFont);
 
         // The icon shows what you see, not which of the three modes is stored.
         _btnTheme.Icon = _theme.IsDark ? IconKind.Moon : IconKind.Sun;
@@ -1722,25 +2028,28 @@ public sealed class MainForm : Form
         {
             _view.ClearSearch();
             _editor.ClearSearch();
+            _renderedHits = [];
+            _renderedHitIndex = 0;
             _find.SetCount(0, 0);
             return;
         }
 
         if (_view.Visible)
         {
-            var hits = CollectRenderedHits(query);
-            _view.SetSearchHits(hits, hits.Count > 0 ? 0 : -1);
-            _find.SetCount(0, hits.Count);
-            if (hits.Count > 0 && _active is not null)
+            _renderedHits = CollectRenderedHits(query, _searchOptions);
+            _renderedHitIndex = 0;
+            _view.SetSearchHits(_renderedHits, _renderedHits.Count > 0 ? 0 : -1);
+            _find.SetCount(0, _renderedHits.Count);
+            if (_renderedHits.Count > 0 && _active is not null)
             {
-                float target = MathF.Max(0f, hits[0].Top - _view.ClientSize.Height * 0.4f);
+                float target = MathF.Max(0f, _renderedHits[0].Top - _view.ClientSize.Height * 0.4f);
                 RecordNavigation(new NavEntry(_active.Id, ScrollY: target));
             }
 
             return;
         }
 
-        _editor.SetSearch(query, selectFirst: true);
+        _editor.SetSearch(query, selectFirst: true, _searchOptions);
         _find.SetCount(_editor.CurrentHit, _editor.HitCount);
         if (_editor.HitCount > 0 && _active is not null)
         {
@@ -1752,6 +2061,14 @@ public sealed class MainForm : Form
     {
         if (_view.Visible)
         {
+            if (_renderedHits.Count == 0)
+            {
+                return;
+            }
+
+            _renderedHitIndex = ((_renderedHitIndex + direction) % _renderedHits.Count + _renderedHits.Count) % _renderedHits.Count;
+            _view.SetSearchHits(_renderedHits, _renderedHitIndex);
+            _find.SetCount(_renderedHitIndex, _renderedHits.Count);
             return;
         }
 
@@ -1768,46 +2085,118 @@ public sealed class MainForm : Form
         }
     }
 
-    private List<RectangleF> CollectRenderedHits(string query)
+    private List<RectangleF> CollectRenderedHits(string query, SearchOptions options)
     {
         var hits = new List<RectangleF>();
-        DocumentLayout? layout = _renderer.Layout;
-        if (layout is null)
+        TextSelectionMap? map = _view.SelectionMap;
+        if (map is null)
         {
             return hits;
         }
 
-        foreach (BlockLayout block in layout.Blocks)
+        foreach (SearchMatch match in SearchMatcher.FindAll(map.Text, query, options))
         {
-            switch (block)
-            {
-                case TextVisual text:
-                {
-                    float y = text.Top;
-                    foreach (ShapedLine line in text.Lines)
-                    {
-                        SearchSupport.Collect(line.Runs, text.Left, y, query, hits, _renderer.Fonts);
-                        y += line.Height;
-                    }
-
-                    break;
-                }
-
-                case CodeVisual code:
-                {
-                    float y = code.Top + (code.HasHeader ? 30f * _theme.Scale * DeviceDpi / 96f : 0f) + 9f * _theme.Scale * DeviceDpi / 96f;
-                    foreach (CodeLine line in code.Lines)
-                    {
-                        SearchSupport.Collect(line.Runs, code.Left, y, query, hits, _renderer.Fonts);
-                        y += line.Height;
-                    }
-
-                    break;
-                }
-            }
+            hits.AddRange(_view.RectanglesForRange(match.Start, match.End));
         }
 
         return hits;
+    }
+
+    // --------------------------------------------------------- find & replace
+
+    private void ShowReplace()
+    {
+        bool canReplace = _mode != ViewMode.Rendered && _active is not null;
+        string initialFind = _editor.Visible && _editor.SelectedText.Length > 0
+            ? _editor.SelectedText
+            : _find.Visible ? _find.Query : string.Empty;
+
+        _replaceDialog?.Dispose();
+        var dialog = new ReplaceDialog(_theme, initialFind, string.Empty, _searchOptions, canReplace);
+        dialog.FindNextRequested += (_, _) => DoReplaceFind(dialog, forward: true);
+        dialog.ReplaceRequested += (_, _) => DoReplaceOne(dialog);
+        dialog.ReplaceAllRequested += (_, _) => DoReplaceAll(dialog);
+        dialog.FormClosed += (_, _) => _replaceDialog = null;
+        _replaceDialog = dialog;
+        dialog.Show(this);
+    }
+
+    private void DoReplaceFind(ReplaceDialog dialog, bool forward)
+    {
+        string query = dialog.Query;
+        if (query.Length == 0)
+        {
+            return;
+        }
+
+        _searchOptions = dialog.Options;
+        if (_mode == ViewMode.Rendered || !_editor.Visible)
+        {
+            _renderedHits = CollectRenderedHits(query, _searchOptions);
+            _renderedHitIndex = 0;
+            _view.SetSearchHits(_renderedHits, _renderedHits.Count > 0 ? 0 : -1);
+            dialog.SetStatus(_renderedHits.Count == 0
+                ? L.T("find.none")
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("find.count"), 1, _renderedHits.Count));
+            return;
+        }
+
+        bool found = _editor.FindNext(query, _searchOptions, forward);
+        if (found)
+        {
+            (int line, int column) = _editor.CaretPosition;
+            dialog.SetStatus(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("replace.found"), line, column));
+        }
+        else
+        {
+            dialog.SetStatus(L.T("find.none"));
+        }
+    }
+
+    private void DoReplaceOne(ReplaceDialog dialog)
+    {
+        if (_mode == ViewMode.Rendered || !_editor.Visible)
+        {
+            return;
+        }
+
+        string query = dialog.Query;
+        if (query.Length == 0)
+        {
+            return;
+        }
+
+        _searchOptions = dialog.Options;
+        if (_editor.SelectionMatches(query, _searchOptions))
+        {
+            _editor.ReplaceSelection(dialog.Replacement);
+            _editor.FindNext(query, _searchOptions, forward: true);
+            dialog.SetStatus(L.T("replace.done"));
+        }
+        else
+        {
+            DoReplaceFind(dialog, forward: true);
+        }
+    }
+
+    private void DoReplaceAll(ReplaceDialog dialog)
+    {
+        if (_mode == ViewMode.Rendered || !_editor.Visible)
+        {
+            return;
+        }
+
+        string query = dialog.Query;
+        if (query.Length == 0)
+        {
+            return;
+        }
+
+        _searchOptions = dialog.Options;
+        int count = _editor.ReplaceAll(query, dialog.Replacement, _searchOptions);
+        dialog.SetStatus(count == 0
+            ? L.T("find.none")
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("replace.replacedCount"), count));
     }
 
     // ----------------------------------------------------------------- status
@@ -2226,6 +2615,37 @@ public sealed class MainForm : Form
         AddTo(edit, L.T("menu.copyHtml"), () => CopyHtml(), Keys.Control | Keys.Shift | Keys.H, hasDoc);
         AddTo(edit, L.T("menu.copyHtmlFragment"), () => CopyHtmlFragment(), Keys.None, hasDoc);
         AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
+        AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc);
+
+        bool editorReady = _mode == ViewMode.Editor && hasDoc;
+        var format = new ToolStripMenuItem(L.T("menu.format")) { Enabled = editorReady };
+        AddTo(format, L.T("fmt.h1"), () => _editor.ApplyFormat(FormatKind.Heading1), Keys.Control | Keys.D1, editorReady);
+        AddTo(format, L.T("fmt.h2"), () => _editor.ApplyFormat(FormatKind.Heading2), Keys.Control | Keys.D2, editorReady);
+        AddTo(format, L.T("fmt.h3"), () => _editor.ApplyFormat(FormatKind.Heading3), Keys.Control | Keys.D3, editorReady);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(format, L.T("fmt.bold"), () => _editor.ApplyFormat(FormatKind.Bold), Keys.Control | Keys.B, editorReady);
+        AddTo(format, L.T("fmt.italic"), () => _editor.ApplyFormat(FormatKind.Italic), Keys.Control | Keys.I, editorReady);
+        AddTo(format, L.T("fmt.strike"), () => _editor.ApplyFormat(FormatKind.Strike), Keys.Control | Keys.Shift | Keys.X, editorReady);
+        AddTo(format, L.T("fmt.code"), () => _editor.ApplyFormat(FormatKind.InlineCode), Keys.None, editorReady);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(format, L.T("fmt.quote"), () => _editor.ApplyFormat(FormatKind.Quote), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.bullet"), () => _editor.ApplyFormat(FormatKind.BulletList), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.numbered"), () => _editor.ApplyFormat(FormatKind.NumberedList), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.task"), () => _editor.ApplyFormat(FormatKind.TaskList), Keys.None, editorReady);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(format, L.T("fmt.codeBlock"), () => _editor.ApplyFormat(FormatKind.CodeBlock), Keys.Control | Keys.Shift | Keys.K, editorReady);
+        AddTo(format, L.T("fmt.mathBlock"), () => _editor.ApplyFormat(FormatKind.MathBlock), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.mermaidBlock"), () => _editor.ApplyFormat(FormatKind.MermaidBlock), Keys.None, editorReady);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(format, L.T("fmt.link"), () => _editor.ApplyFormat(FormatKind.Link), Keys.Control | Keys.K, editorReady);
+        AddTo(format, L.T("fmt.image"), () => _editor.ApplyFormat(FormatKind.Image), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.table"), () => _editor.ApplyFormat(FormatKind.Table), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.hr"), () => _editor.ApplyFormat(FormatKind.HorizontalRule), Keys.None, editorReady);
+        AddTo(format, L.T("fmt.toggleTask"), () => _editor.ApplyFormat(FormatKind.ToggleTask), Keys.None, editorReady);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddTo(format, L.T("fmt.tableEditor"), ShowTableEditor, Keys.None, editorReady);
+        AddTo(format, L.T("fmt.symbols"), ShowSymbolPalette, Keys.None, editorReady);
+        edit.DropDownItems.Add(format);
         menu.Items.Add(edit);
 
         var encoding = new ToolStripMenuItem(L.T("menu.encoding"));
@@ -2241,6 +2661,8 @@ public sealed class MainForm : Form
         Add(L.T("menu.exportText"), () => Export("text"), Keys.None, hasDoc);
         Add(L.T("menu.exportPng"), () => Export("png"), Keys.None, hasDoc);
         Add(L.T("menu.exportPdf"), () => Export("pdf"), Keys.None, hasDoc);
+        Add(L.T("menu.exportEpub"), () => Export("epub"), Keys.None, hasDoc);
+        Add(L.T("menu.exportSvg"), () => Export("svg"), Keys.None, hasDoc);
         Separator();
 
         Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P, hasDoc);
@@ -2271,6 +2693,93 @@ public sealed class MainForm : Form
             _renderer.Invalidate();
             _view.RebindLayout();
         });
+        AddViewItem(view, L.T("menu.collapseCode"), _collapseCode, () =>
+        {
+            _collapseCode = !_collapseCode;
+            _settings.CollapseCode = _collapseCode;
+            _renderer.Settings = _renderer.Settings with { CollapseCode = _collapseCode };
+            _renderer.Invalidate();
+            _view.RebindLayout();
+        });
+        AddViewItem(view, L.T("menu.focusMode"), _focusMode, () =>
+        {
+            _focusMode = !_focusMode;
+            _settings.FocusMode = _focusMode;
+            _settings.Save();
+            _view.FocusMode = _focusMode;
+            _view.Invalidate();
+        });
+
+        var fontSizeMenu = new ToolStripMenuItem(L.T("menu.fontSize"));
+        foreach (float size in new[] { 14f, 16f, 18f, 20f, 22f })
+        {
+            float captured = size;
+            var item = new ToolStripMenuItem(
+                captured.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " px")
+            {
+                Checked = Math.Abs(_readingFontSize - captured) < 0.01f,
+            };
+            item.Click += (_, _) => SetReadingFontSize(captured, persist: true);
+            fontSizeMenu.DropDownItems.Add(item);
+        }
+
+        view.DropDownItems.Add(fontSizeMenu);
+
+        var lineHeightMenu = new ToolStripMenuItem(L.T("menu.lineHeight"));
+        foreach (float height in new[] { 1.4f, 1.62f, 1.8f, 2f })
+        {
+            float captured = height;
+            var item = new ToolStripMenuItem(
+                captured.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))
+            {
+                Checked = Math.Abs(_readingLineHeight - captured) < 0.01f,
+            };
+            item.Click += (_, _) => SetReadingLineHeight(captured, persist: true);
+            lineHeightMenu.DropDownItems.Add(item);
+        }
+
+        view.DropDownItems.Add(lineHeightMenu);
+
+        var readingFontMenu = new ToolStripMenuItem(L.T("menu.readingFont"));
+        var defaultFontItem = new ToolStripMenuItem(L.T("menu.fontDefault"))
+        {
+            Checked = _readingFont.Length == 0,
+        };
+        defaultFontItem.Click += (_, _) => SetReadingFont(string.Empty, persist: true);
+        readingFontMenu.DropDownItems.Add(defaultFontItem);
+        foreach (string family in new[] { "Segoe UI", "Calibri", "Cambria", "Georgia", "Verdana", "Tahoma" })
+        {
+            string captured = family;
+            var item = new ToolStripMenuItem(captured)
+            {
+                Checked = string.Equals(_readingFont, captured, StringComparison.OrdinalIgnoreCase),
+            };
+            item.Click += (_, _) => SetReadingFont(captured, persist: true);
+            readingFontMenu.DropDownItems.Add(item);
+        }
+
+        view.DropDownItems.Add(readingFontMenu);
+
+        var columnMenu = new ToolStripMenuItem(L.T("menu.columnWidth"));
+        var autoColumn = new ToolStripMenuItem(L.T("menu.columnAuto"))
+        {
+            Checked = _settings.ColumnWidth <= 0f && _view.ReadingWidthOverride is null,
+        };
+        autoColumn.Click += (_, _) => SetColumnWidth(0f, persist: true);
+        columnMenu.DropDownItems.Add(autoColumn);
+        foreach (float preset in new[] { 600f, 720f, 840f, 960f })
+        {
+            float captured = preset;
+            var item = new ToolStripMenuItem(
+                captured.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px")
+            {
+                Checked = _view.ReadingWidthOverride is float current && Math.Abs(current - captured) < 0.5f,
+            };
+            item.Click += (_, _) => SetColumnWidth(captured, persist: true);
+            columnMenu.DropDownItems.Add(item);
+        }
+
+        view.DropDownItems.Add(columnMenu);
         AddViewItem(view, L.T("menu.numbering"), _numbering, () =>
         {
             _numbering = !_numbering;
@@ -2587,7 +3096,7 @@ public sealed class MainForm : Form
             TextFileContent content = forced is TextEncodingKind kind
                 ? TextFile.DecodeAs(bytes, kind)
                 : TextFile.Decode(bytes, charset);
-            session.Text = content.Text;
+            session.Text = InputFormats.Convert(content.Text, session.Path);
             session.Encoding = content.Encoding;
             session.EncodingName = content.EncodingName;
             session.Dirty = false;
@@ -2604,7 +3113,7 @@ public sealed class MainForm : Form
                 _outline.SetHeader(session.Title, Stats(session));
                 SyncGlossary();
                 _suppressEditorEvents = true;
-                _editor.Text = content.Text;
+                _editor.Text = session.Text;
                 _suppressEditorEvents = false;
                 _editor.Dirty = false;
                 _editor.GoToOffset(Math.Min(session.Caret, content.Text.Length));
@@ -2730,7 +3239,7 @@ public sealed class MainForm : Form
         if (document.Source.Text.Length > 200_000)
         {
             MarkdownDocument snapshot = document;
-            _ = Task.Run(() => HtmlExporter.ToHtml(snapshot)).ContinueWith(task =>
+            _ = Task.Run(() => RenderedHtmlExporter.ToHtml(snapshot)).ContinueWith(task =>
             {
                 if (IsDisposed)
                 {
@@ -2768,7 +3277,7 @@ public sealed class MainForm : Form
 
         try
         {
-            ClipboardSupport.SetDocumentHtml(HtmlExporter.ToHtml(document));
+            ClipboardSupport.SetDocumentHtml(RenderedHtmlExporter.ToHtml(document));
             Toast(L.T("toast.copiedHtml"));
             return true;
         }
@@ -2789,7 +3298,7 @@ public sealed class MainForm : Form
 
         try
         {
-            ClipboardSupport.SetFragmentHtml(HtmlExporter.ToHtmlFragment(_active!.Document!));
+            ClipboardSupport.SetFragmentHtml(RenderedHtmlExporter.ToHtmlFragment(_active!.Document!));
             Toast(L.T("toast.copiedHtml"));
             return true;
         }
@@ -3090,7 +3599,7 @@ public sealed class MainForm : Form
             {
                 if (html)
                 {
-                    File.WriteAllText(dialog.FileName, HtmlExporter.ToHtml(_active.Document));
+                    File.WriteAllText(dialog.FileName, RenderedHtmlExporter.ToHtml(_active.Document, null, RenderedHtmlExporter.DefaultWidth, RenderedHtmlExporter.DefaultScale, _active.AllowExternalImages));
                 }
                 else
                 {
@@ -3136,6 +3645,7 @@ public sealed class MainForm : Form
 
         if (format == "pdf")
         {
+            bool allowRemoteImages = AllowExternalImagesForOutput();
             using var dialog = new SaveFileDialog
             {
                 Title = L.T("dialog.exportPdf"),
@@ -3150,7 +3660,44 @@ public sealed class MainForm : Form
 
             try
             {
-                File.WriteAllBytes(dialog.FileName, PdfExporter.ToPdf(_active.Document));
+                File.WriteAllBytes(dialog.FileName, PdfExporter.ToPdf(_active.Document, allowRemoteImages));
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
+
+            return;
+        }
+
+        if (format is "epub" or "svg")
+        {
+            bool epub = format == "epub";
+            bool allowRemoteImages = AllowExternalImagesForOutput();
+            using var dialog = new SaveFileDialog
+            {
+                Title = epub ? L.T("dialog.exportEpub") : L.T("dialog.exportSvg"),
+                Filter = epub ? "EPUB (*.epub)|*.epub" : "SVG (*.svg)|*.svg",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + (epub ? ".epub" : ".svg"),
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                if (epub)
+                {
+                    File.WriteAllBytes(dialog.FileName, EpubExporter.ToEpub(_active.Document, allowRemoteImages));
+                }
+                else
+                {
+                    File.WriteAllText(dialog.FileName, SvgExporter.ToSvg(_active.Document, 900f, 1f, allowRemoteImages));
+                }
+
                 Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
             }
             catch (Exception ex)
@@ -3158,6 +3705,30 @@ public sealed class MainForm : Form
                 Toast(string.Format(L.T("export.failed"), ex.Message));
             }
         }
+    }
+
+    /// <summary>
+    /// Consent gate for print and GUI PDF export (MDV-010): the output renderer
+    /// follows the per-document <see cref="Session.AllowExternalImages"/> flag and,
+    /// when external images are blocked, surfaces the consent bar and a notice.
+    /// </summary>
+    public bool AllowExternalImagesForOutput()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        if (!_active.AllowExternalImages
+            && _active.Document is { } document
+            && DocumentImages.HasExternalImages(document, _active.Path))
+        {
+            UpdateExternalImagesBar();
+            Toast(L.T("externalImages.outputBlocked"));
+            return false;
+        }
+
+        return _active.AllowExternalImages;
     }
 
     /// <summary>Headless PNG export used by <c>--export png</c> and the menu.</summary>
@@ -3180,9 +3751,10 @@ public sealed class MainForm : Form
             return;
         }
 
-        using var dialog = new PrintDialog();
+        bool allowRemoteImages = AllowExternalImagesForOutput();
+        using var dialog = new PrintDialog { AllowSomePages = true, UseEXDialog = true };
         var document = new PrintDocument { DocumentName = _active.Title };
-        var printer = new DocumentPrinter(_active.Document, _theme);
+        var printer = new DocumentPrinter(_active.Document, _theme, allowRemoteImages);
         document.PrintPage += printer.PrintPage;
         dialog.Document = document;
 
@@ -3190,6 +3762,12 @@ public sealed class MainForm : Form
         {
             try
             {
+                if (dialog.PrinterSettings.PrintRange == PrintRange.SomePages)
+                {
+                    printer.PageFrom = Math.Max(1, dialog.PrinterSettings.FromPage);
+                    printer.PageTo = Math.Max(printer.PageFrom, dialog.PrinterSettings.ToPage);
+                }
+
                 document.Print();
             }
             catch (Exception ex)
@@ -3380,6 +3958,9 @@ public sealed class MainForm : Form
                 return true;
             case Keys.Control | Keys.F:
                 ShowFind();
+                return true;
+            case Keys.Control | Keys.H:
+                ShowReplace();
                 return true;
             case Keys.Control | Keys.R:
                 SetMode(ViewMode.Rendered);
@@ -3590,6 +4171,98 @@ public sealed class MainForm : Form
     {
         _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
         _view.RebindLayout();
+    }
+
+    /// <summary>Pins the reading column to a width in dip; 0 restores the automatic width mode.</summary>
+    public void SetColumnWidth(float width, bool persist = false)
+    {
+        if (width <= 0f)
+        {
+            _view.ReadingWidthOverride = null;
+            if (persist)
+            {
+                _settings.ColumnWidth = 0f;
+                _settings.Save();
+            }
+        }
+        else
+        {
+            _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
+            if (persist)
+            {
+                _settings.ColumnWidth = _view.ReadingWidthOverride.Value;
+                _settings.Save();
+            }
+        }
+
+        _view.RebindLayout();
+    }
+
+    /// <summary>Body text size in dip (12…28).</summary>
+    public void SetReadingFontSize(float size, bool persist = false)
+    {
+        _readingFontSize = Math.Clamp(size, 12f, 28f);
+        if (persist)
+        {
+            _settings.ReadingFontSize = _readingFontSize;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Line-height multiplier (1.2…2.4).</summary>
+    public void SetReadingLineHeight(float height, bool persist = false)
+    {
+        _readingLineHeight = Math.Clamp(height, 1.2f, 2.4f);
+        if (persist)
+        {
+            _settings.ReadingLineHeight = _readingLineHeight;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Body font family; empty restores the theme default.</summary>
+    public void SetReadingFont(string? family, bool persist = false)
+    {
+        _readingFont = family?.Trim() ?? string.Empty;
+        if (persist)
+        {
+            _settings.ReadingFont = _readingFont;
+            _settings.Save();
+        }
+
+        _renderer.SetReadingFont(_readingFont);
+        _view.RebindLayout();
+    }
+
+    /// <summary>User palette JSON overrides applied on top of the active theme.</summary>
+    public void SetPaletteJson(string? json, bool persist = false)
+    {
+        _paletteJson = json ?? string.Empty;
+        if (persist)
+        {
+            _settings.PaletteJson = _paletteJson;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Focus mode: dims blocks outside the viewport centre.</summary>
+    public void SetFocusMode(bool enabled, bool persist = false)
+    {
+        _focusMode = enabled;
+        if (persist)
+        {
+            _settings.FocusMode = enabled;
+            _settings.Save();
+        }
+
+        _view.FocusMode = enabled;
+        _view.Invalidate();
     }
 
     /// <summary>

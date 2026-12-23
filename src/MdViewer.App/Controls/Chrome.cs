@@ -1050,6 +1050,8 @@ public sealed class FindBar : ChromeControl
 
     public event EventHandler? CloseRequested;
 
+    public string Query => _input.Text;
+
     public void SetCount(int current, int total)
     {
         _count = total == 0 ? L.T("find.none") : string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("find.count"), current + 1, total);

@@ -34,6 +34,7 @@ internal static class Program
         RenderTests.Run();
         MathTests.Run();
         MathCoverageTests.Run();
+        MathExtensionsTests.Run();
         ThemeTests.Run();
         BehaviourTests.Run();
         DiagramTests.Run();
@@ -48,6 +49,22 @@ internal static class Program
         SecurityHardeningTests.Run();
         SecurityReviewTests.Run();
         NetworkTests.Run();
+        SelectionTests.Run();
+        EditorFormatTests.Run();
+        SearchReplaceTests.Run();
+        HtmlRenderExportTests.Run();
+        PaginationTests.Run();
+        SyncTests.Run();
+        InputFormatTests.Run();
+        SafeHtmlTests.Run();
+        LayoutPerformanceTests.Run();
+        ExportFormatTests.Run();
+        TableEditorTests.Run();
+        AccessibilityTests.Run();
+        DiagramAdapterTests.Run();
+        ParserRobustnessTests.Run();
+        CodeBlockTests.Run();
+        ReadingSettingsTests.Run();
         UiLayoutTests.Run();
 
         return Harness.Summarize();

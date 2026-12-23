@@ -71,6 +71,13 @@ public static class ThemeTests
                 CheckPair(palette, palette.Function, palette.CodeBg, 4.5, "function");
             });
 
+            Harness.Test($"{name}: diff lines pass AA on their tints", () =>
+            {
+                CheckPair(palette, palette.DiffAddText, palette.DiffAddBg, 4.5, "added line");
+                CheckPair(palette, palette.DiffDelText, palette.DiffDelBg, 4.5, "removed line");
+                CheckPair(palette, palette.DiffHunkText, palette.CodeBg, 4.5, "hunk header");
+            });
+
             Harness.Test($"{name}: alert titles pass AA on their tints", () =>
             {
                 CheckPair(palette, palette.NoteBar, palette.NoteBg, 4.5, "note");

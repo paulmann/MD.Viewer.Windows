@@ -25,6 +25,22 @@ which ships with Windows.
 | Undoing | `\not=`, `\not\in`, `\not\subset`, … |
 | Links | `\href{url}{text}`, `\url{…}` |
 | Styles | `\displaystyle`, `\textstyle`, `\scriptstyle`, `\scriptscriptstyle`, `\limits`, `\nolimits` |
+| Colours | `\color{red}{…}`, `\textcolor{#2563EB}{…}`, `\colorbox{yellow}{…}` — named colours and `#RGB` / `#RRGGBB` hex |
+| Numbering | `\tag{7}` draws `(7)` at the right edge; `\label{eq:e}` binds the tag for `\eqref{eq:e}` anywhere in the document |
+| Macros | `\newcommand`, `\renewcommand`, `\providecommand` (with `[n]` arguments) and `\def\name{…}` expanded before parsing |
+
+## Physics, chemistry and units
+
+| Construct | Commands |
+| --- | --- |
+| Physics symbols | `\ohm` (Ω), `\angstrom` (Å), `\micro` (µ), `\celsius` (°C), `\degree`, `\kelvin` and the rest of the unit names |
+| Quantum notation | `\bra{\psi}`, `\ket{\psi}`, `\braket{\phi\|psi}` |
+| Derivatives | `\dv{f}{x}` → df/dx, `\pdv{f}{x}` → ∂f/∂x |
+| Chemistry (mhchem) | `\ce{2H2O -> 2H2 + O2}`, `\ce{N2 + 3H2 <=> 2NH3}`, charges `Na+`, `Cl-`; arrows `->`, `<-`, `<=>`, `=>`, `<->`; element letters upright, counts as subscripts, charges as superscripts |
+| SI units (siunitx) | `\si{\kilo\gram\meter\per\second\squared}` → kg·m/s², `\unit{…}`, `\qty{5}{\milli\volt}` → 5 mV, `\pu{1.5e3 kJ}` |
+
+Prefixes from `yocto` to `yotta` and unit names from `volt` to `molperliter` are recognised; an
+unknown unit word is printed as text.
 
 ## Symbols
 
@@ -36,6 +52,9 @@ the binary operators (`\oplus` … `\curlyvee`), relations (`\leqslant`, `\precs
 `\jmath`, `\wp`, `\infty`, `\partial`, `\nabla`, `\forall`, `\exists`, `\nexists`, the ellipses
 (`\ldots`, `\cdots`, `\vdots`, `\ddots`, `\iddots`), corners, `\checkmark`, `\maltese`, `\pounds`,
 `\yen`, `\TeX`, `\LaTeX`.
+
+**Format → Symbols** in the editor inserts these from a palette grouped by category (Greek,
+operators, arrows, relations, misc).
 
 ## Environments
 
@@ -62,10 +81,7 @@ $$
 
 ## What is not supported
 
-* **Equation numbering** — `\label`, `\tag`, `\nonumber`, `\notag` are parsed and produce no ink.
-* **Colours** — `\color`, `\textcolor`, `\colorbox` are parsed and ignored; a formula has the colour of
-  the text around it.
-* **`\def` and `\newcommand`** — no macro definitions; every command must be one we know.
+* **`\nonumber` / `\notag`** are accepted and do not cancel a `\tag` of the same formula.
 * Anything else — an unknown command, an unknown `\begin{}` environment, broken input — is printed as
   its source, in place, and the rest of the page keeps rendering. **A formula can never throw.**
 
@@ -78,11 +94,12 @@ stack; no input can crash the viewer. A legitimate 30-level nesting is unaffecte
 ## How it is verified
 
 `math coverage` in the test suite parses 110 formulas covering roughly 900 commands and requires each
-one to produce a laid-out box with real metrics and no fallback node. A vocabulary regression fails the
-build; it cannot reach a document as raw TeX. Depth-limit regressions are covered in
-`fix-04 recursion limits`.
+one to produce a laid-out box with real metrics and no fallback node. `math extensions` covers the
+physics, chemistry, unit, colour, tag and macro commands. A vocabulary regression fails the build; it
+cannot reach a document as raw TeX. Depth-limit regressions live in the parser depth suites.
 
 ## Exports
 
-The screen, the printer and the PNG export share the same typeset layout. The HTML export keeps the
-TeX source in `<span class="math-inline">` / `<span class="math-display">`, ready for a web renderer.
+The screen, the printer and the PNG export share the same typeset layout. The plain HTML exporter
+keeps the TeX source in `<span class="math-inline">` / `<span class="math-display">`, while the
+rendered HTML export, PDF, EPUB and SVG embed the typeset formulas as images.

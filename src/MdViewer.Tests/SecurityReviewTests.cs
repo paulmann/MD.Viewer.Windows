@@ -5,6 +5,7 @@ using MdViewer.App;
 using MdViewer.Core.Markdown;
 using MdViewer.Core.Text;
 using MdViewer.Render.Media;
+using MdViewer.Render.Theming;
 
 namespace MdViewer.Tests;
 
@@ -21,6 +22,7 @@ public static class SecurityReviewTests
         ReloadLimitTests();
         ExportSlashTests();
         CliRemoteImagesTests();
+        GuiOutputConsentTests();
     }
 
     private static void LinkNetworkPolicyTests()
@@ -315,6 +317,50 @@ public static class SecurityReviewTests
             Harness.False(LaunchOptions.Parse(["a.md"]).AllowRemoteImages, "default off");
             Harness.True(LaunchOptions.Parse(["--allow-remote-images", "a.md"]).AllowRemoteImages, "switch parsed");
             Harness.Contains(LaunchOptions.HelpText(), "--allow-remote-images", "help text");
+        });
+    }
+
+    private static void GuiOutputConsentTests()
+    {
+        Harness.Suite("review gui output consent (MDV-010)");
+
+        Harness.Test("print pagination follows the document's external-image consent", () =>
+        {
+            MarkdownDocument document = new MarkdownParser().Parse("![x](http://127.0.0.1:9/pic.png)\n");
+            var blocked = new DocumentPrinter(document, ThemeCatalog.Light);
+            Harness.False(blocked.AllowRemoteImages, "print defaults to blocked");
+            var allowed = new DocumentPrinter(document, ThemeCatalog.Light, allowRemoteImages: true);
+            Harness.True(allowed.AllowRemoteImages, "explicit consent reaches the printer");
+        });
+
+        Harness.Test("GUI print and PDF output use the per-document consent flag", () =>
+        {
+            string? previous = AppSettings.DirectoryOverride;
+            AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-out-consent-" + Guid.NewGuid().ToString("N"));
+            L.Use("en");
+            string path = Path.Combine(Path.GetTempPath(), "mdview-out-" + Guid.NewGuid().ToString("N") + ".md");
+            File.WriteAllText(path, "# Output\n\n![x](http://127.0.0.1:9/pic.png)\n");
+            try
+            {
+                using var form = new MainForm(new AppSettings { Theme = "light", Mode = "rendered", Zoom = 1f, Outline = false });
+                form.OpenFile(path);
+                Harness.False(form.AllowExternalImagesForOutput(), "blocked before consent");
+                Harness.True(form.ExternalImagesPromptVisible, "consent bar shown");
+                form.AllowExternalImagesForActiveDocument();
+                Harness.True(form.AllowExternalImagesForOutput(), "allowed after consent");
+            }
+            finally
+            {
+                AppSettings.DirectoryOverride = previous;
+                try
+                {
+                    File.Delete(path);
+                }
+                catch
+                {
+                    // best effort
+                }
+            }
         });
     }
 }

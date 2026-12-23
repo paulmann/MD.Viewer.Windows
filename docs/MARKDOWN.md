@@ -1,5 +1,7 @@
 # Markdown support
 
+*English · [Русский](MARKDOWN.ru.md) · [Deutsch](MARKDOWN.de.md) · [Español](MARKDOWN.es.md) · [中文](MARKDOWN.zh.md) · [हिन्दी](MARKDOWN.hi.md)*
+
 What the viewer understands, what it does with the rest, and where the code lives.
 
 Legend: **full** — rendered as you would expect; **graceful** — rendered differently but never
@@ -10,9 +12,9 @@ broken; **source** — shown as text in a labelled card.
 | Syntax | Result | Status |
 | --- | --- | --- |
 | `# H1` … `###### H6` | Heading with slug id, optional `{#custom-id}`, optional numbering | full |
-| `Title` + `=====` / `-----` | Setext H1/H2 | full |
+| `Title` + `=====` / `-----` | Setext H1/H2; the text may span several lines, the underline ignores text length | full |
 | Paragraphs | Shaped with word wrap, 1.62 line height | full |
-| &#96;&#96;&#96;lang title="file" fences | Code card: header, highlighting, copy button, optional wrap | full |
+| &#96;&#96;&#96;lang title="file" fences | Code card: header, highlighting, copy button, optional line numbers, diff colours (`diff`/`patch`), collapse bar for blocks over 24 lines, optional wrap | full |
 | Indented code (4 spaces) | Code card without header | full |
 | `> quote` | Quote with bar and soft background | full |
 | `> [!NOTE]` `TIP` `IMPORTANT` `WARNING` `CAUTION` | Alert card with icon, title and tint | full |
@@ -31,8 +33,18 @@ broken; **source** — shown as text in a labelled card.
 | &#96;&#96;&#96;mermaid with `stateDiagram-v2` | States, transitions with labels, `[*]` start/end dots | full |
 | &#96;&#96;&#96;mermaid with `gantt` | Sections, bars, milestones, `after` dependencies, date axis | full |
 | &#96;&#96;&#96;mermaid with `journey` | Sections, tasks, 1…5 score dots, actors | full |
-| &#96;&#96;&#96;mermaid with `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `sankey`, `xychart`, `C4`, `block` | Source card labelled "MERMAID · … NOT SUPPORTED YET" | graceful |
+| &#96;&#96;&#96;mermaid with `erDiagram` | Entities with attribute blocks, relationships and cardinalities | full |
+| &#96;&#96;&#96;mermaid with `gitGraph` | Commits, branches, merge/checkout | full |
+| &#96;&#96;&#96;mermaid with `mindmap` | Indented tree with root shapes | full |
+| &#96;&#96;&#96;mermaid with `timeline` | Periods, events | full |
+| &#96;&#96;&#96;mermaid with `quadrantChart` / `xychart` | Point quadrant and x/y chart | full |
+| &#96;&#96;&#96;mermaid with `block` (beta) | Block grid | full |
+| &#96;&#96;&#96;mermaid with `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`, `kanban`, `radar`, `treemap`, `zenuml` | Source card labelled "MERMAID · … NOT SUPPORTED YET" | graceful |
 | &#96;&#96;&#96;mermaid that fails to parse | Source card with the parser's reason | graceful |
+| &#96;&#96;&#96;dot / `graphviz` | Graphviz `digraph`/`graph` subset (nodes with labels, `->`/`--` edges) translated to the flowchart renderer | full (subset) |
+| &#96;&#96;&#96;d2 | D2 nodes, labels and `->` connections translated to the flowchart renderer | full (subset) |
+| &#96;&#96;&#96;plantuml / `puml` | PlantUML sequence (`->`, `-->`, notes, frames) or class (`<|--`, `*--`, `-->`) subset translated to the native renderers | full (subset) |
+| `<details><summary>…</summary>` … `</details>` | Native collapsible card | full |
 | `<div>…</div>` and other raw HTML | Labelled "RAW HTML · NOT RENDERED" card | source |
 | YAML front matter | Parsed into title/description/tags/author/date/draft/toc/numbering | full (not drawn as a block) |
 | Footnotes `[^1]: …` | Collected at the bottom with numbers | full |
@@ -41,8 +53,9 @@ broken; **source** — shown as text in a labelled card.
 
 | Syntax | Result | Status |
 | --- | --- | --- |
-| `**bold**`, `*italic*`, `***both***` | Styled runs | full |
+| `**bold**`, `*italic*`, `***both***` | Styled runs; CommonMark delimiter stack with the rule of three, intraword `_` stays literal, Unicode punctuation flanking | full |
 | `~~strike~~`, `~sub~`, `^sup^`, `==mark==` | Styled runs | full |
+| `<kbd>Ctrl</kbd>`, `<mark>hi</mark>`, `H<sub>2</sub>O`, `x<sup>2</sup>`, `a<br>b` | Native key cap / highlight / scripts / line break | full |
 | `` `code` `` | Mono pill with tinted background | full |
 | `[text](url "title")` | Link, hover underline, click opens | full |
 | `[text][ref]`, `[ref][]`, `[ref]` | Reference links via `[ref]: url` | full |
@@ -55,9 +68,9 @@ broken; **source** — shown as text in a labelled card.
 | `$e^{i\pi}+1=0$` | Inline math typeset by the built-in engine | full |
 | `$5 and $10` | Stays prose (currency rule) | full |
 | `\*escaped\*` | Literal characters | full |
-| `&amp;`, `&#8594;` | Decoded entities | full |
+| `&amp;`, `&#8594;`, `&hellip;`, `&Alpha;`, `&rarr;` | Decoded HTML5 entities (~350 named names plus numeric references; NUL, surrogates and out-of-range values become U+FFFD) | full |
 | `(A) --> [rel] --> (B)` in a code span | Chain graphic | full |
-| `<kbd>`-style inline HTML | Literal text (never parsed as HTML) | source |
+| Other inline HTML (`<span>`, `<b>`, `<a>`) | Literal text (never parsed as HTML) | source |
 
 ## Text layout rules
 
@@ -138,19 +151,22 @@ Two switches in **View**:
 
 What is **not** implemented, so you can plan around it:
 
-* **Inline HTML is never parsed.** `<kbd>`, `<details>`, `<sub>` appear as literal text; block HTML
-  is shown in a labelled card. This is deliberate: documents cannot run or style anything.
+* **Inline HTML is never executed or styled.** Only the safe subset — `<details>/<summary>`,
+  `<kbd>`, `<mark>`, `<sub>`, `<sup>`, `<br>` — is mapped to native nodes; any other inline HTML
+  appears as literal text and block HTML is shown in a labelled card. This is deliberate:
+  documents cannot run or style anything.
 * **Remote images are fetched on demand**, not in the background: http/https images (from a URL
   document or an absolute URL) load with the limits above and are cached per URL for the session.
 * **URL documents are read-only on disk**: Save goes through Save As; there is no upload/PUT.
-* **Emphasis follows the common cases**, not the full CommonMark delimiter-stack algorithm: nested
-  and adjacent emphasis work, but pathological runs such as `***a**b*` are not guaranteed.
-* **Entities cover the common set** (~130 named plus numeric), not all 2200 HTML5 names.
-* **Setext headings** apply to a single-line paragraph.
+* **Entities cover ~350 HTML5 names plus numeric references**, not all 2200 HTML5 names; an
+  unknown name stays verbatim.
 * **Definition lists** accept up to eight term lines per block.
-* **Mermaid**: `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `sankey`,
-  `xychart`, `C4` and `block` show source. Frames (`loop`/`alt`/`opt`) are labelled bands;
-  `activate`/`deactivate` are ignored.
+* **Mermaid**: `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`,
+  `kanban`, `radar`, `treemap` and `zenuml` show source. Frames (`loop`/`alt`/`opt`) are labelled
+  bands; `activate`/`deactivate` are ignored.
+* **Diagram adapters are subsets**: DOT ignores attributes other than node `label=` and edge
+  direction styles; D2 skips nested blocks (`{ … }`) and styling keys; PlantUML covers sequence
+  and class diagrams only. A failed conversion falls back to the plain code card.
 * **Formulas use the KaTeX/MathJax vocabulary**, read by our own parser and typesetter — no
   MathJax, no KaTeX, no web fonts. `docs/img`-level detail:
   * **Atoms**: ~210 symbol commands (Greek with variants, binary operators, relations, arrows of all
@@ -168,18 +184,26 @@ What is **not** implemented, so you can plan around it:
     `\operatorname`/`\operatorname*`, `\pmod`/`\bmod`/`\mod`/`\pod`, `\not`, `\href`/`\url`,
     the full spacing set (`\!` … `\negthickspace`, `\hspace{1em}`, `\kern`, `\mkern`, `\mskip`) and
     `\displaystyle`/`\textstyle`/`\scriptstyle`/`\scriptscriptstyle`.
+  * **Extensions**: `\color`/`\textcolor`/`\colorbox` (named colours and `#RGB`/`#RRGGBB` hex),
+    `\tag` (drawn as `(n)` at the right edge), `\label` + `\eqref` (document-wide references,
+    `(??)` for an unknown label), `\newcommand`/`\renewcommand`/`\providecommand`/`\def` macros
+    expanded before parsing, mhchem chemistry (`\ce`, `\pu`; upright elements, subscript counts,
+    superscript charges, reaction arrows), siunitx units (`\si`, `\unit`, `\qty`), physics symbols
+    (`\ohm`, `\angstrom`, `\micro`, `\celsius`), bra-ket (`\bra`, `\ket`, `\braket`) and derivatives
+    (`\dv`, `\pdv`).
   * **Environments**: `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `smallmatrix`
     (and their `*` forms), `array` with a per-column preamble (`{lcr}`, `|`), `darray`, `subarray`,
     `cases`, `dcases`, `rcases`, `aligned`, `alignedat`, `align`, `gather`, `gathered`, `split`,
     `multline`, `equation`, `eqnarray`, `displaylines`, with `\\` rows, `&` columns and `\hline`
     rules (`\cline` is parsed, the partial span is drawn across the row).
-  * **Tests**: every one of these is checked by `math coverage` — 110 formulas, ~900 commands — so a
-    regression in the vocabulary fails the build instead of showing up as raw TeX on screen.
-  * **Not supported**: `\label`/`\tag` produce no ink (numbering is not implemented), colours are
-    parsed and ignored, and an unknown command or environment prints its source. A formula never
-    throws — bad input degrades to text.
-  * The screen, the printer and the PNG export share the same typeset layout; the HTML export keeps
-    the TeX source (`<span class="math-inline">`) so it can be fed to a web renderer later.
+  * **Tests**: every one of these is checked by `math coverage` — 110 formulas, ~900 commands — and
+    `math extensions` (physics, chemistry, units, colours, tags, macros), so a regression in the
+    vocabulary fails the build instead of showing up as raw TeX on screen.
+  * **Not supported**: an unknown command or environment prints its source; `\nonumber`/`\notag`
+    are accepted without cancelling a `\tag`. A formula never throws — bad input degrades to text.
+  * The screen, the printer and the PNG export share the same typeset layout; the plain HTML export
+    keeps the TeX source (`<span class="math-inline">`), while the rendered HTML export, PDF, EPUB
+    and SVG embed the typeset formulas as images.
 
 ## Where it lives
 
@@ -190,7 +214,9 @@ What is **not** implemented, so you can plan around it:
 | Glossary and statistics | `src/MdViewer.Core/Markdown/MarkdownParser.cs` |
 | Typographic replacements | `src/MdViewer.Core/Markdown/Typography.cs` (`SmartTypography`) |
 | Code highlighting | `src/MdViewer.Core/Highlighting/SyntaxHighlighter.cs` |
-| Diagrams | `src/MdViewer.Core/Diagrams/*`, painters in `src/MdViewer.Render/Layout` |
+| Diagrams | `src/MdViewer.Core/Diagrams/*` (incl. `DiagramAdapters.cs` for DOT/D2/PlantUML), painters in `src/MdViewer.Render/Layout` (`ExtraDiagramVisuals.cs`) |
+| Table model (editor, round-trip) | `src/MdViewer.Core/Markdown/MarkdownTableModel.cs` |
+| Input format conversion (CSV, .ipynb, rst, adoc, TeX, Rmd) | `src/MdViewer.Core/Formats/InputFormats.cs` |
 | HTML and text export | `src/MdViewer.Core/Export/HtmlExporter.cs` |
 | CF_HTML clipboard payload | `src/MdViewer.Core/Export/CfHtml.cs` |
 | Path safety | `src/MdViewer.Core/PathGuard.cs`, `src/MdViewer.App/LinkPolicy.cs` |

@@ -21,6 +21,24 @@ public sealed class AppSettings
 
     public float ReadingWidth { get; set; } = 720f;
 
+    /// <summary>Pinned reading column width in dip chosen in the View menu; 0 = automatic (width mode).</summary>
+    public float ColumnWidth { get; set; }
+
+    /// <summary>Reader body text size in dip (12…28, default 16).</summary>
+    public float ReadingFontSize { get; set; } = 16f;
+
+    /// <summary>Reader line-height multiplier (1.2…2.4, default 1.62).</summary>
+    public float ReadingLineHeight { get; set; } = 1.62f;
+
+    /// <summary>Reader body font family; empty keeps the theme default.</summary>
+    public string ReadingFont { get; set; } = string.Empty;
+
+    /// <summary>User palette as JSON: {"Surface":"#rrggbb", ...} over the active theme.</summary>
+    public string PaletteJson { get; set; } = string.Empty;
+
+    /// <summary>Dim everything except the block in the middle of the viewport.</summary>
+    public bool FocusMode { get; set; }
+
     public bool Serif { get; set; }
 
     public bool Outline { get; set; } = true;
@@ -28,6 +46,9 @@ public sealed class AppSettings
     public bool LineNumbers { get; set; }
 
     public bool WrapCode { get; set; } = true;
+
+    /// <summary>Long code blocks collapse to a preview with a "show all" bar.</summary>
+    public bool CollapseCode { get; set; }
 
     public bool Numbering { get; set; }
 
@@ -219,10 +240,17 @@ public sealed class AppSettings
         WidthMode = "full";
         OpenInNewWindow = false;
         ReadingWidth = 720f;
+        ColumnWidth = 0f;
+        ReadingFontSize = 16f;
+        ReadingLineHeight = 1.62f;
+        ReadingFont = string.Empty;
+        PaletteJson = string.Empty;
+        FocusMode = false;
         Serif = false;
         Outline = true;
         LineNumbers = false;
         WrapCode = true;
+        CollapseCode = false;
         Numbering = false;
         LineBreaks = true;
         SmartPunctuation = false;

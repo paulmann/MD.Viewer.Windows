@@ -52,6 +52,32 @@ Excess content degrades to text/empty math row instead of crashing. Diagnostics 
 Unknown command or environment. See [Formulas](Formulas) for the supported set; a formula never
 breaks the rest of the page.
 
+## A long code block is collapsed
+
+**View → Collapse long code blocks** is on: blocks over 24 lines show a 12-line preview and a *Show
+all N more lines* bar. Click the bar, or right-click the block → *Show all lines*; to see every block
+expanded, turn the option off. Right-click also offers *Copy code* and *Copy code with line numbers*.
+
+## A large document takes a moment to appear
+
+Documents above 200 000 characters are parsed and laid out on a background thread; a *Laying out a
+large document…* toast shows meanwhile, the window stays responsive, and the result of an outdated
+edit is discarded. Unchanged blocks are reused on the following layouts.
+
+## Focus mode hides part of the page
+
+**View → Focus mode** dims everything except the block in the middle of the viewport (150/255
+surface veil) to help reading long text. Scroll to move the focus; turn the switch off to restore the
+normal page.
+
+## Text size, font or colours do not change
+
+The reader controls live in the **View** menu: *Text size* (14–22 px), *Line spacing* (1.4–2.0),
+*Reading font* (theme default or an installed family), *Column width*, *Focus mode*. A custom palette
+is JSON in `settings.json` (`PaletteJson`), e.g. `{"Surface":"#fdf6e3"}`: an invalid document, unknown
+key or bad colour is ignored and the theme stays unchanged. A font that is not installed falls back
+to the UI font.
+
 ## The menu appears on the wrong monitor
 
 Fixed in 1.6.0 — the `…` File-menu button is the first button in the far-left corner, and
@@ -74,7 +100,9 @@ goes through `PrintWindow`, or `-Task shots` for the full smoke suite. Existing 
 `%APPDATA%\MD.Viewer\settings.json`. With `--portable` or a `mdview.portable` marker file,
 `settings.json` lives next to `mdview.exe`. Settings are written atomically and files over 1 MB are
 ignored (defaults are used). `--reset-settings` restores defaults. `--diagnostics` prints the actual
-settings directory and its source (`roaming`, `portable` or `override`).
+settings directory and its source (`roaming`, `portable` or `override`). Reader fields stored there:
+`ReadingFontSize`, `ReadingLineHeight`, `ReadingFont`, `PaletteJson`, `FocusMode`, `ColumnWidth`,
+`CollapseCode`.
 
 ## A document opens in the wrong mode or encoding
 

@@ -1,15 +1,18 @@
 # Architecture
 
+*English · [Русский](ARCHITECTURE.ru.md) · [Deutsch](ARCHITECTURE.de.md) · [Español](ARCHITECTURE.es.md) · [中文](ARCHITECTURE.zh.md) · [हिन्दी](ARCHITECTURE.hi.md)*
+
 ```
-file.md ──► SourceText ──► MarkdownParser ──► MarkdownDocument (AST + outline + footnotes)
-                                │
-                                ├─► HtmlExporter / PlainTextExporter / PdfExporter   (Text output)
-                                └─► LayoutEngine ──► DocumentLayout                 (Visual output)
-                                                        │
-                                        ┌───────────────┼────────────────┐
-                                        ▼               ▼                ▼
-                                  DocumentView     DocumentPrinter   RenderToBitmap
-                                   (screen)          (print)          (PNG export)
+file.md ──► InputFormats ──► SourceText ──► MarkdownParser ──► MarkdownDocument (AST + outline + footnotes)
+                                                │
+                                                ├─► HtmlExporter / RenderedHtmlExporter / PlainTextExporter
+                                                ├─► PdfExporter / EpubExporter / SvgExporter        (Text & file output)
+                                                └─► LayoutEngine ──► DocumentLayout                 (Visual output)
+                                                                        │
+                                                        ┌───────────────┼────────────────┐
+                                                        ▼               ▼                ▼
+                                                  DocumentView     DocumentPrinter   RenderToBitmap
+                                                   (screen)          (print)          (PNG export)
 ```
 
 One parser, one measured layout, three consumers. Anything that changes what a document looks like
@@ -28,7 +31,11 @@ changes it for the screen, the printer and the exporter at the same time.
 | `MarkdownOptions` | Feature switches plus `MaxBlockDepth` (64) and `MaxMathDepth` (100) |
 | `Ast` | `closed` hierarchies `Block` / `Inline` — exhaustive switches are compiler-checked |
 | `SyntaxHighlighter` | Line tokenizer + language families, stateful for block comments and multi-line strings |
-| `MermaidFlowchart` | Flowchart subset parser: nodes, shapes, edges, labels (and six more diagram parsers) |
+| `MermaidFlowchart` | Flowchart subset parser: nodes, shapes, edges, labels — plus sequence, pie, class, state, gantt, journey, ER, gitGraph, mindmap, timeline, quadrant, xychart and block parsers |
+| `DiagramAdapters` | Graphviz DOT, D2 and PlantUML (sequence/class) → Mermaid translation feeding the native renderers; failures fall back to a code card |
+| `MarkdownTableModel` | Parses/serialises Markdown tables for the table editor (rows, columns, alignment) |
+| `InputFormats` | Converts CSV/TSV, `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd to Markdown on open |
+| `Entities` | HTML5 named entities (~350) and numeric references with HTML5 replacement rules |
 | `MathParser`, `MathSymbols`, `MathNode` | TeX reader: fractions, roots, scripts, fences, matrices, accents, operators; never throws, unreadable input becomes a node that prints itself |
 | `HtmlExporter` | Self-contained HTML with embedded CSS and token classes; `ToHtmlFragment` for body-only copy |
 | `PlainTextExporter` | Structure-preserving plain text (copy, export) |
@@ -51,9 +58,15 @@ changes it for the screen, the printer and the exporter at the same time.
 | `LayoutEngine` | Measures blocks into absolutely positioned `BlockLayout` objects |
 | `BlockLayout` subclasses | Text, heading, code, table, list, quote, alert, image, diagram, footnotes, TOC… |
 | `PaintContext` | Cached brushes/pens, run painting, rounded paths |
-| `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit) |
+| `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit); `ToggleCodeExpanded`, `SetReadingFont`, layout signature incl. settings and expanded code cards |
 | `ImageCache` | Loads local/SMB/data/http(s) images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; PNG/JPEG/GIF/WebP signature allowlist, bounded LRU cache (32 entries / 96 MB) with downscaling above 16 MP, SHA-256 data-URI keys, 10 s per-layout remote budget; a local document's absolute UNC image stays blocked |
-| `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images |
+| `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images; `PdfPaperOptions` (A4/Letter), page header/footer, heading bookmarks |
+| `PagePaginator`, `DocumentPrinter` | Block-level pagination shared by PDF export and the print dialog (page ranges) |
+| `RenderedHtmlExporter` | HTML export with formulas and diagrams rendered to PNG data URIs |
+| `EpubExporter` | EPUB 3 package: `mimetype`, `container.xml`, OPF, nav from the outline, XHTML, shared CSS |
+| `SvgExporter` | Single SVG document wrapping the rendered page (embedded PNG) |
+| `SourceLineMap` | Line↔Y mapping for editor↔preview synchronisation |
+| `BlockSignatures`, `BackgroundLayout` | Per-block signatures for incremental layout reuse and full layout on a worker thread |
 
 ### `MdViewer.App` — shell
 
@@ -61,8 +74,11 @@ changes it for the screen, the printer and the exporter at the same time.
 | --- | --- |
 | `Program` | CLI dispatch, headless exports/checks, screenshot mode, exit codes, fatal handler, `SetDefaultDllDirectories` |
 | `MainForm` | Sessions (local, SMB and URL sources), modes, chrome layout, shortcuts, menus with same-monitor submenus, Open URL dialog, external-images consent bar, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
-| `DocumentView` | Scrolling sheet, link hit-testing, copy buttons, search overlays, smooth scroll |
-| `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation |
+| `DocumentView` | Scrolling sheet, link hit-testing, copy/collapse buttons, selection & context menu, search overlays, smooth scroll, focus mode, Tab link focus, accessible object |
+| `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation, formatting toolbar/operators, find & replace, auto-pairs, table editing, accessible object |
+| `TableEditorDialog` | Modal grid editor for Markdown tables |
+| `ReplaceDialog`, `FindBar` | Find & Replace dialog (`Ctrl+H`) and quick find overlay |
+| `AppSettings` (reader fields) | Text size, line height, reading font, palette JSON, focus mode, column width, collapse code |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |
 | `CommandPalette.cs` | `Ctrl+K` filterable list of commands, headings and recent files |
 | `LinkPolicy` | Link classification: http/https/mailto/ftp, local/SMB documents, network-target policy (local documents refuse UNC; SMB documents stay on their share; confirmation precedes `File.Exists`), viewable types, ShellExecute image/PDF allowlist, executables, device paths |
@@ -81,9 +97,11 @@ can translate a page into the same space.
 
 ## Threading
 
-Single-threaded by design: parsing, layout and painting all happen on the UI thread, guarded by a
-220 ms debounce for live preview. File watching marshals back with `BeginInvoke`. There are no
-background tasks, so there is no document state that can be observed half-updated.
+Parsing, layout and painting happen on the UI thread, guarded by a 220 ms debounce for live preview.
+A document above 200 000 characters is parsed and laid out on a worker thread (`BackgroundLayout`)
+with its own font book and image cache; the result is adopted only when the layout revision still
+matches the latest edit (`MarkdownRenderer.AdoptLayout`), so a stale layout is never shown. File
+watching marshals back with `BeginInvoke`.
 
 ## Performance characteristics
 

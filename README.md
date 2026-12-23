@@ -6,13 +6,13 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-339%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-460%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
 📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.1 MB · portable exe 50 MB
 
-**Read this in:** English · [Русский](README.ru.md)
+**Read this in:** English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md)
 
 ![Rendered view, light theme](docs/img/rendered-light.png)
 
@@ -53,11 +53,15 @@ light and dark mode without a single web asset.
 | **Two themes** | Light and dark, plus *follow Windows* (`Ctrl+Shift+L` cycles) |
 | **Tabs** | Every document in one window; drag a tab to another monitor to give it its own window, drag it onto another window to make it a tab there |
 | **Outline** | Heading sidebar with scroll-spy, click to jump, `Ctrl+\` to toggle |
-| **Find** | `Ctrl+F` in every mode, with match count and next/previous |
+| **Find** | `Ctrl+F` in every mode, with match count and next/previous; **Find & Replace** (`Ctrl+H`) with match case, whole word, regex and Replace all |
+| **Editor** | Format menu and shortcuts (headings, bold, italic, strike, code block, link, table, rule), auto-pairs, list continuation, line moves, table editor dialog, symbol palette |
+| **Reading** | Text size, line spacing, body font, focus mode, pinned column width, palette overrides via JSON (`PaletteJson` / `--palette`) |
 | **Zoom** | `Ctrl+wheel`, `Ctrl+plus/minus`, 60 %…260 %, remembered per session |
 | **Width** | One-click 100 % · 75 % · 50 % of the pane; 100 % is measured after the outline, so a wide screen is used |
-| **Formulas** | TeX typeset by our own engine — fractions, roots, scripts, matrices, cases, big operators with limits, stretched fences |
-| **Export** | Standalone HTML, plain text, PNG, direct PDF (own minimal writer, no print dialog), Markdown copy — and Print (`Ctrl+P`) |
+| **Formulas** | TeX typeset by our own engine — fractions, roots, scripts, matrices, cases, big operators with limits, stretched fences; KaTeX/MathJax vocabulary plus mhchem (`\ce`), siunitx units (`\si`, `\qty`), colours, `\tag`/`\label`/`\eqref` numbering and `\newcommand` macros |
+| **Diagrams** | Mermaid drawn natively: flowchart, sequence, pie, class, state, gantt, journey, ER, gitGraph, mindmap, timeline, quadrant, xy chart, block; Graphviz DOT, D2 and PlantUML (sequence/class) subsets are translated into the same renderer |
+| **Input formats** | CSV/TSV, Jupyter `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd converted to Markdown on open |
+| **Export** | Standalone HTML (formulas and diagrams embedded), plain text, PNG, direct PDF (A4/Letter, own minimal writer, no print dialog), EPUB 3, SVG, Markdown copy — and Print (`Ctrl+P`, page ranges) |
 | **Command palette** | `Ctrl+K`: commands, recent files and the headings of the open document |
 | **Copy** | Copy as Markdown (`Ctrl+Shift+C`) and as HTML (`Ctrl+Shift+H`, real CF_HTML for Word/Outlook), plus an HTML fragment without the page wrapper |
 | **Encodings** | Auto-detects UTF-8 (with or without BOM), UTF-16 LE/BE and Windows-1251; reload as another encoding; saves back in the source encoding and BOM |
@@ -89,7 +93,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.6.3-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.7.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -166,8 +170,11 @@ gracefully, is in **[docs/MARKDOWN.md](docs/MARKDOWN.md)**.
 
 * Headings (ATX/setext, `{#id}`, numbering), emphasis, strike, mark, sub/superscript, code spans
 * Fenced code with `title="…"`, indented code, language-aware highlighting for ~20 language
-  families, copy button per block
-* Tables with per-column alignment
+  families, copy button per block, optional line numbers, diff colours (`diff`/`patch`), collapse
+  bar for blocks over 24 lines, copy with line numbers
+* Safe HTML subset as native nodes: `<details>/<summary>`, `<kbd>`, `<mark>`, `<sub>`, `<sup>`,
+  `<br>`; everything else stays a labelled source card
+* Tables with per-column alignment and an in-app table editor (rows, columns, alignment)
 * Lists: nested, ordered with start values, task lists with checkboxes
 * Block quotes, GitHub alerts (`> [!NOTE]` … `> [!CAUTION]`), definition lists
 * Footnotes (reference and inline), `[TOC]`, YAML front matter, emoji shortcodes
@@ -178,10 +185,19 @@ gracefully, is in **[docs/MARKDOWN.md](docs/MARKDOWN.md)**.
   `\substack`, `\boldsymbol`, matrices (`matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `smallmatrix`),
   cases, `array` with a per-column preamble, `aligned`/`align`/`gather`/`split`, accents, `\mathbb`/
   `\mathcal`/`\mathfrak`, operators with limits above and below, the full spacing set. Unknown
-  commands and environments show their source instead of failing the page
+  commands and environments show their source instead of failing the page. Extensions: mhchem
+  chemistry (`\ce`, `\pu`), siunitx units (`\si`, `\qty`, `\unit`), physics symbols (`\ohm`,
+  `\angstrom`, `\celsius`), bra-ket and derivatives (`\bra`, `\ket`, `\dv`, `\pdv`), colour commands,
+  equation tags and `\eqref` references, and `\newcommand`/`\def` macros
 * Mermaid drawn natively — `flowchart`/`graph`, `sequenceDiagram`, `pie`, `classDiagram`,
-  `stateDiagram-v2`, `gantt` and `journey`; unsupported types fall back to a readable source card
+  `stateDiagram-v2`, `gantt`, `journey`, `erDiagram`, `gitGraph`, `mindmap`, `timeline`,
+  `quadrantChart`, `xychart` and `block`; Graphviz DOT, D2 and PlantUML (sequence/class) subsets
+  are translated into the native renderers; unsupported types fall back to a readable source card
   with a diagnostic
+* Input formats: CSV/TSV, `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd are converted on
+  open; exports: HTML (formulas and diagrams embedded), text, PNG, PDF (A4/Letter), EPUB 3, SVG
+* Reader settings: text size, line height, body font family, focus mode, pinned column width and
+  palette overrides via JSON; Find & Replace (`Ctrl+H`), table editor, symbol palette
 * Images resolved relative to the document, captions from alt text, graceful placeholder when a
   file is missing, click to open in the default viewer; links to other `.md` files open in a new tab
 * Two-column tables double as a **glossary**: hovering a term in the body shows its definition
@@ -207,14 +223,20 @@ mdview [file.md] [options]
 | `--zoom 1.25` / `125%` / `+10%` | Zoom factor |
 | `--width <px>` | Reading column width (380…2400) |
 | `--toc` / `--no-toc` | Show or hide the outline sidebar |
-| `--line-numbers` / `--no-line-numbers` | Line numbers in source/editor |
+| `--line-numbers` / `--no-line-numbers` | Line numbers in source/editor and code blocks |
 | `--wrap` / `--no-wrap` | Wrap long code lines |
+| `--collapse-code` / `--no-collapse-code` | Collapse long code blocks to a preview |
+| `--font-size <12…28>`, `--line-height <1.2…2.4>` | Reading text size and line spacing |
+| `--reading-font <name>` | Body font family (empty = theme default) |
+| `--palette <json>` | Palette overrides, e.g. `{"Surface":"#fdf6e3"}` |
+| `--focus` / `--no-focus` | Focus mode (dim blocks outside the viewport centre) |
 | `--serif` / `--sans` | Reading font family |
 | `--numbering` | Number the headings |
 | `--line <n>`, `--anchor <id>` | Jump to a line or a heading anchor |
 | `--maximized`, `--fullscreen` | Window state |
 | `--watch` / `--no-watch` | Reload on file change |
-| `--export html\|text\|png\|pdf\|md`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
+| `--export html\|text\|png\|pdf\|md\|epub\|svg`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
+| `--export-scale <0.5…4>`, `--paper a4\|letter` | Raster scale for HTML/PNG/SVG/EPUB and PDF page size |
 | `--force` | Overwrite an existing output file (export, screenshots, icon/dialog captures) |
 | `--print` | Open the print dialog |
 | `--lang auto\|en\|ru\|de\|es\|zh\|hi` | Interface language (also in Settings → Language; `auto` follows Windows) |
@@ -274,7 +296,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 339 checks
+pwsh -File build/build.ps1 -Task test      # build + 460 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 
@@ -303,8 +325,13 @@ samples/              Feature tour and a Russian typography sample
   credentials and unsafe redirects are rejected; each hop resolves once and connects to the pinned,
   validated address (no DNS rebinding); only PNG/JPEG/GIF/WebP image signatures reach GDI+; the
   decoded-image cache is a bounded LRU; SMB images must stay on the document's own share; exported
-  HTML drops UNC, protocol-relative and mixed-slash URLs. Headless exports load external images
-  only with `--allow-remote-images`.
+  HTML drops UNC, protocol-relative and mixed-slash URLs. Print and GUI PDF export follow the same
+  per-document consent: blocked external images are skipped and the consent bar is shown instead of
+  fetching them silently. Headless exports load external images only with `--allow-remote-images`,
+  and the private/loopback address policy still applies even when the switch is given. Behind a
+  system HTTP proxy the connection goes to the proxy, so address pinning covers the client's own
+  DNS check only — the client still refuses private addresses before sending the request, while the
+  proxy resolves the target host independently.
 * **Executable links are never launched; unknown types never reach ShellExecute.** Only images and
   PDF on the explicit allowlist open with the system application. Local links must be readable
   documents/images (`.md`, `.txt`, images, PDF) inside the document folder; other files ask for
@@ -312,14 +339,17 @@ samples/              Feature tour and a Russian typography sample
   shares), and device paths (`\\.\`, `\\?\`) are refused. A local document never probes an SMB link:
   UNC links are blocked before any file-system call; an SMB document may link only within its own
   share and asks first.
-* **No HTML/JavaScript execution.** Documents cannot run code inside the viewer.
+* **No HTML/JavaScript execution.** Documents cannot run code inside the viewer. Only the safe
+  subset (`<details>/<summary>`, `<kbd>`, `<mark>`, `<sub>`, `<sup>`, `<br>`) becomes native nodes;
+  any other raw HTML is shown as source.
 * **No plugin system.** The feature set is the feature set.
-* **Mermaid covers seven diagram types.** `erDiagram`, `gitGraph`, `mindmap`, `timeline`,
-  `quadrantChart`, `sankey`, `xychart`, `C4` and `block` show their source with a clear note; a
-  diagram that cannot be parsed never breaks the page.
+* **Mermaid covers the common diagram types.** `sankey-beta`, `C4…`, `requirementDiagram`,
+  `architecture-beta`, `packet-beta`, `kanban`, `radar`, `treemap` and `zenuml` show their source
+  with a clear note; DOT/D2/PlantUML support is a subset that falls back to a code card; a diagram
+  that cannot be parsed never breaks the page.
 * **Formulas speak the KaTeX/MathJax vocabulary** — the same commands a document written for either
-  engine uses — but layout is produced by our own engine: no MathJax, no KaTeX, no web fonts, no
-  network. Numbering (`\label`, `\tag`) and colours are parsed and produce no ink. Unknown commands,
+  engine uses, extended with mhchem chemistry, siunitx units, equation tags and macros — but layout
+  is produced by our own engine: no MathJax, no KaTeX, no web fonts, no network. Unknown commands,
   unknown `\begin{}` environments and broken input are printed as their source: a formula can never
   break the document.
 
@@ -373,7 +403,9 @@ samples/              Feature tour and a Russian typography sample
 
 English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [中文](README.zh.md) · [हिन्दी](README.hi.md). The wiki is available in the same languages (base
-English plus localized pages: `Home-ru`, `Home-de`, `Home-es`, `Home-zh`, `Home-hi`).
+English plus localized pages: `Home-ru`, `Home-de`, `Home-es`, `Home-zh`, `Home-hi`), and the
+long-form documentation in [`docs/`](docs/README.md) exists as English originals plus localized
+copies (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.md`, `*.hi.md`).
 
 ---
 

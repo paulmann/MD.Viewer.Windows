@@ -16,6 +16,7 @@ public static partial class L
         "menu.openUrl" => "Abrir URL…",
         "externalImages.blocked" => "Las imágenes externas están bloqueadas en este documento",
         "externalImages.allow" => "Permitir imágenes externas",
+        "externalImages.outputBlocked" => "Las imágenes externas están bloqueadas en este documento: la impresión y la exportación a PDF las omitirán hasta que las permitas",
         "menu.reload" => "Recargar",
         "menu.save" => "Guardar",
         "menu.saveAs" => "Guardar como…",

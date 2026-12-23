@@ -4,6 +4,33 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## Unreleased
+
+* **Reading experience**: rendered-view selection, copy and a context menu (copy, copy link, copy
+  code, copy code with line numbers, expand/collapse); editor Format menu, auto-pairs, smart typing,
+  line operations, table editor dialog and symbol palette; Find & Replace (`Ctrl+H`) with match
+  cases, whole word, regular expressions and whole-document scope.
+* **Formulas**: physics/chemistry/unit commands (`\ce`, `\pu`, `\si`, `\qty`, `\bra`, `\ket`, `\dv`,
+  `\pdv`), equation tags and `\eqref`, colours, macros (`\newcommand`, `\def`), symbol palette.
+* **Diagrams**: `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart` and
+  `block` drawn natively; Graphviz DOT, D2 and PlantUML sequence/class subsets translated into the
+  native renderer; failed conversion falls back to the code card.
+* **Markdown**: safe HTML subset mapped to native nodes (`<details>/<summary>`, `<kbd>`, `<mark>`,
+  `<sub>`, `<sup>`, `<br>`); CommonMark delimiter-stack emphasis; ~350 HTML5 entities; multi-line
+  setext headings; deterministic fuzzing and a large-document benchmark.
+* **Code blocks**: line numbers, diff colours for `diff`/`patch`, collapsing over 24 lines and
+  numbered copy.
+* **Inputs and exports**: CSV/TSV, `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd converted on
+  open; exports HTML (formulas and diagrams embedded), EPUB 3, SVG, PNG scale (`--export-scale`),
+  PDF paper size (`--paper a4|letter`), print page ranges.
+* **Large documents**: incremental block layout reuse and background layout above 200 000
+  characters.
+* **Reading settings**: text size, line spacing, body font, focus mode, pinned column width and
+  palette JSON overrides; accessibility objects and Tab/Enter link navigation.
+* **New CLI switches**: `--export epub|svg`, `--export-scale`, `--paper`, `--collapse-code`,
+  `--font-size`, `--line-height`, `--reading-font`, `--palette`, `--focus`.
+* Tests: 339 → 460 checks.
+
 ## 1.6.3 — 2026-12-23
 
 * **Security review fixes (MDV-001…009)**: UNC links are checked before any SMB probe (local

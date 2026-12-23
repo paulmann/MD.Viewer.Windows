@@ -5,17 +5,19 @@ CommonMark core plus the GFM and MD.Scribe extensions. The contract, including w
 
 | Area | Covered |
 | --- | --- |
-| Headings | ATX and setext, `{#custom-id}`, optional numbering |
-| Emphasis | bold, italic, both, strike, `==mark==`, `^sup^`, `~sub~` |
-| Code | fenced with `title="…"`, indented, highlighting for ~20 language families, copy button |
-| Tables | per-column alignment, zebra rows, glossary tooltips from two-column tables |
+| Headings | ATX and multi-line setext, `{#custom-id}`, optional numbering |
+| Emphasis | CommonMark delimiter stack: bold, italic, both, rule of three, intraword `_` stays literal, Unicode punctuation flanking; strike, `==mark==`, `^sup^`, `~sub~` |
+| Code | fenced with `title="…"`, indented, highlighting for ~20 language families, copy button, line numbers, diff colours (`diff`/`patch`), collapse over 24 lines, copy with line numbers |
+| Tables | per-column alignment, zebra rows, glossary tooltips from two-column tables, table editor dialog |
 | Lists | nested, ordered with start values, task lists with drawn checkboxes |
 | Quotes | quotes and GitHub alerts (`> [!NOTE]` … `> [!CAUTION]`) |
+| Safe HTML | `<details>/<summary>` card, `<kbd>` key caps, `<mark>`, `<sub>`, `<sup>`, `<br>`; any other raw HTML is shown as source |
 | Footnotes | reference and inline, collected at the bottom |
-| Extras | `[TOC]`, YAML front matter, definition lists, emoji shortcodes (255), typographic replacements |
-| Formulas | `$inline$`, `$$display$$` — the KaTeX/MathJax vocabulary, see [Formulas](Formulas) |
-| Diagrams | Mermaid: `flowchart`/`graph`, `sequenceDiagram`, `pie`, `classDiagram`, `stateDiagram-v2`, `gantt`, `journey` |
+| Extras | `[TOC]`, YAML front matter, definition lists, emoji shortcodes (255), typographic replacements, ~350 HTML5 named entities + numeric references |
+| Formulas | `$inline$`, `$$display$$` — KaTeX/MathJax plus mhchem, siunitx, tags and macros, see [Formulas](Formulas) |
+| Diagrams | Mermaid natively: `flowchart`/`graph`, `sequenceDiagram`, `pie`, `classDiagram`, `stateDiagram-v2`, `gantt`, `journey`, `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`, `block`; DOT, D2 and PlantUML (sequence/class) subsets translated into the same renderer |
 | Images | resolved relative to the document, captions from alt text, placeholder when missing |
+| Input formats | CSV/TSV, Jupyter `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd converted to Markdown on open |
 
 ## Safety limits
 
@@ -35,16 +37,20 @@ CommonMark core plus the GFM and MD.Scribe extensions. The contract, including w
 
 ## Deliberate limits
 
-* **Raw HTML is never executed.** It is shown as source in a labelled card — a security decision, not
-  a missing feature.
+* **Raw HTML is never executed.** Only the safe subset (`<details>/<summary>`, `<kbd>`, `<mark>`,
+  `<sub>`, `<sup>`, `<br>`) becomes native nodes; any other inline HTML appears as literal text and
+  block HTML is shown in a labelled card — a security decision, not a missing feature.
 * **Network access is on demand only.** http/https documents and images load when you open or
   reference them (5 redirects, system proxy, no cookies, 64 MB cap); nothing runs in the background.
-* **Math is a vocabulary, not an engine.** The commands are the ones KaTeX/MathJax accept; the
-  typesetting is ours, so nothing is downloaded and nothing is evaluated. Numbering and colours are
-  parsed but not drawn.
-* Unsupported Mermaid types (`erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`,
-  `sankey`, `xychart`, `C4`, `block`) show a source card with a diagnostic instead of breaking the
-  page.
+* **Math is a vocabulary, not an engine.** The commands are the ones KaTeX/MathJax accept plus the
+  mhchem/siunitx extensions; the typesetting is ours, so nothing is downloaded and nothing is
+  evaluated.
+* Unsupported Mermaid types (`sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`,
+  `packet-beta`, `kanban`, `radar`, `treemap`, `zenuml`) show a source card with a diagnostic instead
+  of breaking the page.
+* **Diagram adapters are subsets**: DOT keeps node `label=` attributes; D2 skips nested blocks and
+  styling keys; PlantUML covers sequence and class diagrams. A failed conversion falls back to the
+  plain code card.
 
 ## Links and confirmation
 

@@ -22,6 +22,7 @@ public sealed class LayoutEngine
     private readonly InlineShaper _shaper;
     private MarkdownDocument _document = null!;
     private int _listDepth;
+    private Dictionary<string, string> _equationTags = new(StringComparer.Ordinal);
 
     public LayoutEngine(Theme theme, FontBook fonts, ImageCache images, RenderSettings settings)
     {
@@ -44,7 +45,7 @@ public sealed class LayoutEngine
 
     private float Px(float dip) => dip * _theme.Scale * _fonts.DpiScale;
 
-    public DocumentLayout Layout(MarkdownDocument document, float width)
+    public DocumentLayout Layout(MarkdownDocument document, float width, DocumentLayout? previous = null)
     {
         _document = document;
         _images.BeginLayout();
@@ -53,12 +54,27 @@ public sealed class LayoutEngine
             : DocumentSource.BaseDirectoryOrUrl(document.FilePath);
         _shaper.BaseDirectory = _images.BaseDirectory;
         _shaper.MaxMathDepth = document.Options.MaxMathDepth;
+        _equationTags = CollectEquationTags(document);
+        _shaper.EquationTagMap = _equationTags;
 
-        var layout = new DocumentLayout { Width = width };
+        string signature = _theme.Scale.ToString("0.####", CultureInfo.InvariantCulture)
+            + "|" + _theme.IsDark + "|" + _theme.SerifReading + "|" + _fonts.DpiScale.ToString("0.####", CultureInfo.InvariantCulture)
+            + "|" + _settings.NumberHeadings + "|" + _settings.CodeLineNumbers + "|" + _settings.WrapCode
+            + "|" + _settings.ShowFrontMatter + "|" + _settings.UnderlineLinks + "|" + _settings.ShowHeadingAnchors
+            + "|" + _settings.CollapseCode
+            + "|" + (_settings.ExpandedCode is { Count: > 0 } expanded
+                ? string.Join(",", expanded.OrderBy(id => id, StringComparer.Ordinal))
+                : string.Empty);
+        bool canReuse = previous is not null
+            && previous.Signature == signature
+            && MathF.Abs(previous.Width - width) < 0.5f
+            && previous.Blocks.Count == document.Blocks.Length;
+
+        var layout = new DocumentLayout { Width = width, Signature = signature };
         float y = Px(Type.PagePaddingTop);
         layout.ContentTop = y;
 
-        BlockLayout[] blocks = LayoutBlocks(document.Blocks, 0f, width, ref y);
+        BlockLayout[] blocks = LayoutBlocks(document.Blocks, 0f, width, ref y, canReuse ? previous!.Blocks.ToArray() : null);
         foreach (BlockLayout block in blocks)
         {
             layout.Blocks.Add(block);
@@ -85,24 +101,53 @@ public sealed class LayoutEngine
 
     // ------------------------------------------------------------- block flow
 
-    private BlockLayout[] LayoutBlocks(Block[] blocks, float left, float width, ref float y)
+    private BlockLayout[] LayoutBlocks(Block[] blocks, float left, float width, ref float y, BlockLayout[]? previous = null)
     {
         var result = new List<BlockLayout>(blocks.Length);
         bool first = true;
         float carry = 0f;
 
-        foreach (Block block in blocks)
+        for (int index = 0; index < blocks.Length; index++)
         {
+            Block block = blocks[index];
             float before = first ? 0f : Before(block);
             y += MathF.Max(carry, before);
 
+            string fingerprint = BlockSignatures.Of(block);
+            if (previous is not null && index < previous.Length)
+            {
+                BlockLayout candidate = previous[index];
+                if (BlockSignatures.IsReusable(candidate)
+                    && fingerprint.Length > 0
+                    && candidate.Fingerprint == fingerprint
+                    && candidate.Source.GetType() == block.GetType()
+                    && MathF.Abs(candidate.Left - left) < 0.5f
+                    && MathF.Abs(candidate.Width - width) < 0.5f)
+                {
+                    // Unchanged block: reuse its measured visuals and just move it to the new Y.
+                    candidate.Top = y;
+                    candidate.Source = block;
+                    if (candidate is HeadingVisual reusedHeading && block is HeadingBlock reusedSource)
+                    {
+                        reusedHeading.Number = _settings.NumberHeadings ? reusedSource.Number : null;
+                    }
+
+                    result.Add(candidate);
+                    y += candidate.Height;
+                    carry = After(block);
+                    first = false;
+                    continue;
+                }
+            }
+
             BlockLayout visual = LayoutBlock(block, left, width, ref y);
+            visual.Fingerprint = fingerprint;
+            visual.Source = block;
             result.Add(visual);
             carry = After(block);
             first = false;
         }
 
-        y += carry > 0 ? 0f : 0f;
         return [.. result];
     }
 
@@ -146,6 +191,8 @@ public sealed class LayoutEngine
                 return LayoutQuote(quote, left, width, ref y);
             case AlertBlock alert:
                 return LayoutAlert(alert, left, width, ref y);
+            case DetailsBlock details:
+                return LayoutDetails(details, left, width, ref y);
             case ListBlock list:
                 return LayoutList(list, left, width, ref y, 0);
             case TableBlock table:
@@ -246,25 +293,56 @@ public sealed class LayoutEngine
 
     private BlockLayout LayoutCode(CodeBlock code, float left, float width, ref float y)
     {
+        // Graphviz DOT, D2 and PlantUML subsets are translated to Mermaid and drawn natively.
+        if (MdViewer.Core.Diagrams.DiagramAdapters.IsDiagramLanguage(code.Language)
+            && MdViewer.Core.Diagrams.DiagramAdapters.TryConvert(code.Language, code.Text, out string converted, out _))
+        {
+            BlockLayout? diagram = TryCreateDiagramVisual(code, converted, left, width, ref y);
+            if (diagram is not null)
+            {
+                return diagram;
+            }
+        }
+
         float lineHeight = Type.MonoSize * Type.MonoLineHeight * _theme.Scale;
         Font mono = _fonts.MonoFont(Type.MonoSize * _theme.Scale);
         FontLineMetrics metrics = _fonts.Metrics(mono);
         float ascent = metrics.Ascent;
         float padding = Px(14f);
         float header = code.Language is { Length: > 0 } || code.Title is { Length: > 0 } ? Px(30f) : 0f;
-        float available = width - padding * 2f;
+        string anchorId = "code-" + y.ToString("0", CultureInfo.InvariantCulture);
 
         LanguageMode mode = SyntaxHighlighter.Resolve(code.Language);
+        bool diff = mode == LanguageMode.Diff;
         var state = new HighlightState();
         List<Token> tokens = SyntaxHighlighter.Tokenize(code.Text, mode, state);
 
         string[] rawLines = code.Text.Length == 0 ? [string.Empty] : code.Text.Split('\n');
-        var lines = new List<CodeLine>(rawLines.Length);
+        bool collapsed = _settings.CollapseCode
+            && rawLines.Length > CodeCollapseLines
+            && _settings.ExpandedCode?.Contains(anchorId) != true;
+        int visibleLogical = collapsed ? CodeCollapsePreview : rawLines.Length;
+        int hiddenLines = collapsed ? rawLines.Length - visibleLogical : 0;
+
+        bool lineNumbers = _settings.CodeLineNumbers;
+        float gutter = lineNumbers
+            ? _fonts.Measure(new string('0', rawLines.Length.ToString(CultureInfo.InvariantCulture).Length), mono) + Px(18f)
+            : 0f;
+        float available = MathF.Max(Px(40f), width - padding * 2f - gutter);
+
+        var lines = new List<CodeLine>(Math.Min(rawLines.Length, visibleLogical) + 4);
         int offset = 0;
 
-        foreach (string raw in rawLines)
+        for (int lineIndex = 0; lineIndex < visibleLogical; lineIndex++)
         {
-            var line = new CodeLine { Height = MathF.Max(lineHeight, ascent + metrics.Descent) };
+            string raw = rawLines[lineIndex];
+            CodeDiffKind diffKind = DiffKindOf(diff, raw);
+            var line = new CodeLine
+            {
+                Height = MathF.Max(lineHeight, ascent + metrics.Descent),
+                Number = lineIndex + 1,
+                Diff = diffKind,
+            };
             int lineStart = offset;
             int lineEnd = offset + raw.Length;
 
@@ -281,6 +359,7 @@ public sealed class LayoutEngine
 
                 string text = code.Text[runStart..i];
                 float widthPx = _fonts.Measure(text, mono);
+                Color color = diff ? DiffColor(diffKind, kind) : CodeColor(kind);
 
                 if (_settings.WrapCode && column > 0 && column + widthPx > available)
                 {
@@ -301,11 +380,16 @@ public sealed class LayoutEngine
 
                     if (head.Length > 0)
                     {
-                        line.Runs.Add(MakeCodeRun(head, kind, column, headWidth, mono, ascent, metrics));
-                        line.Width = column + headWidth;
+                        line.Runs.Add(MakeCodeRun(head, kind, column + gutter, headWidth, mono, ascent, metrics, color));
+                        line.Width = column + headWidth + gutter;
                         lines.Add(line);
 
-                        line = new CodeLine { Height = lineHeight };
+                        line = new CodeLine
+                        {
+                            Height = lineHeight,
+                            Number = 0,
+                            Diff = diffKind,
+                        };
                         text = text[head.Length..];
                         widthPx = _fonts.Measure(text, mono);
                         column = 0;
@@ -314,9 +398,9 @@ public sealed class LayoutEngine
 
                 if (text.Length > 0)
                 {
-                    line.Runs.Add(MakeCodeRun(text, kind, column, widthPx, mono, ascent, metrics));
+                    line.Runs.Add(MakeCodeRun(text, kind, column + gutter, widthPx, mono, ascent, metrics, color));
                     column += widthPx;
-                    line.Width = column;
+                    line.Width = column + gutter;
                 }
             }
 
@@ -325,7 +409,8 @@ public sealed class LayoutEngine
         }
 
         float contentHeight = lines.Sum(l => l.Height);
-        float height = header + padding + contentHeight + padding * 0.75f;
+        float collapseBar = collapsed ? Px(30f) : 0f;
+        float height = header + padding + contentHeight + collapseBar + padding * 0.75f;
 
         var visual = new CodeVisual
         {
@@ -338,14 +423,20 @@ public sealed class LayoutEngine
             Left = left,
             Width = width,
             Height = height,
-            AnchorId = "code-" + y.ToString("0", CultureInfo.InvariantCulture),
+            AnchorId = anchorId,
+            Gutter = gutter,
+            LineNumbers = lineNumbers,
+            CanCollapse = rawLines.Length > CodeCollapseLines,
+            Collapsible = collapsed,
+            HiddenLines = hiddenLines,
+            CollapseBarHeight = collapseBar,
         };
 
         y += height;
         return visual;
     }
 
-    private Run MakeCodeRun(string text, TokenKind kind, float x, float width, Font mono, float ascent, FontLineMetrics metrics) => new()
+    private Run MakeCodeRun(string text, TokenKind kind, float x, float width, Font mono, float ascent, FontLineMetrics metrics, Color color) => new()
     {
         Text = text,
         Style = new TextStyle
@@ -353,12 +444,51 @@ public sealed class LayoutEngine
             Font = mono,
             Family = _fonts.MonoFamily,
             SizeDip = Type.MonoSize * _theme.Scale,
-            Color = CodeColor(kind),
+            Color = color,
         },
         X = x,
         Width = width,
         Height = metrics.LineSpacing,
         Ascent = ascent,
+    };
+
+    private const int CodeCollapseLines = 24;
+    private const int CodeCollapsePreview = 12;
+
+    private static CodeDiffKind DiffKindOf(bool diff, string line)
+    {
+        if (!diff || line.Length == 0)
+        {
+            return CodeDiffKind.None;
+        }
+
+        if (line.StartsWith("+++", StringComparison.Ordinal) || line.StartsWith("---", StringComparison.Ordinal)
+            || line.StartsWith("diff ", StringComparison.Ordinal) || line.StartsWith("index ", StringComparison.Ordinal)
+            || line.StartsWith("Index:", StringComparison.Ordinal) || line.StartsWith("===", StringComparison.Ordinal))
+        {
+            return CodeDiffKind.Header;
+        }
+
+        if (line.StartsWith("@@", StringComparison.Ordinal))
+        {
+            return CodeDiffKind.Hunk;
+        }
+
+        return line[0] switch
+        {
+            '+' => CodeDiffKind.Added,
+            '-' => CodeDiffKind.Removed,
+            _ => CodeDiffKind.None,
+        };
+    }
+
+    private Color DiffColor(CodeDiffKind kind, TokenKind token) => kind switch
+    {
+        CodeDiffKind.Added => _theme.Colors.DiffAddText,
+        CodeDiffKind.Removed => _theme.Colors.DiffDelText,
+        CodeDiffKind.Hunk => _theme.Colors.DiffHunkText,
+        CodeDiffKind.Header => _theme.Colors.Comment,
+        _ => CodeColor(token),
     };
 
     private Color CodeColor(TokenKind kind) => kind switch
@@ -403,11 +533,82 @@ public sealed class LayoutEngine
 
     // ------------------------------------------------------------------- math
 
+    private static Dictionary<string, string> CollectEquationTags(MarkdownDocument document)
+    {
+        var formulas = new List<string>();
+        void WalkInlines(Inline[]? inlines)
+        {
+            if (inlines is null)
+            {
+                return;
+            }
+
+            foreach (Inline inline in inlines)
+            {
+                switch (inline)
+                {
+                    case MathInline math:
+                        formulas.Add(math.Tex);
+                        break;
+                    case StyledInline styled:
+                        WalkInlines(styled.Children);
+                        break;
+                    case LinkInline link:
+                        WalkInlines(link.Children);
+                        break;
+                }
+            }
+        }
+
+        void WalkBlocks(IEnumerable<Block> blocks)
+        {
+            foreach (Block block in blocks)
+            {
+                switch (block)
+                {
+                    case MathBlock math:
+                        formulas.Add(math.Tex);
+                        break;
+                    case ParagraphBlock paragraph:
+                        WalkInlines(paragraph.Inlines);
+                        break;
+                    case HeadingBlock heading:
+                        WalkInlines(heading.Inlines);
+                        break;
+                    case QuoteBlock quote:
+                        WalkBlocks(quote.Children);
+                        break;
+                    case AlertBlock alert:
+                        WalkBlocks(alert.Children);
+                        break;
+                    case ListBlock list:
+                        foreach (ListItem item in list.Items)
+                        {
+                            WalkBlocks(item.Children);
+                        }
+
+                        break;
+                    case FootnoteSectionBlock footnotes:
+                        foreach (FootnoteNote note in footnotes.Notes)
+                        {
+                            WalkBlocks(note.Children);
+                        }
+
+                        break;
+                }
+            }
+        }
+
+        WalkBlocks(document.Blocks);
+        return EquationTags.Collect(formulas);
+    }
+
     private BlockLayout LayoutMath(MathBlock math, float left, float width, ref float y)
     {
         float pad = Px(18f);
         float size = Type.BaseSize * 1.12f * _theme.Scale * _fonts.DpiScale;
-        MathLines lines = MathParser.Parse(math.Tex, display: true, _document.Options.MaxMathDepth);
+        string tex = EquationTags.Substitute(math.Tex, _equationTags);
+        MathLines lines = MathParser.Parse(tex, display: true, _document.Options.MaxMathDepth);
         MathBox box = new MathLayout(_fonts, _theme.Colors.Text).Build(lines, size, display: true);
 
         // A long display formula shrinks until it fits the page instead of overflowing.
@@ -425,6 +626,7 @@ public sealed class LayoutEngine
             Ctx = _context,
             Box = box,
             Padding = pad,
+            Tag = lines.Tag,
             Top = y,
             Left = left,
             Width = width,
@@ -489,6 +691,45 @@ public sealed class LayoutEngine
     }
 
     // ------------------------------------------------------------------ lists
+
+    private BlockLayout LayoutDetails(DetailsBlock details, float left, float width, ref float y)
+    {
+        float padX = Px(12f);
+        float padTop = Px(8f);
+        float summaryLeft = left + Px(30f);
+        float summaryWidth = MathF.Max(80f, width - Px(44f));
+        float size = Type.BaseSize * 0.94f * _theme.Scale;
+        Font font = _fonts.UiFont(size, FontStyle.Bold);
+        TextStyle style = BodyStyle(font, size, _theme.Colors.Text);
+        ShapedText summary = _shaper.Shape(details.Summary, summaryWidth, style, 1.36f);
+        float summaryHeight = MathF.Max(summary.Height, font.GetHeight());
+
+        float innerTop = y + padTop + summaryHeight + Px(8f);
+        float innerY = innerTop;
+        BlockLayout[] children = LayoutBlocks(details.Children, left + Px(14f), MathF.Max(80f, width - Px(28f)), ref innerY);
+        float height = innerY - y + Px(10f);
+        if (children.Length == 0)
+        {
+            height = padTop + summaryHeight + Px(10f);
+        }
+
+        var visual = new DetailsVisual
+        {
+            Source = details,
+            Ctx = _context,
+            Summary = summary,
+            Children = children,
+            Top = y,
+            Left = left + padX - padX,
+            Width = width,
+            Height = height,
+        };
+
+        y += height;
+        _ = summaryLeft;
+        _ = innerTop;
+        return visual;
+    }
 
     private BlockLayout LayoutList(ListBlock list, float left, float width, ref float y, int level)
     {
@@ -1011,28 +1252,52 @@ public sealed class LayoutEngine
 
     // ---------------------------------------------------------------- mermaid
 
+    private BlockLayout? TryCreateDiagramVisual(Block source, string sourceText, float left, float width, ref float y)
+    {
+        if (!MdViewer.Core.Diagrams.MermaidDiagrams.TryParse(sourceText, out MdViewer.Core.Diagrams.MermaidDiagram? model, out _) || model is null)
+        {
+            return null;
+        }
+
+        var block = new MermaidBlock { Source = sourceText, Title = (source as CodeBlock)?.Title ?? (source as MermaidBlock)?.Title, LineNumber = (source as CodeBlock)?.LineNumber ?? 0 };
+        BlockLayout? graphic = model switch
+        {
+            MdViewer.Core.Diagrams.FlowchartDiagram flow => DiagramVisual.Create(_context, block, flow.Chart, flow.IsState, left, y, width),
+            MdViewer.Core.Diagrams.SequenceDiagram sequence => SequenceVisual.Create(_context, block, sequence, left, y, width),
+            MdViewer.Core.Diagrams.PieDiagram pie => PieVisual.Create(_context, block, pie, left, y, width),
+            MdViewer.Core.Diagrams.ClassDiagram classes => ClassVisual.Create(_context, block, classes, left, y, width),
+            MdViewer.Core.Diagrams.GanttDiagram gantt => GanttVisual.Create(_context, block, gantt, left, y, width),
+            MdViewer.Core.Diagrams.JourneyDiagram journey => JourneyVisual.Create(_context, block, journey, left, y, width),
+            MdViewer.Core.Diagrams.ErDiagram er => ErVisual.Create(_context, block, er, left, y, width),
+            MdViewer.Core.Diagrams.GitGraphDiagram git => GitGraphVisual.Create(_context, block, git, left, y, width),
+            MdViewer.Core.Diagrams.MindmapDiagram mindmap => MindmapVisual.Create(_context, block, mindmap, left, y, width),
+            MdViewer.Core.Diagrams.TimelineDiagram timeline => TimelineVisual.Create(_context, block, timeline, left, y, width),
+            MdViewer.Core.Diagrams.QuadrantDiagram quadrant => QuadrantVisual.Create(_context, block, quadrant, left, y, width),
+            MdViewer.Core.Diagrams.XyChartDiagram chart => XyChartVisual.Create(_context, block, chart, left, y, width),
+            MdViewer.Core.Diagrams.BlockDiagram grid => BlockGridVisual.Create(_context, block, grid, left, y, width),
+            _ => null,
+        };
+
+        if (graphic is null)
+        {
+            return null;
+        }
+
+        graphic.Source = source;
+        graphic.AnchorId = "diagram-" + y.ToString("0", CultureInfo.InvariantCulture);
+        y += graphic.Height;
+        return graphic;
+    }
+
     private BlockLayout LayoutMermaid(MermaidBlock block, float left, float width, ref float y)
     {
-        if (MdViewer.Core.Diagrams.MermaidDiagrams.TryParse(block.Source, out MdViewer.Core.Diagrams.MermaidDiagram? model, out string? error) && model is not null)
+        BlockLayout? diagram = TryCreateDiagramVisual(block, block.Source, left, width, ref y);
+        if (diagram is not null)
         {
-            BlockLayout? graphic = model switch
-            {
-                MdViewer.Core.Diagrams.FlowchartDiagram flow => DiagramVisual.Create(_context, block, flow.Chart, flow.IsState, left, y, width),
-                MdViewer.Core.Diagrams.SequenceDiagram sequence => SequenceVisual.Create(_context, block, sequence, left, y, width),
-                MdViewer.Core.Diagrams.PieDiagram pie => PieVisual.Create(_context, block, pie, left, y, width),
-                MdViewer.Core.Diagrams.ClassDiagram classes => ClassVisual.Create(_context, block, classes, left, y, width),
-                MdViewer.Core.Diagrams.GanttDiagram gantt => GanttVisual.Create(_context, block, gantt, left, y, width),
-                MdViewer.Core.Diagrams.JourneyDiagram journey => JourneyVisual.Create(_context, block, journey, left, y, width),
-                _ => null,
-            };
-
-            if (graphic is not null)
-            {
-                graphic.AnchorId = "diagram-" + y.ToString("0", CultureInfo.InvariantCulture);
-                y += graphic.Height;
-                return graphic;
-            }
+            return diagram;
         }
+
+        MdViewer.Core.Diagrams.MermaidDiagrams.TryParse(block.Source, out _, out string? error);
 
         Font mono = _fonts.MonoFont(Type.MonoSize * 0.9f * _theme.Scale);
         float lineHeight = _fonts.Metrics(mono).LineSpacing;

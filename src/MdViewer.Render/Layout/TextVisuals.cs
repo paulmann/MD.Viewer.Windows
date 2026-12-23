@@ -52,6 +52,8 @@ public class TextVisual : BlockLayout
         }
     }
 
+    public override void CollectText(TextSelectionMap map) => map.AddShaped(Text, Left, Top);
+
     public override void CollectLinks(List<LinkRegion> regions)
     {
         float y = Top;
@@ -189,13 +191,41 @@ public sealed class MathBlockVisual : BlockLayout
 
     public float Padding { get; init; }
 
+    /// <summary>Equation number from \tag{...}, drawn at the right edge.</summary>
+    public string? Tag { get; set; }
+
     public override void Paint(PaintContext ctx)
     {
         var card = new RectangleF(Left, Top, Width, Height);
         ctx.FillRound(card, Ctx.Px(10f), Ctx.Colors.CodeBg);
 
-        float x = Left + MathF.Max(Padding, (Width - Box.Width) / 2f);
+        float tagSpace = Tag is { Length: > 0 } ? Ctx.Px(56f) : 0f;
+        float x = Left + MathF.Max(Padding, (Width - tagSpace - Box.Width) / 2f);
         Box.Paint(ctx, x, Top + Padding + Box.Ascent);
+
+        if (Tag is { Length: > 0 } tag)
+        {
+            Font tagFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.94f * Ctx.Theme.Scale);
+            string label = "(" + tag + ")";
+            float tagWidth = ctx.Fonts.Measure(label, tagFont);
+            var style = new TextStyle
+            {
+                Font = tagFont,
+                Family = ctx.Fonts.UiFamily,
+                SizeDip = Ctx.Theme.Type.BaseSize * 0.94f * Ctx.Theme.Scale,
+                Color = Ctx.Colors.TextMuted,
+            };
+            var run = new Run
+            {
+                Text = label,
+                Style = style,
+                Width = tagWidth,
+                Height = ctx.Fonts.Metrics(tagFont).LineSpacing,
+                Ascent = ctx.Fonts.Metrics(tagFont).Ascent,
+            };
+            float tagTop = Top + (Height - run.Height) / 2f;
+            ctx.DrawRun(run, Left + Width - Padding - tagWidth, tagTop);
+        }
     }
 }
 
@@ -205,6 +235,8 @@ public sealed class HtmlVisual : BlockLayout
     public required LayoutContext Ctx { get; init; }
 
     public required ShapedText Text { get; init; }
+
+    public override void CollectText(TextSelectionMap map) => map.AddShaped(Text, Left + Ctx.Px(14f), Top + Ctx.Px(28f));
 
     public override void Paint(PaintContext ctx)
     {

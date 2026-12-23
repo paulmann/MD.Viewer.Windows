@@ -135,6 +135,49 @@ public sealed class TableVisual : BlockLayout
         _ = !bold || contentWidth >= 0;
     }
 
+    public override void CollectText(TextSelectionMap map)
+    {
+        float x = Left;
+        for (int c = 0; c < ColumnWidths.Length; c++)
+        {
+            AddCellText(map, Headers[c], x, Top, ColumnWidths[c], HeaderHeight);
+            x += ColumnWidths[c];
+        }
+
+        float rowTop = Top + HeaderHeight;
+        for (int r = 0; r < Rows.Length; r++)
+        {
+            x = Left;
+            for (int c = 0; c < ColumnWidths.Length; c++)
+            {
+                AddCellText(map, Rows[r][c], x, rowTop, ColumnWidths[c], RowHeights[r]);
+                x += ColumnWidths[c];
+            }
+
+            rowTop += RowHeights[r];
+        }
+    }
+
+    private void AddCellText(TextSelectionMap map, TableCellVisual cell, float x, float y, float width, float height)
+    {
+        float contentWidth = width - Ctx.Px(CellPadX * 2f);
+        float textHeight = cell.Text.Lines.Sum(l => l.Height);
+        float lineTop = y + MathF.Max(Ctx.Px(CellPadY), (height - textHeight) / 2f);
+
+        foreach (ShapedLine line in cell.Text.Lines)
+        {
+            float dx = cell.EffectiveAlign switch
+            {
+                CellAlign.Center => x + (width - MathF.Min(line.Width, contentWidth)) / 2f,
+                CellAlign.Right => x + width - Ctx.Px(CellPadX) - MathF.Min(line.Width, contentWidth),
+                _ => x + Ctx.Px(CellPadX),
+            };
+
+            map.AddRuns(line.Runs, dx, lineTop, line.Height, line.Width);
+            lineTop += line.Height;
+        }
+    }
+
     public override void CollectLinks(List<LinkRegion> regions)
     {
         float y = Top + HeaderHeight;

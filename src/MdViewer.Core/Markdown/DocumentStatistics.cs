@@ -56,6 +56,10 @@ public sealed record DocumentStatistics(
                     case AlertBlock alert:
                         Walk(alert.Children);
                         break;
+                    case DetailsBlock details:
+                        CountInlineImages(details.Summary);
+                        Walk(details.Children);
+                        break;
                     case ListBlock list:
                         foreach (ListItem item in list.Items)
                         {

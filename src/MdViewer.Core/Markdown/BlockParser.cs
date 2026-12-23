@@ -101,6 +101,12 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
+            if (depth < maxDepth && TryDetailsBlock(lines, ref i, end, depth, out Block? details))
+            {
+                blocks.Add(details!);
+                continue;
+            }
+
             if (TryHtmlBlock(lines, ref i, end, out Block? html))
             {
                 blocks.Add(html!);
@@ -183,33 +189,72 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     private bool TrySetextHeading(string[] lines, ref int i, int end, out HeadingBlock? heading)
     {
         heading = null;
-        if (i + 1 >= end)
-        {
-            return false;
-        }
-
         string first = lines[i];
-        if (IsBlank(first) || IsBlockStart(first))
+        if (IsBlank(first) || LeadingSpaces(first) > 3 || IsBlockStart(first))
         {
             return false;
         }
 
-        string underline = lines[i + 1].TrimEnd();
-        if (underline.Length == 0)
+        // A setext heading may span several lines; the underline is the first
+        // line that consists solely of '=' or '-' (up to 3 spaces of indent).
+        int k = i + 1;
+        while (k < end)
+        {
+            string line = lines[k];
+            if (IsBlank(line))
+            {
+                return false;
+            }
+
+            if (TrySetextUnderline(line, out int level))
+            {
+                string text = string.Join("\n", lines[i..k]).Trim();
+                heading = BuildHeading(level, text);
+                i = k + 1;
+                return true;
+            }
+
+            if (IsBlockStart(line))
+            {
+                return false;
+            }
+
+            k++;
+        }
+
+        return false;
+    }
+
+    private static bool TrySetextUnderline(string line, out int level)
+    {
+        level = 0;
+        int indent = LeadingSpaces(line);
+        if (indent > 3)
         {
             return false;
         }
 
-        bool equals = underline.All(c => c == '=');
-        bool dashes = underline.All(c => c == '-');
-        if ((!equals && !dashes) || underline.Length > first.TrimEnd().Length + 3)
+        string trimmed = line[indent..].TrimEnd();
+        if (trimmed.Length == 0)
         {
             return false;
         }
 
-        int level = equals ? 1 : 2;
-        heading = BuildHeading(level, first.Trim());
-        i += 2;
+        char marker = trimmed[0];
+        if (marker is not ('=' or '-'))
+        {
+            return false;
+        }
+
+        foreach (char ch in trimmed)
+        {
+            if (ch != marker)
+            {
+                return false;
+            }
+        }
+
+        level = marker == '=' ? 1 : 2;
         return true;
     }
 
@@ -1033,6 +1078,98 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         }
 
         block = new HtmlBlock { Html = sb.ToString().TrimEnd() };
+        i = j;
+        return true;
+    }
+
+    /// <summary>
+    /// &lt;details&gt;…&lt;/details&gt; becomes a native card: the summary is parsed as
+    /// inline Markdown and the body as ordinary blocks. Raw HTML is never executed.
+    /// </summary>
+    private bool TryDetailsBlock(string[] lines, ref int i, int end, int depth, out Block? block)
+    {
+        block = null;
+        string first = lines[i].TrimStart();
+        if (LeadingSpaces(lines[i]) > 3 || !first.StartsWith("<details", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        int nesting = 0;
+        int j = i;
+        var collected = new List<string>();
+        while (j < end)
+        {
+            string line = lines[j];
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith("<details", StringComparison.OrdinalIgnoreCase))
+            {
+                nesting++;
+            }
+
+            if (trimmed.Contains("</details>", StringComparison.OrdinalIgnoreCase))
+            {
+                nesting--;
+                int closeIndex = trimmed.IndexOf("</details>", StringComparison.OrdinalIgnoreCase);
+                string before = trimmed[..closeIndex];
+                if (before.Length > 0)
+                {
+                    collected.Add(before);
+                }
+
+                if (nesting <= 0)
+                {
+                    j++;
+                    break;
+                }
+
+                collected.Add(line);
+                j++;
+                continue;
+            }
+
+            if (j > i)
+            {
+                collected.Add(line);
+            }
+            else
+            {
+                // Strip the opening <details ...> tag but keep any text after it.
+                int tagEnd = line.IndexOf('>');
+                string rest = tagEnd >= 0 ? line[(tagEnd + 1)..] : string.Empty;
+                if (rest.Trim().Length > 0)
+                {
+                    collected.Add(rest);
+                }
+            }
+
+            j++;
+        }
+
+        if (nesting > 0)
+        {
+            return false;
+        }
+
+        string content = string.Join("\n", collected);
+        Inline[] summary = [];
+        string body = content;
+        int summaryOpen = content.IndexOf("<summary", StringComparison.OrdinalIgnoreCase);
+        if (summaryOpen >= 0)
+        {
+            int summaryTagEnd = content.IndexOf('>', summaryOpen);
+            int summaryClose = content.IndexOf("</summary>", summaryTagEnd + 1, StringComparison.OrdinalIgnoreCase);
+            if (summaryTagEnd >= 0 && summaryClose > summaryTagEnd)
+            {
+                string summaryText = content[(summaryTagEnd + 1)..summaryClose].Trim();
+                summary = summaryText.Length == 0 ? [] : inline.Parse(summaryText, i + 1);
+                body = content[..summaryOpen] + content[(summaryClose + "</summary>".Length)..];
+            }
+        }
+
+        string[] bodyLines = body.Replace("\r\n", "\n").Split('\n');
+        Block[] children = Parse(bodyLines, 0, bodyLines.Length, depth + 1);
+        block = new DetailsBlock { Summary = summary, Children = children };
         i = j;
         return true;
     }

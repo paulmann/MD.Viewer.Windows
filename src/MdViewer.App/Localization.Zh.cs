@@ -16,6 +16,7 @@ public static partial class L
         "menu.openUrl" => "打开 URL…",
         "externalImages.blocked" => "此文档中的外部图片已被阻止",
         "externalImages.allow" => "允许外部图片",
+        "externalImages.outputBlocked" => "此文档中的外部图片已被阻止——在允许之前，打印和 PDF 导出会跳过它们",
         "menu.reload" => "重新加载",
         "menu.save" => "保存",
         "menu.saveAs" => "另存为…",

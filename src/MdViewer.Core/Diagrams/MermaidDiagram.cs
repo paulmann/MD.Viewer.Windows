@@ -275,7 +275,7 @@ public static class MermaidDiagrams
 {
     private static readonly string[] KnownUnsupported =
     [
-        "erDiagram", "gitGraph", "mindmap", "timeline", "quadrantChart", "sankey-beta", "xychart-beta", "C4Context", "block-beta",
+        "sankey-beta", "C4Context", "requirementDiagram", "architecture-beta", "packet-beta", "kanban", "radar", "treemap", "zenuml",
     ];
 
     public static bool TryParse(string source, out MermaidDiagram? diagram, out string? error)
@@ -365,6 +365,69 @@ public static class MermaidDiagrams
                 if (MermaidJourney.TryParse(source, out JourneyDiagram? journey, out error) && journey is not null)
                 {
                     diagram = journey;
+                    return true;
+                }
+
+                return false;
+
+            case "erdiagram":
+                if (MermaidEr.TryParse(source, out ErDiagram? er, out error) && er is not null)
+                {
+                    diagram = er;
+                    return true;
+                }
+
+                return false;
+
+            case "gitgraph":
+                if (MermaidGitGraph.TryParse(source, out GitGraphDiagram? git, out error) && git is not null)
+                {
+                    diagram = git;
+                    return true;
+                }
+
+                return false;
+
+            case "mindmap":
+                if (MermaidMindmap.TryParse(source, out MindmapDiagram? mindmap, out error) && mindmap is not null)
+                {
+                    diagram = mindmap;
+                    return true;
+                }
+
+                return false;
+
+            case "timeline":
+                if (MermaidTimeline.TryParse(source, out TimelineDiagram? timeline, out error) && timeline is not null)
+                {
+                    diagram = timeline;
+                    return true;
+                }
+
+                return false;
+
+            case "quadrantchart":
+                if (MermaidQuadrant.TryParse(source, out QuadrantDiagram? quadrant, out error) && quadrant is not null)
+                {
+                    diagram = quadrant;
+                    return true;
+                }
+
+                return false;
+
+            case "xychart-beta" or "xychart":
+                if (MermaidXyChart.TryParse(source, out XyChartDiagram? xyChart, out error) && xyChart is not null)
+                {
+                    diagram = xyChart;
+                    return true;
+                }
+
+                return false;
+
+            case "block-beta" or "block":
+                if (MermaidBlockBeta.TryParse(source, out BlockDiagram? blocks, out error) && blocks is not null)
+                {
+                    diagram = blocks;
                     return true;
                 }
 

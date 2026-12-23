@@ -1,11 +1,40 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Text;
 using System.Windows.Forms;
 using MdViewer.Core.Highlighting;
+using MdViewer.Core.Markdown;
 using MdViewer.Render.Text;
 using MdViewer.Render.Theming;
 
 namespace MdViewer.App;
+
+/// <summary>Markdown formatting actions offered by the editor menu and shortcuts.</summary>
+public enum FormatKind
+{
+    Heading1,
+    Heading2,
+    Heading3,
+    Heading4,
+    Heading5,
+    Heading6,
+    Bold,
+    Italic,
+    Strike,
+    InlineCode,
+    Quote,
+    BulletList,
+    NumberedList,
+    TaskList,
+    CodeBlock,
+    MathBlock,
+    MermaidBlock,
+    Link,
+    Image,
+    HorizontalRule,
+    Table,
+    ToggleTask,
+}
 
 /// <summary>
 /// A small, self-contained Markdown text editor: soft wrap, syntax colouring,
@@ -53,11 +82,13 @@ public sealed class MarkdownEditor : Control
     private int _currentHit = -1;
     private Theme _theme = ThemeCatalog.Light;
     private FontBook _fonts = new(1f);
+    private ContextMenuStrip? _contextMenu;
 
     public MarkdownEditor()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         TabStop = true;
+        AllowDrop = true;
 
         _blink = new System.Windows.Forms.Timer { Interval = 530 };
         _blink.Tick += (sender, args) =>
@@ -70,6 +101,10 @@ public sealed class MarkdownEditor : Control
             _caretVisible = !_caretVisible;
             InvalidateCaret();
         };
+
+        _contextMenu = new ContextMenuStrip { ShowImageMargin = false };
+        _contextMenu.Opening += OnContextMenuOpening;
+        ContextMenuStrip = _contextMenu;
     }
 
     public event EventHandler? TextChangedByUser;
@@ -77,6 +112,21 @@ public sealed class MarkdownEditor : Control
     public event EventHandler? CaretMoved;
 
     public event EventHandler<int>? ZoomRequested;
+
+    /// <summary>An image from the clipboard that the host should save next to the document.</summary>
+    public event EventHandler<Image>? ImagePasteRequested;
+
+    /// <summary>Files dropped onto the editor: the host computes the links and inserts them.</summary>
+    public event EventHandler<string[]>? FilesDropped;
+
+    /// <summary>The user asked for the symbol and template palette.</summary>
+    public event EventHandler? SymbolPaletteRequested;
+
+    /// <summary>The user asked to open the table editor for the table under the caret.</summary>
+    public event EventHandler? TableEditorRequested;
+
+    /// <summary>The editor viewport scrolled (wheel or caret scroll) — preview sync listens.</summary>
+    public event EventHandler? ViewportChanged;
 
     public new event EventHandler? TextChanged;
 
@@ -325,9 +375,56 @@ public sealed class MarkdownEditor : Control
         SetCaret(offset, select: false);
     }
 
+    /// <summary>First logical line visible at the top of the editor (1-based).</summary>
+    public int FirstVisibleLine
+    {
+        get
+        {
+            EnsureWrap();
+            int line = (int)(_scrollY / MathF.Max(1f, LineHeight));
+            int logical = 1;
+            for (int i = 0; i < _lines.Count && i <= line; i++)
+            {
+                if (i == 0 || _lines[i - 1].HardBreak)
+                {
+                    logical = i + 1;
+                }
+            }
+
+            return Math.Clamp(logical, 1, Math.Max(1, LineCount));
+        }
+    }
+
+    /// <summary>Scrolls the editor viewport (without moving the caret) to bring a line into view.</summary>
+    public void ScrollViewportToLine(int oneBasedLine)
+    {
+        EnsureWrap();
+        int index = Math.Clamp(oneBasedLine - 1, 0, Math.Max(0, _lines.Count - 1));
+        float target = MathF.Max(0f, index * LineHeight - ClientSize.Height * 0.25f);
+        if (MathF.Abs(target - _scrollY) < 0.5f)
+        {
+            return;
+        }
+
+        _scrollY = target;
+        ClampScroll();
+        Invalidate();
+        ViewportChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public void GoToOffset(int offset, bool select = false)
     {
         SetCaret(Math.Clamp(offset, 0, _text.Length), select);
+    }
+
+    /// <summary>Selects a range of characters (used by formatting, menus and tests).</summary>
+    public void SetSelection(int start, int end)
+    {
+        _anchor = Math.Clamp(start, 0, _text.Length);
+        _caret = Math.Clamp(end, 0, _text.Length);
+        EnsureCaretVisible();
+        Invalidate();
+        CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
     private void EnsureCaretVisible()
@@ -335,6 +432,7 @@ public sealed class MarkdownEditor : Control
         int line = LineOf(_caret);
         float top = line * LineHeight;
         float bottom = top + LineHeight;
+        float previous = _scrollY;
 
         if (top - _scrollY < 0)
         {
@@ -346,6 +444,10 @@ public sealed class MarkdownEditor : Control
         }
 
         ClampScroll();
+        if (MathF.Abs(previous - _scrollY) > 0.5f)
+        {
+            ViewportChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void ClampScroll()
@@ -614,14 +716,38 @@ public sealed class MarkdownEditor : Control
             return;
         }
 
-        InsertText(e.KeyChar.ToString());
+        TypeCharacter(e.KeyChar);
         e.Handled = true;
+    }
+
+    /// <summary>Types one character with auto-pairing; returns true when handled.</summary>
+    public bool TypeCharacter(char c)
+    {
+        if (IsReadOnly)
+        {
+            return false;
+        }
+
+        if (TryAutoPair(c))
+        {
+            return true;
+        }
+
+        InsertText(c.ToString());
+        return true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         bool ctrl = e.Control;
         bool shift = e.Shift;
+
+        if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
+        {
+            MoveLines(e.KeyCode == Keys.Up ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
 
         switch (e.KeyCode)
         {
@@ -691,15 +817,51 @@ public sealed class MarkdownEditor : Control
                     e.Handled = true;
                     return;
                 case Keys.B when !IsReadOnly:
-                    WrapSelection("**");
+                    ApplyFormat(FormatKind.Bold);
                     e.Handled = true;
                     return;
                 case Keys.I when !IsReadOnly:
-                    WrapSelection("*");
+                    ApplyFormat(FormatKind.Italic);
+                    e.Handled = true;
+                    return;
+                case Keys.K when !IsReadOnly && shift:
+                    ApplyFormat(FormatKind.CodeBlock);
                     e.Handled = true;
                     return;
                 case Keys.K when !IsReadOnly:
-                    WrapSelection("[", "](https://)");
+                    ApplyFormat(FormatKind.Link);
+                    e.Handled = true;
+                    return;
+                case Keys.X when !IsReadOnly && shift:
+                    ApplyFormat(FormatKind.Strike);
+                    e.Handled = true;
+                    return;
+                case Keys.D when !IsReadOnly:
+                    DuplicateLine();
+                    e.Handled = true;
+                    return;
+                case Keys.D1 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading1);
+                    e.Handled = true;
+                    return;
+                case Keys.D2 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading2);
+                    e.Handled = true;
+                    return;
+                case Keys.D3 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading3);
+                    e.Handled = true;
+                    return;
+                case Keys.D4 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading4);
+                    e.Handled = true;
+                    return;
+                case Keys.D5 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading5);
+                    e.Handled = true;
+                    return;
+                case Keys.D6 when !IsReadOnly:
+                    ApplyFormat(FormatKind.Heading6);
                     e.Handled = true;
                     return;
             }
@@ -936,31 +1098,69 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
 
-    private void InsertNewline()
+    public void InsertNewline()
     {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
         int lineStart = LineStart(_caret);
         string line = _text[lineStart.._caret];
         string indent = new(' ', line.Length - line.TrimStart().Length);
-
-        string continuation = string.Empty;
         string trimmed = line.TrimStart();
+
+        // A fenced code block opened on its own line gets a closing fence below.
+        if (trimmed.Length >= 3
+            && (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            && _caret == LineEnd(_caret))
+        {
+            string fence = trimmed.StartsWith("~~~", StringComparison.Ordinal) ? "~~~" : "```";
+            InsertText("\n\n" + fence);
+            _caret = lineStart + line.Length + 1;
+            _anchor = _caret;
+            EnsureCaretVisible();
+            Invalidate();
+            CaretMoved?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        // Task list items continue as unchecked tasks; an empty item ends the list.
+        if (TryTaskMarker(trimmed, out string taskMarker))
+        {
+            string taskRest = trimmed[taskMarker.Length..];
+            if (taskRest.Trim().Length == 0)
+            {
+                RemoveLineContent(lineStart, indent.Length, line.Length);
+                return;
+            }
+
+            InsertText("\n" + indent + taskMarker);
+            return;
+        }
+
+        // Blockquotes continue with "> ", an empty quote ends the quote.
+        if (trimmed.StartsWith("> ", StringComparison.Ordinal) || trimmed == ">")
+        {
+            string quoteRest = trimmed == ">" ? string.Empty : trimmed[2..];
+            if (quoteRest.Trim().Length == 0)
+            {
+                RemoveLineContent(lineStart, indent.Length, line.Length);
+                return;
+            }
+
+            InsertText("\n" + indent + "> ");
+            return;
+        }
+
         int markerEnd = ListMarkerLength(trimmed);
         if (markerEnd > 0)
         {
             string marker = trimmed[..markerEnd];
-            if (marker.Length > 0 && marker[0] is '-' or '*' or '+' && trimmed.Length <= markerEnd + 1)
+            if (trimmed.Length <= markerEnd)
             {
                 // empty list item: pressing Enter ends the list
-                RecordUndo(typing: false);
-                DeleteSelectionCore();
-                _text = _text.Remove(lineStart, _caret - lineStart);
-                _caret = lineStart;
-                _anchor = _caret;
-                Dirty = true;
-                InvalidateWrap();
-                Invalidate();
-                TextChanged?.Invoke(this, EventArgs.Empty);
-                TextChangedByUser?.Invoke(this, EventArgs.Empty);
+                RemoveLineContent(lineStart, indent.Length, line.Length);
                 return;
             }
 
@@ -978,14 +1178,48 @@ public sealed class MarkdownEditor : Control
                 }
             }
 
-            continuation = indent + marker;
-        }
-        else
-        {
-            continuation = indent;
+            InsertText("\n" + indent + marker);
+            return;
         }
 
-        InsertText("\n" + continuation);
+        InsertText("\n" + indent);
+    }
+
+    private void RemoveLineContent(int lineStart, int indentLength, int lineLength)
+    {
+        // Removes the marker from the current line, keeping indentation.
+        int remove = Math.Min(lineLength, indentLength);
+        ApplyEdit(lineStart + remove, lineLength - remove, string.Empty, lineStart + remove, lineStart + remove);
+    }
+
+    private static bool TryTaskMarker(string trimmed, out string marker)
+    {
+        marker = string.Empty;
+        foreach (string bullet in new[] { "- ", "* ", "+ " })
+        {
+            if (!trimmed.StartsWith(bullet, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int bodyStart = bullet.Length;
+            if (trimmed.Length >= bodyStart + 3
+                && trimmed[bodyStart] == '['
+                && trimmed[bodyStart + 1] is ' ' or 'x' or 'X'
+                && trimmed[bodyStart + 2] == ']')
+            {
+                int end = bodyStart + 3;
+                if (end < trimmed.Length && trimmed[end] == ' ')
+                {
+                    end++;
+                }
+
+                marker = trimmed[..end];
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int ListMarkerLength(string trimmed)
@@ -1061,14 +1295,634 @@ public sealed class MarkdownEditor : Control
 
         RecordUndo(typing: false);
         string selected = _text[start..end];
-        _text = _text.Remove(start, end - start).Insert(start, prefix + selected + suffix);
-        _caret = start + prefix.Length + selected.Length;
-        _anchor = start + prefix.Length;
+
+        // Toggle: strip the markers when they already wrap the selection or sit around it.
+        if (selected.Length >= prefix.Length + suffix.Length
+            && selected.StartsWith(prefix, StringComparison.Ordinal)
+            && selected.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            string inner = selected[prefix.Length..^suffix.Length];
+            _text = _text.Remove(start, end - start).Insert(start, inner);
+            _anchor = start;
+            _caret = start + inner.Length;
+        }
+        else if (start >= prefix.Length
+            && end + suffix.Length <= _text.Length
+            && _text.AsSpan(start - prefix.Length, prefix.Length).SequenceEqual(prefix)
+            && _text.AsSpan(end, suffix.Length).SequenceEqual(suffix))
+        {
+            _text = _text.Remove(end, suffix.Length).Remove(start - prefix.Length, prefix.Length);
+            _anchor = start - prefix.Length;
+            _caret = end - prefix.Length;
+        }
+        else
+        {
+            _text = _text.Remove(start, end - start).Insert(start, prefix + selected + suffix);
+            _caret = start + prefix.Length + selected.Length;
+            _anchor = start + prefix.Length;
+        }
+
         Dirty = true;
         InvalidateWrap();
         Invalidate();
         TextChanged?.Invoke(this, EventArgs.Empty);
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ------------------------------------------------------------ formatting
+
+    private void ApplyEdit(int start, int length, string replacement, int caret, int anchor)
+    {
+        RecordUndo(typing: false);
+        _text = _text.Remove(start, length).Insert(start, replacement);
+        _caret = Math.Clamp(caret, 0, _text.Length);
+        _anchor = Math.Clamp(anchor, 0, _text.Length);
+        Dirty = true;
+        InvalidateWrap();
+        EnsureCaretVisible();
+        Invalidate();
+        TextChanged?.Invoke(this, EventArgs.Empty);
+        TextChangedByUser?.Invoke(this, EventArgs.Empty);
+        CaretMoved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Applies one formatting action to the selection or the current line.</summary>
+    public void ApplyFormat(FormatKind kind)
+    {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        switch (kind)
+        {
+            case FormatKind.Heading1:
+            case FormatKind.Heading2:
+            case FormatKind.Heading3:
+            case FormatKind.Heading4:
+            case FormatKind.Heading5:
+            case FormatKind.Heading6:
+                ToggleHeading(kind - FormatKind.Heading1 + 1);
+                return;
+            case FormatKind.Bold:
+                WrapSelection("**");
+                return;
+            case FormatKind.Italic:
+                WrapSelection("*");
+                return;
+            case FormatKind.Strike:
+                WrapSelection("~~");
+                return;
+            case FormatKind.InlineCode:
+                WrapSelection("`");
+                return;
+            case FormatKind.Link:
+                WrapSelection("[", "](https://)");
+                return;
+            case FormatKind.Image:
+                WrapSelection("![", "](image.png)");
+                return;
+            case FormatKind.Quote:
+                ToggleBlockPrefix("quote");
+                return;
+            case FormatKind.BulletList:
+                ToggleBlockPrefix("bullet");
+                return;
+            case FormatKind.NumberedList:
+                ToggleBlockPrefix("numbered");
+                return;
+            case FormatKind.TaskList:
+                ToggleBlockPrefix("task");
+                return;
+            case FormatKind.CodeBlock:
+                WrapBlock("```", "```");
+                return;
+            case FormatKind.MathBlock:
+                WrapBlock("$$", "$$");
+                return;
+            case FormatKind.MermaidBlock:
+                WrapBlock("```mermaid", "```");
+                return;
+            case FormatKind.HorizontalRule:
+                InsertHorizontalRule();
+                return;
+            case FormatKind.Table:
+                InsertTable();
+                return;
+            case FormatKind.ToggleTask:
+                ToggleTaskCheckbox();
+                return;
+        }
+    }
+
+    private void ToggleHeading(int level)
+    {
+        int lineStart = LineStart(_caret);
+        int lineEnd = LineEnd(_caret);
+        string line = _text[lineStart..lineEnd];
+        int indentLength = line.Length - line.TrimStart().Length;
+        string indent = line[..indentLength];
+        string body = line[indentLength..];
+
+        int existing = 0;
+        while (existing < body.Length && body[existing] == '#')
+        {
+            existing++;
+        }
+
+        bool hasSpace = existing > 0 && existing < body.Length && body[existing] == ' ';
+        int strip = existing == 0 ? 0 : (hasSpace ? existing + 1 : existing);
+
+        if (existing == level && hasSpace)
+        {
+            // Same level: toggle the heading off.
+            string bare = body[strip..];
+            ApplyEdit(lineStart + indentLength, body.Length, bare, lineStart + indentLength + Math.Max(0, _caret - lineStart - indentLength - strip), lineStart + indentLength);
+            return;
+        }
+
+        string prefix = new string('#', level) + " ";
+        string replacement = prefix + body[strip..];
+        int newCaret = lineStart + indentLength + prefix.Length + Math.Max(0, _caret - lineStart - indentLength - strip);
+        ApplyEdit(lineStart + indentLength, body.Length, replacement, newCaret, lineStart + indentLength + prefix.Length);
+    }
+
+    private static string LeadingWhitespace(string line)
+    {
+        int n = 0;
+        while (n < line.Length && line[n] == ' ')
+        {
+            n++;
+        }
+
+        return line[..n];
+    }
+
+    private static string RemoveTaskPrefix(string body)
+    {
+        foreach (string marker in new[] { "- ", "* ", "+ " })
+        {
+            if (body.StartsWith(marker, StringComparison.Ordinal)
+                && body.Length >= marker.Length + 3
+                && body[marker.Length] == '['
+                && body[marker.Length + 1] is ' ' or 'x' or 'X'
+                && body[marker.Length + 2] == ']')
+            {
+                int cut = marker.Length + 3;
+                if (cut < body.Length && body[cut] == ' ')
+                {
+                    cut++;
+                }
+
+                return body[cut..];
+            }
+        }
+
+        return body;
+    }
+
+    private static string RemoveBulletPrefix(string body)
+    {
+        foreach (string marker in new[] { "- ", "* ", "+ " })
+        {
+            if (body.StartsWith(marker, StringComparison.Ordinal))
+            {
+                return body[marker.Length..];
+            }
+        }
+
+        return body;
+    }
+
+    private static string RemoveOrderedPrefix(string body)
+    {
+        int i = 0;
+        while (i < body.Length && char.IsAsciiDigit(body[i]))
+        {
+            i++;
+        }
+
+        if (i > 0 && i + 1 < body.Length && body[i] == '.' && body[i + 1] == ' ')
+        {
+            return body[(i + 2)..];
+        }
+
+        return body;
+    }
+
+    private static string RemoveQuotePrefix(string body)
+    {
+        if (body.StartsWith("> ", StringComparison.Ordinal))
+        {
+            return body[2..];
+        }
+
+        return body == ">" ? string.Empty : body;
+    }
+
+    private static bool IsTaskPrefix(string body)
+    {
+        string candidate = body + " ";
+        return !ReferenceEquals(RemoveTaskPrefix(candidate), candidate) && RemoveTaskPrefix(candidate) != candidate;
+    }
+
+    private void ToggleBlockPrefix(string kind)
+    {
+        (int selStart, int selEnd) = Selection;
+        int firstLine = LineStart(selStart);
+        int lastLine = LineEnd(selEnd);
+        string block = _text[firstLine..lastLine];
+        string[] lines = block.Split('\n');
+
+        bool HasPrefix(string line)
+        {
+            string body = line.TrimStart();
+            return kind switch
+            {
+                "quote" => body.StartsWith("> ", StringComparison.Ordinal) || body == ">",
+                "bullet" => RemoveBulletPrefix(body) != body && RemoveTaskPrefix(body) == body,
+                "numbered" => RemoveOrderedPrefix(body) != body,
+                _ => RemoveTaskPrefix(body) != body,
+            };
+        }
+
+        bool allHave = lines.Length > 0 && lines.All(HasPrefix);
+        var result = new string[lines.Length];
+        int number = 1;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            string indent = LeadingWhitespace(line);
+            string body = line[indent.Length..];
+            if (allHave)
+            {
+                string bare = kind switch
+                {
+                    "quote" => RemoveQuotePrefix(body),
+                    "bullet" => RemoveBulletPrefix(body),
+                    "numbered" => RemoveOrderedPrefix(body),
+                    _ => RemoveTaskPrefix(body),
+                };
+                result[i] = indent + bare;
+                continue;
+            }
+
+            string stripped = kind switch
+            {
+                "bullet" => RemoveBulletPrefix(RemoveTaskPrefix(body)),
+                "numbered" => RemoveOrderedPrefix(RemoveTaskPrefix(RemoveBulletPrefix(body))),
+                "task" => RemoveTaskPrefix(RemoveBulletPrefix(body)),
+                _ => body,
+            };
+
+            result[i] = kind switch
+            {
+                "quote" => indent + "> " + body,
+                "bullet" => indent + "- " + stripped,
+                "numbered" => indent + (number++).ToString(System.Globalization.CultureInfo.InvariantCulture) + ". " + stripped,
+                _ => indent + "- [ ] " + stripped,
+            };
+        }
+
+        string replacement = string.Join('\n', result);
+        if (replacement == block)
+        {
+            return;
+        }
+
+        ApplyEdit(firstLine, block.Length, replacement, firstLine + replacement.Length, firstLine + replacement.Length);
+    }
+
+    private void WrapBlock(string open, string close)
+    {
+        (int start, int end) = Selection;
+        if (start == end)
+        {
+            string block = open + "\n\n" + close;
+            ApplyEdit(start, 0, block, start + open.Length + 1, start + open.Length + 1);
+            return;
+        }
+
+        string selected = _text[start..end];
+        string replacement = open + "\n" + selected + "\n" + close;
+        ApplyEdit(start, end - start, replacement, start + replacement.Length, start + replacement.Length);
+    }
+
+    private void InsertHorizontalRule()
+    {
+        int at = LineEnd(_caret);
+        bool emptyLine = _text[LineStart(_caret)..at].Trim().Length == 0;
+        string insertion = (emptyLine ? string.Empty : "\n") + "---\n";
+        ApplyEdit(at, 0, insertion, at + insertion.Length, at + insertion.Length);
+    }
+
+    private void InsertTable()
+    {
+        const string template = "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n";
+        int lineStart = LineStart(_caret);
+        bool emptyLine = _text[lineStart..LineEnd(_caret)].Trim().Length == 0;
+        string insertion = (emptyLine ? string.Empty : "\n") + template;
+        ApplyEdit(lineStart, 0, insertion, lineStart + insertion.Length, lineStart + insertion.Length);
+    }
+
+    private void ToggleTaskCheckbox()
+    {
+        int start = LineStart(_caret);
+        int end = LineEnd(_caret);
+        string line = _text[start..end];
+        int open = line.IndexOf("[ ]", StringComparison.Ordinal);
+        if (open >= 0)
+        {
+            ApplyEdit(start + open, 3, "[x]", _caret, _anchor);
+            return;
+        }
+
+        open = line.IndexOf("[x]", StringComparison.Ordinal);
+        if (open < 0)
+        {
+            open = line.IndexOf("[X]", StringComparison.Ordinal);
+        }
+
+        if (open >= 0)
+        {
+            ApplyEdit(start + open, 3, "[ ]", _caret, _anchor);
+            return;
+        }
+
+        int indentLength = line.Length - line.TrimStart().Length;
+        string indent = line[..indentLength];
+        string bare = RemoveBulletPrefix(line[indentLength..]);
+        string replacement = indent + "- [ ] " + bare;
+        ApplyEdit(start, line.Length, replacement, start + replacement.Length, start + replacement.Length);
+    }
+
+    /// <summary>Moves the current line or selected block one line up or down.</summary>
+    public void MoveLines(int direction)
+    {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        (int selStart, int selEnd) = Selection;
+        int firstLine = LineStart(selStart);
+        int lastLineEnd = LineEnd(selEnd);
+
+        if (direction < 0)
+        {
+            if (firstLine == 0)
+            {
+                return;
+            }
+
+            int prevStart = LineStart(firstLine - 1);
+            string prevLine = _text[prevStart..(firstLine - 1)];
+            string block = _text[firstLine..lastLineEnd];
+            string replacement = block + "\n" + prevLine;
+            int shift = -(prevLine.Length + 1);
+            ApplyEdit(prevStart, lastLineEnd - prevStart, replacement, _caret + shift, _anchor + shift);
+            return;
+        }
+
+        if (lastLineEnd >= _text.Length)
+        {
+            return;
+        }
+
+        int nextStart = lastLineEnd + 1;
+        int nextEnd = LineEnd(nextStart);
+        string nextLine = _text[nextStart..nextEnd];
+        string current = _text[firstLine..lastLineEnd];
+        string moved = nextLine + "\n" + current;
+        int delta = nextLine.Length + 1;
+        ApplyEdit(firstLine, nextEnd - firstLine, moved, _caret + delta, _anchor + delta);
+    }
+
+    /// <summary>Finds the pipe table around the caret, if there is one.</summary>
+    public (int Start, int Length, MarkdownTableModel Model)? TableAtCaret()
+    {
+        int lineStart = LineStart(_caret);
+        int lineEnd = LineEnd(_caret);
+        if (lineStart >= _text.Length || !MarkdownTableModel.IsTableLine(_text[lineStart..lineEnd]))
+        {
+            return null;
+        }
+
+        int first = lineStart;
+        while (first > 0)
+        {
+            int previousNewline = first - 1;
+            if (previousNewline < 0 || _text[previousNewline] != '\n')
+            {
+                break;
+            }
+
+            int previousStart = LineStart(previousNewline);
+            int previousEnd = previousNewline;
+            if (previousEnd <= previousStart || !MarkdownTableModel.IsTableLine(_text[previousStart..previousEnd]))
+            {
+                break;
+            }
+
+            first = previousStart;
+        }
+
+        int last = lineEnd;
+        while (last < _text.Length)
+        {
+            int nextStart = last + 1;
+            int nextEnd = LineEnd(nextStart);
+            string nextLine = _text[nextStart..nextEnd];
+            if (nextLine.Trim().Length == 0 || !MarkdownTableModel.IsTableLine(nextLine))
+            {
+                break;
+            }
+
+            last = nextEnd;
+        }
+
+        string block = _text[first..last];
+        if (!MarkdownTableModel.TryParse(block.Split('\n'), out MarkdownTableModel? model) || model is null)
+        {
+            return null;
+        }
+
+        return (first, last - first, model);
+    }
+
+    /// <summary>Replaces a character range with new text (used by the table editor).</summary>
+    public void ReplaceRange(int start, int length, string replacement)
+    {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        start = Math.Clamp(start, 0, _text.Length);
+        length = Math.Clamp(length, 0, _text.Length - start);
+        ApplyEdit(start, length, replacement, start + replacement.Length, start + replacement.Length);
+    }
+
+    /// <summary>Duplicates the current line below it.</summary>
+    public void DuplicateLine()
+    {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        int start = LineStart(_caret);
+        int end = LineEnd(_caret);
+        string line = _text[start..end];
+        ApplyEdit(end, 0, "\n" + line, _caret + line.Length + 1, _anchor + line.Length + 1);
+    }
+
+    private static char? ClosingPair(char c) => c switch
+    {
+        '(' => ')',
+        '[' => ']',
+        '{' => '}',
+        '"' => '"',
+        '\'' => '\'',
+        '`' => '`',
+        '*' => '*',
+        '_' => '_',
+        '~' => '~',
+        '$' => '$',
+        _ => null,
+    };
+
+    private bool TryAutoPair(char c)
+    {
+        // Closing brackets step over an auto-inserted twin instead of doubling it.
+        if ((c is ')' or ']' or '}') && _caret < _text.Length && _text[_caret] == c)
+        {
+            SetCaret(_caret + 1, select: false);
+            return true;
+        }
+
+        char? close = ClosingPair(c);
+        if (close is null)
+        {
+            return false;
+        }
+
+        if (c == '\'' && _caret > 0 && char.IsLetterOrDigit(_text[_caret - 1]))
+        {
+            return false;
+        }
+
+        if (HasSelection)
+        {
+            (int start, int end) = Selection;
+            string selected = _text[start..end];
+            string wrapped = c + selected + close.Value;
+            ApplyEdit(start, end - start, wrapped, start + wrapped.Length, start + wrapped.Length);
+            return true;
+        }
+
+        // Symmetric marker directly under the caret: step over it.
+        if (c == close.Value && _caret < _text.Length && _text[_caret] == c)
+        {
+            SetCaret(_caret + 1, select: false);
+            return true;
+        }
+
+        string pair = string.Concat(c, close.Value);
+        ApplyEdit(_caret, 0, pair, _caret + 1, _caret + 1);
+        return true;
+    }
+
+    private void OnContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_contextMenu is null)
+        {
+            return;
+        }
+
+        _contextMenu.Items.Clear();
+
+        void Add(string key, Action action, bool enabled = true)
+        {
+            var item = new ToolStripMenuItem(L.T(key)) { Enabled = enabled };
+            item.Click += (_, _) => action();
+            _contextMenu.Items.Add(item);
+        }
+
+        bool hasText;
+        try
+        {
+            hasText = Clipboard.ContainsText();
+        }
+        catch
+        {
+            hasText = false;
+        }
+
+        Add("ctx.cut", () =>
+        {
+            CopySelection();
+            DeleteSelection();
+        }, !IsReadOnly && HasSelection);
+        Add("ctx.copy", CopySelection, HasSelection);
+        Add("ctx.paste", Paste, !IsReadOnly && (hasText || ClipboardContainsImage()));
+        Add("ctx.selectAll", () =>
+        {
+            _anchor = 0;
+            _caret = _text.Length;
+            Invalidate();
+        });
+        _contextMenu.Items.Add(new ToolStripSeparator());
+
+        var format = new ToolStripMenuItem(L.T("menu.format"));
+        void AddFormat(string key, FormatKind kind)
+        {
+            var item = new ToolStripMenuItem(L.T(key)) { Enabled = !IsReadOnly };
+            item.Click += (_, _) => ApplyFormat(kind);
+            format.DropDownItems.Add(item);
+        }
+
+        AddFormat("fmt.h1", FormatKind.Heading1);
+        AddFormat("fmt.h2", FormatKind.Heading2);
+        AddFormat("fmt.h3", FormatKind.Heading3);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddFormat("fmt.bold", FormatKind.Bold);
+        AddFormat("fmt.italic", FormatKind.Italic);
+        AddFormat("fmt.strike", FormatKind.Strike);
+        AddFormat("fmt.code", FormatKind.InlineCode);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddFormat("fmt.quote", FormatKind.Quote);
+        AddFormat("fmt.bullet", FormatKind.BulletList);
+        AddFormat("fmt.numbered", FormatKind.NumberedList);
+        AddFormat("fmt.task", FormatKind.TaskList);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddFormat("fmt.codeBlock", FormatKind.CodeBlock);
+        AddFormat("fmt.mathBlock", FormatKind.MathBlock);
+        AddFormat("fmt.mermaidBlock", FormatKind.MermaidBlock);
+        AddFormat("fmt.link", FormatKind.Link);
+        AddFormat("fmt.image", FormatKind.Image);
+        AddFormat("fmt.table", FormatKind.Table);
+        AddFormat("fmt.hr", FormatKind.HorizontalRule);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        AddFormat("fmt.toggleTask", FormatKind.ToggleTask);
+        format.DropDownItems.Add(new ToolStripSeparator());
+        var tableEditor = new ToolStripMenuItem(L.T("fmt.tableEditor")) { Enabled = !IsReadOnly };
+        tableEditor.Click += (_, _) => TableEditorRequested?.Invoke(this, EventArgs.Empty);
+        format.DropDownItems.Add(tableEditor);
+        _contextMenu.Items.Add(format);
+        Add("fmt.symbols", () => SymbolPaletteRequested?.Invoke(this, EventArgs.Empty), !IsReadOnly);
+    }
+
+    private static bool ClipboardContainsImage()
+    {
+        try
+        {
+            return Clipboard.ContainsImage();
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void CopySelection()
@@ -1084,6 +1938,16 @@ public sealed class MarkdownEditor : Control
     {
         try
         {
+            if (Clipboard.ContainsImage())
+            {
+                Image? image = Clipboard.GetImage();
+                if (image is not null)
+                {
+                    ImagePasteRequested?.Invoke(this, image);
+                    return;
+                }
+            }
+
             if (!Clipboard.ContainsText())
             {
                 return;
@@ -1094,6 +1958,30 @@ public sealed class MarkdownEditor : Control
         catch
         {
             // clipboard unavailable
+        }
+    }
+
+    protected override void OnDragEnter(DragEventArgs drgevent)
+    {
+        base.OnDragEnter(drgevent);
+        if (!IsReadOnly && drgevent.Data is not null && drgevent.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            drgevent.Effect = DragDropEffects.Copy;
+        }
+    }
+
+    protected override void OnDragDrop(DragEventArgs drgevent)
+    {
+        base.OnDragDrop(drgevent);
+        if (IsReadOnly || drgevent.Data is null || !drgevent.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            return;
+        }
+
+        if (drgevent.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+        {
+            Focus();
+            FilesDropped?.Invoke(this, files);
         }
     }
 
@@ -1147,25 +2035,14 @@ public sealed class MarkdownEditor : Control
 
     // --------------------------------------------------------------- search
 
-    public void SetSearch(string query, bool selectFirst = false)
+    public void SetSearch(string query, bool selectFirst = false, SearchOptions? options = null)
     {
         _hits.Clear();
         _currentHit = -1;
 
-        if (query.Length > 0)
+        foreach (SearchMatch match in SearchMatcher.FindAll(_text, query, options))
         {
-            int index = 0;
-            while (index <= _text.Length - query.Length)
-            {
-                int found = _text.IndexOf(query, index, StringComparison.CurrentCultureIgnoreCase);
-                if (found < 0)
-                {
-                    break;
-                }
-
-                _hits.Add((found, query.Length));
-                index = found + Math.Max(1, query.Length);
-            }
+            _hits.Add((match.Start, match.Length));
         }
 
         if (selectFirst && _hits.Count > 0)
@@ -1174,6 +2051,95 @@ public sealed class MarkdownEditor : Control
         }
 
         Invalidate();
+    }
+
+    /// <summary>Selects the next (or previous) match relative to the current selection.</summary>
+    public bool FindNext(string query, SearchOptions? options = null, bool forward = true)
+    {
+        List<SearchMatch> matches = SearchMatcher.FindAll(_text, query, options);
+        if (matches.Count == 0)
+        {
+            return false;
+        }
+
+        (int start, int end) = Selection;
+        int index;
+        if (forward)
+        {
+            index = matches.FindIndex(m => m.Start >= end);
+            if (index < 0)
+            {
+                index = 0;
+            }
+        }
+        else
+        {
+            index = matches.FindLastIndex(m => m.End <= start);
+            if (index < 0)
+            {
+                index = matches.Count - 1;
+            }
+        }
+
+        _anchor = matches[index].Start;
+        _caret = matches[index].End;
+        EnsureCaretVisible();
+        Invalidate();
+        CaretMoved?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>True when the current selection equals a search match under the given options.</summary>
+    public bool SelectionMatches(string query, SearchOptions? options = null) =>
+        HasSelection && SearchMatcher.Matches(SelectedText, query, options);
+
+    /// <summary>Replaces the current selection with the replacement text.</summary>
+    public void ReplaceSelection(string replacement)
+    {
+        if (IsReadOnly || !HasSelection)
+        {
+            return;
+        }
+
+        (int start, int end) = Selection;
+        ApplyEdit(start, end - start, replacement, start + replacement.Length, start + replacement.Length);
+    }
+
+    /// <summary>Replaces every match; returns how many replacements were made.</summary>
+    public int ReplaceAll(string query, string replacement, SearchOptions? options = null)
+    {
+        if (IsReadOnly)
+        {
+            return 0;
+        }
+
+        List<SearchMatch> matches = SearchMatcher.FindAll(_text, query, options);
+        if (matches.Count == 0)
+        {
+            return 0;
+        }
+
+        RecordUndo(typing: false);
+        var sb = new StringBuilder(_text.Length + matches.Count * Math.Max(0, replacement.Length - 1));
+        int cursor = 0;
+        foreach (SearchMatch match in matches)
+        {
+            sb.Append(_text, cursor, match.Start - cursor);
+            sb.Append(replacement);
+            cursor = match.End;
+        }
+
+        sb.Append(_text, cursor, _text.Length - cursor);
+        _text = sb.ToString();
+        _caret = Math.Clamp(_caret, 0, _text.Length);
+        _anchor = Math.Clamp(_anchor, 0, _text.Length);
+        Dirty = true;
+        InvalidateWrap();
+        EnsureCaretVisible();
+        Invalidate();
+        TextChanged?.Invoke(this, EventArgs.Empty);
+        TextChangedByUser?.Invoke(this, EventArgs.Empty);
+        return matches.Count;
     }
 
     public int HitCount => _hits.Count;
@@ -1326,6 +2292,7 @@ public sealed class MarkdownEditor : Control
 
         _scrollY = Math.Clamp(_scrollY - e.Delta * 0.6f, 0f, MathF.Max(0f, _lines.Count * LineHeight - ClientSize.Height + 10f));
         Invalidate();
+        ViewportChanged?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnGotFocus(EventArgs e)
@@ -1351,6 +2318,22 @@ public sealed class MarkdownEditor : Control
     }
 
     protected override bool IsInputKey(Keys keyData) => true;
+
+    protected override AccessibleObject CreateAccessibilityInstance() => new EditorAccessibleObject(this);
+
+    private sealed class EditorAccessibleObject(MarkdownEditor owner) : AccessibleObject
+    {
+        public override AccessibleRole Role => AccessibleRole.Text;
+
+        public override string Name => L.T("a11y.editor");
+
+        public override string Value => owner.Text;
+
+        public override string Description => L.T("a11y.editor.hint");
+
+        public override AccessibleStates State =>
+            AccessibleStates.Focusable | (owner.IsReadOnly ? AccessibleStates.ReadOnly : AccessibleStates.None);
+    }
 
     protected override void Dispose(bool disposing)
     {

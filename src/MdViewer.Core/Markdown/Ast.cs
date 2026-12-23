@@ -106,6 +106,12 @@ public sealed class FootnoteRefInline(int index, string label) : Inline
     public string Label { get; } = label;
 }
 
+/// <summary><c>&lt;kbd&gt;Ctrl&lt;/kbd&gt;</c>: a keyboard key cap rendered as a pill.</summary>
+public sealed class KbdInline(string text) : Inline
+{
+    public string Text { get; } = text;
+}
+
 // ------------------------------------------------------------------- blocks
 
 public sealed class HeadingBlock : Block
@@ -211,6 +217,14 @@ public sealed class MermaidBlock : Block
 public sealed class HtmlBlock : Block
 {
     public required string Html { get; init; }
+}
+
+/// <summary><c>&lt;details&gt;&lt;summary&gt;…&lt;/summary&gt;…&lt;/details&gt;</c> as a native card.</summary>
+public sealed class DetailsBlock : Block
+{
+    public required Inline[] Summary { get; init; }
+
+    public required Block[] Children { get; init; }
 }
 
 public sealed class DefinitionListBlock : Block

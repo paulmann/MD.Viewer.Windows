@@ -38,6 +38,18 @@ public sealed class LaunchOptions
 
     public bool? WrapCode { get; set; }
 
+    public bool? CollapseCode { get; set; }
+
+    public float? ReadingFontSize { get; set; }
+
+    public float? ReadingLineHeight { get; set; }
+
+    public string? ReadingFont { get; set; }
+
+    public string? PaletteJson { get; set; }
+
+    public bool? FocusMode { get; set; }
+
     public bool? Serif { get; set; }
 
     public bool? Numbering { get; set; }
@@ -57,6 +69,12 @@ public sealed class LaunchOptions
     public string? ExportFormat { get; set; }
 
     public string? ExportPath { get; set; }
+
+    /// <summary>Output scale for HTML/PNG/PDF/EPUB/SVG exports (0.5…4).</summary>
+    public float? ExportScale { get; set; }
+
+    /// <summary>Paper preset for PDF export: <c>a4</c> or <c>letter</c>.</summary>
+    public string? Paper { get; set; }
 
     public bool ReadOnlySource { get; set; }
 
@@ -272,6 +290,60 @@ public sealed class LaunchOptions
                     options.WrapCode = false;
                     break;
 
+                case "--collapse-code":
+                    options.CollapseCode = true;
+                    break;
+
+                case "--no-collapse-code":
+                    options.CollapseCode = false;
+                    break;
+
+                case "--font-size":
+                {
+                    string? value = NextValue();
+                    if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float size) && size is >= 12 and <= 28)
+                    {
+                        options.ReadingFontSize = size;
+                    }
+                    else
+                    {
+                        options.Errors.Add($"bad font size '{value}' (12..28)");
+                    }
+
+                    break;
+                }
+
+                case "--line-height":
+                {
+                    string? value = NextValue();
+                    if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float height) && height is >= 1.2f and <= 2.4f)
+                    {
+                        options.ReadingLineHeight = height;
+                    }
+                    else
+                    {
+                        options.Errors.Add($"bad line height '{value}' (1.2..2.4)");
+                    }
+
+                    break;
+                }
+
+                case "--reading-font":
+                    options.ReadingFont = NextValue() ?? string.Empty;
+                    break;
+
+                case "--palette":
+                    options.PaletteJson = NextValue() ?? string.Empty;
+                    break;
+
+                case "--focus":
+                    options.FocusMode = true;
+                    break;
+
+                case "--no-focus":
+                    options.FocusMode = false;
+                    break;
+
                 case "--serif":
                     options.Serif = true;
                     break;
@@ -315,6 +387,36 @@ public sealed class LaunchOptions
                 case "--out" or "-o":
                     options.ExportPath = NextValue();
                     break;
+
+                case "--export-scale":
+                {
+                    string? value = NextValue();
+                    if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float scale) && scale is >= 0.5f and <= 4f)
+                    {
+                        options.ExportScale = scale;
+                    }
+                    else
+                    {
+                        options.Errors.Add($"bad export scale '{value}' (0.5..4)");
+                    }
+
+                    break;
+                }
+
+                case "--paper":
+                {
+                    string? value = NextValue()?.ToLowerInvariant();
+                    if (value is "a4" or "letter")
+                    {
+                        options.Paper = value;
+                    }
+                    else
+                    {
+                        options.Errors.Add($"bad paper '{value}' (a4 | letter)");
+                    }
+
+                    break;
+                }
 
                 case "--read-only":
                     options.ReadOnlySource = true;
@@ -505,6 +607,13 @@ public sealed class LaunchOptions
         sb.AppendLine("  --toc | --no-toc               show or hide the outline sidebar");
         sb.AppendLine("  --line-numbers                 line numbers in source/editor");
         sb.AppendLine("  --wrap | --no-wrap             wrap long code lines");
+        sb.AppendLine("  --collapse-code | --no-collapse-code");
+        sb.AppendLine("                                 collapse long code blocks to a preview");
+        sb.AppendLine("  --font-size N                   reading text size 12..28 dip (default 16)");
+        sb.AppendLine("  --line-height X                 line-height multiplier 1.2..2.4 (default 1.62)");
+        sb.AppendLine("  --reading-font NAME             body font family (empty = theme default)");
+        sb.AppendLine("  --palette JSON                  palette overrides, e.g. {\"Surface\":\"#fdf6e3\"}");
+        sb.AppendLine("  --focus | --no-focus            focus mode: dim blocks outside the viewport centre");
         sb.AppendLine("  --maximized | --fullscreen     window state");
         sb.AppendLine();
         sb.AppendLine("NAVIGATION");
@@ -512,10 +621,13 @@ public sealed class LaunchOptions
         sb.AppendLine("  --anchor <id>                  jump to a heading anchor");
         sb.AppendLine();
         sb.AppendLine("OUTPUT");
-        sb.AppendLine("  --export <html|text|png|pdf|md> export instead of showing a window");
+        sb.AppendLine("  --export <html|text|png|pdf|epub|svg|md> export instead of showing a window");
         sb.AppendLine("  --out <file>                   export target (default: next to the source)");
+        sb.AppendLine("  --export-scale <0.5..4>        output scale (PNG/PDF/HTML/EPUB/SVG)");
+        sb.AppendLine("  --paper <a4|letter>            PDF paper preset (default: a4)");
         sb.AppendLine("  --force                        overwrite an existing output file");
         sb.AppendLine("  --allow-remote-images          let headless exports load external http(s) images");
+        sb.AppendLine("                                 (private/loopback hosts stay blocked even then)");
         sb.AppendLine("  --print                        open the print dialog");
         sb.AppendLine();
         sb.AppendLine("OTHER");

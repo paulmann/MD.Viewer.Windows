@@ -113,8 +113,11 @@ public sealed class FontBook : IDisposable
 
     public Font MonoFont(float size, FontStyle style = FontStyle.Regular) => Font(MonoFamily, size, style);
 
+    /// <summary>Reader-chosen body font; null keeps the theme's sans/serif pair.</summary>
+    public string? ReadingFamilyOverride { get; set; }
+
     public Font ReadingFont(float size, bool serif, FontStyle style = FontStyle.Regular) =>
-        Font(serif ? SerifFamily : UiFamily, size, style);
+        Font(ReadingFamilyOverride is { Length: > 0 } custom ? custom : (serif ? SerifFamily : UiFamily), size, style);
 
     /// <summary>Width of a text run in device pixels (the layout unit).</summary>
     public float Measure(string text, Font font)

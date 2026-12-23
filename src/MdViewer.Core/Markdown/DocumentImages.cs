@@ -56,6 +56,14 @@ public static class DocumentImages
 
                     break;
 
+                case DetailsBlock details:
+                    if (InlinesUseExternal(details.Summary, documentAddress) || BlocksUseExternal(details.Children, documentAddress))
+                    {
+                        return true;
+                    }
+
+                    break;
+
                 case ListBlock list:
                     foreach (ListItem item in list.Items)
                     {
@@ -137,6 +145,7 @@ public static class DocumentImages
                 case MathInline:
                 case LineBreakInline:
                 case FootnoteRefInline:
+                case KbdInline:
                     break;
             }
         }

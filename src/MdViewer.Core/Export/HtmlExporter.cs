@@ -3,13 +3,33 @@ using MdViewer.Core.Highlighting;
 
 namespace MdViewer.Core.Markdown;
 
+/// <summary>A pre-rendered image for HTML export (data URI plus its CSS size).</summary>
+public sealed class HtmlExportImage(string dataUri, float width, float height)
+{
+    public string DataUri { get; } = dataUri;
+
+    public float Width { get; } = width;
+
+    public float Height { get; } = height;
+
+    public string SizeAttribute => FormattableString.Invariant($" style=\"width:{MathF.Round(Width, 1)}px;height:{MathF.Round(Height, 1)}px\"");
+}
+
+/// <summary>Rendered images of formulas and diagrams keyed by their AST nodes.</summary>
+public sealed class HtmlExportImages
+{
+    public Dictionary<Block, HtmlExportImage> Blocks { get; } = new(ReferenceEqualityComparer.Instance);
+
+    public Dictionary<Inline, HtmlExportImage> Inlines { get; } = new(ReferenceEqualityComparer.Instance);
+}
+
 /// <summary>
 /// Standalone HTML export: one self-contained file with embedded CSS, the same
 /// feature set as the on-screen renderer, and no external requests at all.
 /// </summary>
 public static class HtmlExporter
 {
-    public static string ToHtml(MarkdownDocument document, string? documentTitle = null)
+    public static string ToHtml(MarkdownDocument document, string? documentTitle = null, HtmlExportImages? images = null)
     {
         var sb = new StringBuilder(document.Source.Text.Length * 2 + 4096);
         string title = documentTitle ?? document.Title ?? document.FileName;
@@ -32,7 +52,7 @@ public static class HtmlExporter
         sb.AppendLine("<body>");
         sb.AppendLine("<main class=\"sheet\">");
 
-        WriteBody(sb, document);
+        WriteBody(sb, document, images);
 
         sb.AppendLine("</main>");
         sb.AppendLine("</body>");
@@ -41,22 +61,22 @@ public static class HtmlExporter
     }
 
     /// <summary>Body content only: no <c>html</c>/<c>head</c> wrapper and no styles.</summary>
-    public static string ToHtmlFragment(MarkdownDocument document)
+    public static string ToHtmlFragment(MarkdownDocument document, HtmlExportImages? images = null)
     {
         var sb = new StringBuilder(document.Source.Text.Length * 2 + 256);
-        WriteBody(sb, document);
+        WriteBody(sb, document, images);
         return sb.ToString();
     }
 
-    private static void WriteBody(StringBuilder sb, MarkdownDocument document)
+    private static void WriteBody(StringBuilder sb, MarkdownDocument document, HtmlExportImages? images)
     {
         foreach (Block block in document.Blocks)
         {
-            WriteBlock(sb, block, document);
+            WriteBlock(sb, block, document, images);
         }
     }
 
-    private static void WriteBlock(StringBuilder sb, Block block, MarkdownDocument document)
+    private static void WriteBlock(StringBuilder sb, Block block, MarkdownDocument document, HtmlExportImages? images)
     {
         switch (block)
         {
@@ -69,14 +89,14 @@ public static class HtmlExporter
                     sb.Append("<span class=\"num\">").Append(Escape(number)).Append("</span> ");
                 }
 
-                WriteInlines(sb, heading.Inlines);
+                WriteInlines(sb, heading.Inlines, images);
                 sb.Append("</").Append(tag).AppendLine(">");
                 break;
             }
 
             case ParagraphBlock paragraph:
                 sb.Append("<p>");
-                WriteInlines(sb, paragraph.Inlines);
+                WriteInlines(sb, paragraph.Inlines, images);
                 sb.AppendLine("</p>");
                 break;
 
@@ -100,23 +120,54 @@ public static class HtmlExporter
             }
 
             case MermaidBlock mermaid:
-                sb.Append("<pre class=\"mermaid-src\"><code>")
-                    .Append(Escape(mermaid.Source))
-                    .AppendLine("</code></pre>");
+                if (images is not null && images.Blocks.TryGetValue(mermaid, out HtmlExportImage? mermaidImage))
+                {
+                    sb.Append("<figure class=\"diagram\"><img class=\"md-rendered\" src=\"").Append(mermaidImage.DataUri)
+                        .Append("\" alt=\"Mermaid diagram\"").Append(mermaidImage.SizeAttribute).AppendLine("></figure>");
+                }
+                else
+                {
+                    sb.Append("<pre class=\"mermaid-src\"><code>")
+                        .Append(Escape(mermaid.Source))
+                        .AppendLine("</code></pre>");
+                }
+
                 break;
 
             case MathBlock math:
-                sb.Append("<div class=\"math\">").Append(Escape(math.Tex)).AppendLine("</div>");
+                if (images is not null && images.Blocks.TryGetValue(math, out HtmlExportImage? mathImage))
+                {
+                    sb.Append("<div class=\"math\"><img class=\"md-rendered\" src=\"").Append(mathImage.DataUri)
+                        .Append("\" alt=\"").Append(Escape(math.Tex)).Append('"').Append(mathImage.SizeAttribute).AppendLine("></div>");
+                }
+                else
+                {
+                    sb.Append("<div class=\"math\">").Append(Escape(math.Tex)).AppendLine("</div>");
+                }
+
                 break;
 
             case QuoteBlock quote:
                 sb.AppendLine("<blockquote>");
                 foreach (Block child in quote.Children)
                 {
-                    WriteBlock(sb, child, document);
+                    WriteBlock(sb, child, document, images);
                 }
 
                 sb.AppendLine("</blockquote>");
+                break;
+
+            case DetailsBlock details:
+                sb.AppendLine("<details open>");
+                sb.Append("<summary>");
+                WriteInlines(sb, details.Summary, images);
+                sb.AppendLine("</summary>");
+                foreach (Block child in details.Children)
+                {
+                    WriteBlock(sb, child, document, images);
+                }
+
+                sb.AppendLine("</details>");
                 break;
 
             case AlertBlock alert:
@@ -126,7 +177,7 @@ public static class HtmlExporter
                 sb.Append("<div class=\"alert-title\">").Append(alert.Kind.ToString().ToUpperInvariant()).AppendLine("</div>");
                 foreach (Block child in alert.Children)
                 {
-                    WriteBlock(sb, child, document);
+                    WriteBlock(sb, child, document, images);
                 }
 
                 sb.AppendLine("</div>");
@@ -157,7 +208,7 @@ public static class HtmlExporter
                         sb.Append("> ");
                     }
 
-                    WriteItemBody(sb, item.Children, document);
+                    WriteItemBody(sb, item.Children, document, images);
                     sb.AppendLine("</li>");
                 }
 
@@ -172,7 +223,7 @@ public static class HtmlExporter
                 for (int c = 0; c < table.Headers.Length; c++)
                 {
                     sb.Append("<th").Append(Align(table.Aligns[c])).Append('>');
-                    sb.Append(InlineToHtml(table.Headers[c])).Append("</th>");
+                    sb.Append(InlineToHtml(table.Headers[c], images)).Append("</th>");
                 }
 
                 sb.AppendLine("</tr></thead><tbody>");
@@ -183,7 +234,7 @@ public static class HtmlExporter
                     {
                         string cell = c < row.Length ? row[c] : string.Empty;
                         sb.Append("<td").Append(Align(table.Aligns[c])).Append('>');
-                        sb.Append(InlineToHtml(cell)).Append("</td>");
+                        sb.Append(InlineToHtml(cell, images)).Append("</td>");
                     }
 
                     sb.AppendLine("</tr>");
@@ -222,7 +273,7 @@ public static class HtmlExporter
                     sb.Append("<dt>").Append(Escape(item.Term)).AppendLine("</dt>");
                     foreach (string[] definition in item.Definitions)
                     {
-                        sb.Append("<dd>").Append(InlineToHtml(string.Join(' ', definition))).AppendLine("</dd>");
+                        sb.Append("<dd>").Append(InlineToHtml(string.Join(' ', definition), images)).AppendLine("</dd>");
                     }
                 }
 
@@ -276,7 +327,7 @@ public static class HtmlExporter
                     sb.Append("<span class=\"fn-num\">").Append(note.Index).Append("</span>");
                     foreach (Block child in note.Children)
                     {
-                        WriteBlock(sb, child, document);
+                        WriteBlock(sb, child, document, images);
                     }
 
                     sb.AppendLine("</div>");
@@ -287,19 +338,19 @@ public static class HtmlExporter
         }
     }
 
-    private static void WriteItemBody(StringBuilder sb, Block[] children, MarkdownDocument document)
+    private static void WriteItemBody(StringBuilder sb, Block[] children, MarkdownDocument document, HtmlExportImages? images)
     {
         bool first = true;
         foreach (Block child in children)
         {
             if (child is ParagraphBlock paragraph && first)
             {
-                WriteInlines(sb, paragraph.Inlines);
+                WriteInlines(sb, paragraph.Inlines, images);
             }
             else
             {
                 sb.AppendLine();
-                WriteBlock(sb, child, document);
+                WriteBlock(sb, child, document, images);
             }
 
             first = false;
@@ -313,13 +364,13 @@ public static class HtmlExporter
         _ => string.Empty,
     };
 
-    private static string InlineToHtml(string markdown)
+    private static string InlineToHtml(string markdown, HtmlExportImages? images = null)
     {
         var sb = new StringBuilder();
         var document = new MarkdownParser().Parse(markdown);
         if (document.Blocks is [ParagraphBlock paragraph])
         {
-            WriteInlines(sb, paragraph.Inlines);
+            WriteInlines(sb, paragraph.Inlines, images);
         }
         else
         {
@@ -329,7 +380,7 @@ public static class HtmlExporter
         return sb.ToString();
     }
 
-    private static void WriteInlines(StringBuilder sb, Inline[] inlines)
+    private static void WriteInlines(StringBuilder sb, Inline[] inlines, HtmlExportImages? images)
     {
         foreach (Inline inline in inlines)
         {
@@ -340,6 +391,9 @@ public static class HtmlExporter
                     break;
                 case CodeInline code:
                     sb.Append("<code>").Append(Escape(code.Text)).Append("</code>");
+                    break;
+                case KbdInline kbd:
+                    sb.Append("<kbd>").Append(Escape(kbd.Text)).Append("</kbd>");
                     break;
                 case StyledInline styled:
                 {
@@ -353,7 +407,7 @@ public static class HtmlExporter
                         _ => ("<sup>", "</sup>"),
                     };
                     sb.Append(open);
-                    WriteInlines(sb, styled.Children);
+                    WriteInlines(sb, styled.Children, images);
                     sb.Append(close);
                     break;
                 }
@@ -366,7 +420,7 @@ public static class HtmlExporter
                     }
 
                     sb.Append('>');
-                    WriteInlines(sb, link.Children);
+                    WriteInlines(sb, link.Children, images);
                     sb.Append("</a>");
                     break;
 
@@ -381,7 +435,16 @@ public static class HtmlExporter
                     break;
 
                 case MathInline math:
-                    sb.Append("<span class=\"math-inline\">").Append(Escape(math.Tex)).Append("</span>");
+                    if (images is not null && images.Inlines.TryGetValue(math, out HtmlExportImage? inlineImage))
+                    {
+                        sb.Append("<img class=\"math-inline-img\" src=\"").Append(inlineImage.DataUri)
+                            .Append("\" alt=\"").Append(Escape(math.Tex)).Append('"').Append(inlineImage.SizeAttribute).Append('>');
+                    }
+                    else
+                    {
+                        sb.Append("<span class=\"math-inline\">").Append(Escape(math.Tex)).Append("</span>");
+                    }
+
                     break;
 
                 case LineBreakInline lineBreak:
@@ -516,7 +579,7 @@ public static class HtmlExporter
         return sb.ToString();
     }
 
-    private const string Css = """
+    public const string Css = """
         :root {
           --bg: #ffffff; --text: #15171c; --muted: #5b6472; --faint: #8a93a2;
           --border: #e4e6eb; --accent: #2563eb; --code-bg: #f7f8fa; --code-border: #e7e9ee;
@@ -591,6 +654,8 @@ public static class HtmlExporter
         .math { margin: 16px 0; padding: 14px; background: var(--code-bg); border-radius: 10px; text-align: center;
                 font: italic 17px/1.5 Cambria, Georgia, serif; }
         .math-inline { font-family: Cambria, Georgia, serif; font-style: italic; }
+        img.math-inline-img { vertical-align: middle; max-width: 100%; }
+        img.md-rendered { max-width: 100%; height: auto; display: block; margin: 0 auto; }
         .mermaid-src, .raw pre { background: var(--code-bg); border: 1px solid var(--code-border); border-radius: 10px; }
         .raw-title { font-size: 11px; letter-spacing: 0.06em; color: var(--faint); margin-bottom: -8px; }
         .chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
@@ -658,6 +723,14 @@ public static class PlainTextExporter
             case AlertBlock alert:
                 sb.AppendLine(pad + "[" + alert.Kind.ToString().ToUpperInvariant() + "]");
                 foreach (Block child in alert.Children)
+                {
+                    Write(sb, child, depth + 1);
+                }
+
+                break;
+            case DetailsBlock details:
+                sb.AppendLine(pad + InlineParser.PlainText(details.Summary));
+                foreach (Block child in details.Children)
                 {
                     Write(sb, child, depth + 1);
                 }
