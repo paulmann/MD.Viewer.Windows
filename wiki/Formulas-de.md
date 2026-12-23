@@ -5,7 +5,7 @@ gesetzt. Die **Vokabeln sind KaTeX/MathJax**: Brüche, Wurzeln, Skripte, `\left�
 Setzungen, Rahmen, Abstände, Schriften, Funktionen, Umgebungen (`matrix`, `cases`, `aligned`, `array`…)
 und ~210 Symbole. Nichts wird geladen; die aufrechte Schrift ist Cambria Math.
 
-# Grenzen und Sicherheit
+## Grenzen und Sicherheit
 
 * Nummerierung (`\label`, `\tag`) und Farben werden gelesen, aber nicht gezeichnet.
 * `\def`/`\newcommand` fehlen; unbekannte Befehle/Umgebungen erscheinen als Quelltext.
@@ -13,7 +13,7 @@ und ~210 Symbole. Nichts wird geladen; die aufrechte Schrift ist Cambria Math.
   begrenzt; Überlauf markiert die Formel als fehlerhaft und liefert eine leere Zeile. 30 Ebenen
   funktionieren normal.
 
-# Prüfung und Export
+## Prüfung und Export
 
 `math coverage` prüft 110 Formeln (~900 Befehle) auf ein Layout ohne Fallback-Knoten; die Tiefe deckt
 `fix-04 recursion limits` ab. Bildschirm, Druck und PNG teilen das Layout; HTML-Export behält den

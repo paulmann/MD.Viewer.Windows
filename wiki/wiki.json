@@ -1,19 +1,99 @@
 {
-  "_comment": "Order and navigation for the wiki. Every page in wiki/ must be listed, and every listed page must exist; `ghagent wiki build` fails otherwise.",
+  "_comment": "Order and navigation for the wiki. Every page in wiki/ must be listed, and every listed page must exist; `ghagent wiki build` fails otherwise. Group labels are shown in the language of the section.",
   "repo": "paulmann/MD.Viewer.Windows",
   "branch": "main",
   "title": "MD Viewer for Windows",
   "footer": "PolyForm Noncommercial 1.0.0",
   "groups": [
-    {"title": "", "pages": ["Home.md"]},
-    {"title": "Start", "pages": ["Getting-Started.md"]},
-    {"title": "Using MD Viewer", "pages": ["Tabs-and-Screens.md", "Formulas.md", "Markdown-Support.md", "Command-Line.md"]},
-    {"title": "Development", "pages": ["Building.md"]},
-    {"title": "Help", "pages": ["Troubleshooting.md", "Changelog.md"]},
-    {"title": "Русский", "pages": ["Home-ru.md", "Getting-Started-ru.md", "Tabs-and-Screens-ru.md", "Formulas-ru.md", "Markdown-Support-ru.md", "Command-Line-ru.md", "Building-ru.md", "Troubleshooting-ru.md", "Changelog-ru.md"]},
-    {"title": "Deutsch", "pages": ["Home-de.md", "Getting-Started-de.md", "Tabs-and-Screens-de.md", "Formulas-de.md", "Markdown-Support-de.md", "Command-Line-de.md", "Building-de.md", "Troubleshooting-de.md", "Changelog-de.md"]},
-    {"title": "Español", "pages": ["Home-es.md", "Getting-Started-es.md", "Tabs-and-Screens-es.md", "Formulas-es.md", "Markdown-Support-es.md", "Command-Line-es.md", "Building-es.md", "Troubleshooting-es.md", "Changelog-es.md"]},
-    {"title": "中文", "pages": ["Home-zh.md", "Getting-Started-zh.md", "Tabs-and-Screens-zh.md", "Formulas-zh.md", "Markdown-Support-zh.md", "Command-Line-zh.md", "Building-zh.md", "Troubleshooting-zh.md", "Changelog-zh.md"]},
-    {"title": "हिन्दी", "pages": ["Home-hi.md", "Getting-Started-hi.md", "Tabs-and-Screens-hi.md", "Formulas-hi.md", "Markdown-Support-hi.md", "Command-Line-hi.md", "Building-hi.md", "Troubleshooting-hi.md", "Changelog-hi.md"]}
+    {
+      "title": "English",
+      "pages": ["Home.md", "Getting-Started.md", "Tabs-and-Screens.md", "Formulas.md", "Markdown-Support.md", "Command-Line.md", "Building.md", "Troubleshooting.md", "Changelog.md"],
+      "labels": {
+        "Home.md": "Home",
+        "Getting-Started.md": "Getting Started",
+        "Tabs-and-Screens.md": "Tabs and Screens",
+        "Formulas.md": "Formulas",
+        "Markdown-Support.md": "Markdown Support",
+        "Command-Line.md": "Command Line",
+        "Building.md": "Building",
+        "Troubleshooting.md": "Troubleshooting",
+        "Changelog.md": "Changelog"
+      }
+    },
+    {
+      "title": "Русский",
+      "pages": ["Home-ru.md", "Getting-Started-ru.md", "Tabs-and-Screens-ru.md", "Formulas-ru.md", "Markdown-Support-ru.md", "Command-Line-ru.md", "Building-ru.md", "Troubleshooting-ru.md", "Changelog-ru.md"],
+      "labels": {
+        "Home-ru.md": "Главная",
+        "Getting-Started-ru.md": "Начало работы",
+        "Tabs-and-Screens-ru.md": "Вкладки и экраны",
+        "Formulas-ru.md": "Формулы",
+        "Markdown-Support-ru.md": "Поддержка Markdown",
+        "Command-Line-ru.md": "Командная строка",
+        "Building-ru.md": "Сборка",
+        "Troubleshooting-ru.md": "Решение проблем",
+        "Changelog-ru.md": "История изменений"
+      }
+    },
+    {
+      "title": "Deutsch",
+      "pages": ["Home-de.md", "Getting-Started-de.md", "Tabs-and-Screens-de.md", "Formulas-de.md", "Markdown-Support-de.md", "Command-Line-de.md", "Building-de.md", "Troubleshooting-de.md", "Changelog-de.md"],
+      "labels": {
+        "Home-de.md": "Startseite",
+        "Getting-Started-de.md": "Erste Schritte",
+        "Tabs-and-Screens-de.md": "Tabs und Bildschirme",
+        "Formulas-de.md": "Formeln",
+        "Markdown-Support-de.md": "Markdown-Unterstützung",
+        "Command-Line-de.md": "Kommandozeile",
+        "Building-de.md": "Build",
+        "Troubleshooting-de.md": "Fehlerbehebung",
+        "Changelog-de.md": "Änderungsprotokoll"
+      }
+    },
+    {
+      "title": "Español",
+      "pages": ["Home-es.md", "Getting-Started-es.md", "Tabs-and-Screens-es.md", "Formulas-es.md", "Markdown-Support-es.md", "Command-Line-es.md", "Building-es.md", "Troubleshooting-es.md", "Changelog-es.md"],
+      "labels": {
+        "Home-es.md": "Inicio",
+        "Getting-Started-es.md": "Primeros pasos",
+        "Tabs-and-Screens-es.md": "Pestañas y pantallas",
+        "Formulas-es.md": "Fórmulas",
+        "Markdown-Support-es.md": "Soporte Markdown",
+        "Command-Line-es.md": "Línea de comandos",
+        "Building-es.md": "Compilación",
+        "Troubleshooting-es.md": "Solución de problemas",
+        "Changelog-es.md": "Historial de cambios"
+      }
+    },
+    {
+      "title": "中文",
+      "pages": ["Home-zh.md", "Getting-Started-zh.md", "Tabs-and-Screens-zh.md", "Formulas-zh.md", "Markdown-Support-zh.md", "Command-Line-zh.md", "Building-zh.md", "Troubleshooting-zh.md", "Changelog-zh.md"],
+      "labels": {
+        "Home-zh.md": "首页",
+        "Getting-Started-zh.md": "快速开始",
+        "Tabs-and-Screens-zh.md": "标签页与屏幕",
+        "Formulas-zh.md": "公式",
+        "Markdown-Support-zh.md": "Markdown 支持",
+        "Command-Line-zh.md": "命令行",
+        "Building-zh.md": "构建",
+        "Troubleshooting-zh.md": "故障排除",
+        "Changelog-zh.md": "更新日志"
+      }
+    },
+    {
+      "title": "हिन्दी",
+      "pages": ["Home-hi.md", "Getting-Started-hi.md", "Tabs-and-Screens-hi.md", "Formulas-hi.md", "Markdown-Support-hi.md", "Command-Line-hi.md", "Building-hi.md", "Troubleshooting-hi.md", "Changelog-hi.md"],
+      "labels": {
+        "Home-hi.md": "होम",
+        "Getting-Started-hi.md": "शुरुआत करें",
+        "Tabs-and-Screens-hi.md": "टैब और स्क्रीन",
+        "Formulas-hi.md": "फ़ॉर्मूले",
+        "Markdown-Support-hi.md": "Markdown समर्थन",
+        "Command-Line-hi.md": "कमांड लाइन",
+        "Building-hi.md": "बिल्ड",
+        "Troubleshooting-hi.md": "समस्या निवारण",
+        "Changelog-hi.md": "चेंजलॉग"
+      }
+    }
   ]
 }
