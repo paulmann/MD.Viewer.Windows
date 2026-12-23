@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using MdViewer.App;
+using MdViewer.Core.Markdown;
 using MdViewer.Core.Text;
 using MdViewer.Render.Media;
 using MdViewer.Render.Theming;
@@ -135,9 +136,71 @@ public static class NetworkTests
             }
         });
 
-        Harness.Test("remote images on private hosts are blocked from local and public documents", () =>
+        Harness.Test("external images are blocked until the user allows them", () =>
         {
             using var cache = new ImageCache();
+            ImageAsset blocked = cache.Resolve(server.BaseUrl + "/image.png", server.BaseUrl + "/docs/page.md");
+            Harness.False(blocked.IsUsable, "blocked by default");
+            Harness.Contains(blocked.Error ?? string.Empty, "external images are disabled", "disabled message");
+            cache.AllowRemoteImages = true;
+            ImageAsset allowed = cache.Resolve(server.BaseUrl + "/image.png", server.BaseUrl + "/docs/page.md");
+            Harness.True(allowed.IsUsable, "allowed after consent: " + allowed.Error);
+        });
+
+        Harness.Test("DocumentImages spots external images, including relative ones in URL documents", () =>
+        {
+            MarkdownDocument localRemote = new MarkdownParser().Parse("![x](https://example.com/a.png)\n", MarkdownOptions.Default, @"C:\docs\a.md");
+            Harness.True(DocumentImages.HasExternalImages(localRemote, @"C:\docs\a.md"), "local doc with absolute URL");
+            MarkdownDocument localRelative = new MarkdownParser().Parse("![x](pic.png)\n", MarkdownOptions.Default, @"C:\docs\a.md");
+            Harness.False(DocumentImages.HasExternalImages(localRelative, @"C:\docs\a.md"), "local relative image");
+            MarkdownDocument webRelative = new MarkdownParser().Parse("![x](pic.png)\n", MarkdownOptions.Default, "https://example.com/docs/a.md");
+            Harness.True(DocumentImages.HasExternalImages(webRelative, "https://example.com/docs/a.md"), "URL doc relative image");
+            MarkdownDocument dataImage = new MarkdownParser().Parse("![x](data:image/png;base64,AAAA)\n");
+            Harness.False(DocumentImages.HasExternalImages(dataImage, null), "data URI image");
+            MarkdownDocument codeOnly = new MarkdownParser().Parse("```\n![x](https://example.com/a.png)\n```\n");
+            Harness.False(DocumentImages.HasExternalImages(codeOnly, null), "code block is not an image");
+        });
+
+        Harness.Test("MainForm offers Allow external images only for documents using them", () =>
+        {
+            string? previous = AppSettings.DirectoryOverride;
+            AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-external-" + Guid.NewGuid().ToString("N"));
+            L.Use("en");
+            string withExternal = Path.Combine(Path.GetTempPath(), "mdview-ext-" + Guid.NewGuid().ToString("N") + ".md");
+            string localOnly = Path.Combine(Path.GetTempPath(), "mdview-local-" + Guid.NewGuid().ToString("N") + ".md");
+            File.WriteAllText(withExternal, "# External\n\n![x](http://127.0.0.1:9/pic.png)\n");
+            File.WriteAllText(localOnly, "# Local\n\n![x](pic.png)\n");
+            try
+            {
+                using var form = new MainForm(new AppSettings { Theme = "light", Mode = "rendered", Zoom = 1f, Outline = false });
+                form.OpenFile(localOnly);
+                Harness.False(form.ExternalImagesPromptVisible, "no prompt for local images");
+                form.OpenFile(withExternal);
+                Harness.True(form.ExternalImagesPromptVisible, "prompt visible for external images");
+                Harness.True(form.ActiveUsesExternalImages, "document uses external images");
+                Harness.False(form.ActiveAllowsExternalImages, "not allowed yet");
+                form.AllowExternalImagesForActiveDocument();
+                Harness.False(form.ExternalImagesPromptVisible, "prompt hidden after allowing");
+                Harness.True(form.ActiveAllowsExternalImages, "allowed flag set");
+            }
+            finally
+            {
+                AppSettings.DirectoryOverride = previous;
+                try
+                {
+                    File.Delete(withExternal);
+                    File.Delete(localOnly);
+                }
+                catch
+                {
+                    // best effort
+                }
+            }
+        });
+
+        Harness.Test("remote images on private hosts are blocked from local and public documents", () =>
+        {
+            using var cache = new ImageCache { AllowRemoteImages = true };
             ImageAsset localDoc = cache.Resolve(server.BaseUrl + "/image.png", @"C:\docs");
             Harness.False(localDoc.IsUsable, "local doc cannot reach loopback");
             Harness.Contains(localDoc.Error ?? string.Empty, "private", "private reason");
@@ -161,7 +224,7 @@ public static class NetworkTests
 
         Harness.Test("image redirects to another private host are blocked", () =>
         {
-            using var cache = new ImageCache();
+            using var cache = new ImageCache { AllowRemoteImages = true };
             ImageAsset asset = cache.Resolve(server.BaseUrl + "/redirect-localhost.png", server.BaseUrl + "/docs/page.md");
             Harness.False(asset.IsUsable, "redirect blocked");
             Harness.Contains(asset.Error ?? string.Empty, "blocked", "redirect block reason");
@@ -178,7 +241,7 @@ public static class NetworkTests
 
         Harness.Test("per-layout remote image budget stops request floods", () =>
         {
-            using var cache = new ImageCache();
+            using var cache = new ImageCache { AllowRemoteImages = true };
             cache.BeginLayout();
             ImageAsset? last = null;
             for (int i = 0; i < ImageCache.MaxRemoteRequestsPerLayout + 1; i++)
@@ -371,7 +434,7 @@ public static class NetworkTests
 
         Harness.Test("loads an absolute http image from a document on the same host", () =>
         {
-            using var cache = new ImageCache();
+            using var cache = new ImageCache { AllowRemoteImages = true };
             ImageAsset asset = cache.Resolve(server.BaseUrl + "/image.png", server.BaseUrl + "/docs/page.md");
             Harness.True(asset.IsUsable, "bitmap: " + asset.Error);
             Harness.Equal(4, asset.PixelSize.Width, "width");
@@ -381,7 +444,7 @@ public static class NetworkTests
 
         Harness.Test("resolves a relative image against the document URL", () =>
         {
-            using var cache = new ImageCache();
+            using var cache = new ImageCache { AllowRemoteImages = true };
             ImageAsset asset = cache.Resolve("image.png", server.BaseUrl + "/relative/page.md");
             Harness.True(asset.IsUsable, "bitmap: " + asset.Error);
             Harness.Equal(4, asset.PixelSize.Width, "width");
@@ -389,7 +452,7 @@ public static class NetworkTests
 
         Harness.Test("reports a missing remote image", () =>
         {
-            using var cache = new ImageCache();
+            using var cache = new ImageCache { AllowRemoteImages = true };
             ImageAsset asset = cache.Resolve(server.BaseUrl + "/missing.png", server.BaseUrl + "/docs/page.md");
             Harness.False(asset.IsUsable, "no bitmap");
             Harness.Contains(asset.Error ?? string.Empty, "404", "error");

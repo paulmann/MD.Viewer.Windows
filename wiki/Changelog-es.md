@@ -3,6 +3,13 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.2 — 2026-12-23
+
+* **Consentimiento para imágenes externas**: las imágenes http/https externas están bloqueadas por
+  defecto; si el documento abierto las usa, aparece una barra con **Permitir imágenes externas**
+  para ese documento/pestaña y vuelve a maquetar. Entrada en la paleta, seis idiomas, detección
+  `DocumentImages` por AST; exportación sin ventana e impresión siguen cargando imágenes. 319 → 322.
+
 ## 1.6.1 — 2026-12-23
 
 * **Seguridad de la capa de fuentes**: se rechazan URL con credenciales, host vacío o más de 8 192

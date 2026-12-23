@@ -35,6 +35,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `CfHtml` | Windows "HTML Format" clipboard header/offsets (full document and fragment) |
 | `TextFile` | Byte-level detection (BOM, HTTP charset hint, strict UTF-8, Windows-1251), encode and atomic save |
 | `DocumentSource` | Source addressing: local file, SMB/UNC path or http/https URL; normalisation, display name/location, relative reference resolution |
+| `DocumentImages` | AST walk that detects external (http/https) image references so the window can ask before loading them |
 | `WebFetch` | Bounded http/https GET: 5 redirects, system proxy, no cookies, 64 MB cap, timeout, charset and final URL |
 | `PathGuard` | Classifies network paths (UNC / file URI host) and refuses device namespaces (`\\.\`, `\\?\`) |
 | `DocumentStatistics` | Words, characters, lines, headings/code/images, reading time from the AST |
@@ -59,7 +60,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | Type | Role |
 | --- | --- |
 | `Program` | CLI dispatch, headless exports/checks, screenshot mode, exit codes, fatal handler, `SetDefaultDllDirectories` |
-| `MainForm` | Sessions (local, SMB and URL sources), modes, chrome layout, shortcuts, menus with same-monitor submenus, Open URL dialog, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
+| `MainForm` | Sessions (local, SMB and URL sources), modes, chrome layout, shortcuts, menus with same-monitor submenus, Open URL dialog, external-images consent bar, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
 | `DocumentView` | Scrolling sheet, link hit-testing, copy buttons, search overlays, smooth scroll |
 | `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |

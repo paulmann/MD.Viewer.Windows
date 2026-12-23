@@ -77,7 +77,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 319 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 322 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

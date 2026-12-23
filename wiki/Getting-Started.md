@@ -2,7 +2,7 @@
 
 ## Install
 
-Run `MD.Viewer-1.6.1-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
+Run `MD.Viewer-1.6.2-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
 entry to *Installed apps*, offers shortcuts (Start menu, desktop, Quick Launch, Favorites) and
 registers `.md`. Silent switches and the install/uninstall checklist:
 [docs/INSTALLER.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/docs/INSTALLER.md).

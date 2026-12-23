@@ -3,6 +3,13 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.2 — 2026-12-23
+
+* **Zustimmung für externe Bilder**: externe http/https-Bilder sind standardmäßig blockiert; nutzt
+  das geöffnete Dokument solche Bilder, erscheint eine Leiste mit **Externe Bilder erlauben** für
+  dieses Dokument/Tab und ordnet die Seite neu an. Befehl in der Palette, sechs Sprachen,
+  `DocumentImages`-AST-Erkennung, Headless-Export und Druck laden Bilder weiterhin. 319 → 322 Prüfungen.
+
 ## 1.6.1 — 2026-12-23
 
 * **Sicherheit der Quellschicht**: URLs mit Zugangsdaten, leerem Host oder über 8 192 Zeichen werden

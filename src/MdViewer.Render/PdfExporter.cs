@@ -29,6 +29,7 @@ public static class PdfExporter
         var pages = new List<byte[]>();
         using (var renderer = new MarkdownRenderer(ThemeCatalog.Light.WithScale(1f), 1f))
         {
+            renderer.Images.AllowRemoteImages = true;
             renderer.SetDocument(document);
             float contentWidth = PageWidthPx - 2f * MarginPx;
             DocumentLayout? layout = renderer.EnsureLayout(contentWidth);

@@ -55,6 +55,7 @@ public static class Snapshot
 
         Theme theme = ThemeCatalog.Resolve(themeId).WithScale(zoom);
         using var renderer = new MarkdownRenderer(theme, 1f);
+        renderer.Images.AllowRemoteImages = true;
         renderer.SetDocument(document);
 
         using Bitmap bitmap = renderer.RenderToBitmap(width, height);

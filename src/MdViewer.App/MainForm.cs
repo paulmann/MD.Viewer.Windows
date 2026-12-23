@@ -25,6 +25,9 @@ public sealed class Session
 
     public bool Dirty { get; set; }
 
+    /// <summary>Explicit user permission to load external http/https images in this document.</summary>
+    public bool AllowExternalImages { get; set; }
+
     public TextEncodingKind Encoding { get; set; } = TextEncodingKind.Utf8;
 
     /// <summary>Code-page name when <see cref="Encoding"/> is <see cref="TextEncodingKind.Other"/>.</summary>
@@ -87,6 +90,7 @@ public sealed class MainForm : Form
     private readonly DocumentView _view;
     private readonly MarkdownEditor _editor;
     private readonly FindBar _find;
+    private readonly ExternalImagesBar _externalImages;
     private readonly StatusBarView _status;
 
     private Session? _active;
@@ -212,6 +216,9 @@ public sealed class MainForm : Form
         _find.Navigate += (_, direction) => NavigateSearch(direction);
         _find.CloseRequested += (_, _) => HideFind();
 
+        _externalImages = new ExternalImagesBar { Visible = false };
+        _externalImages.AllowRequested += (_, _) => AllowExternalImagesForActiveDocument();
+
         _status = new StatusBarView { Dock = DockStyle.None };
 
         _previewTimer = new System.Windows.Forms.Timer { Interval = 220 };
@@ -254,7 +261,7 @@ public sealed class MainForm : Form
 
         _status.LeftClicked += (_, _) => CopyFilePath();
 
-        Controls.AddRange([_toolbar, _tabs, _outline, _view, _editor, _find, _status]);
+        Controls.AddRange([_toolbar, _tabs, _externalImages, _outline, _view, _editor, _find, _status]);
 
         _uiReady = true;
         ApplyTheme();
@@ -388,14 +395,22 @@ public sealed class MainForm : Form
         float dpi = DeviceDpi / 96f;
         int toolbarHeight = (int)(52 * dpi);
         int tabsHeight = _tabs.Visible ? (int)(36 * dpi) : 0;
+        bool showExternalBar = ShouldShowExternalImagesBar();
+        if (_externalImages.Visible != showExternalBar)
+        {
+            _externalImages.Visible = showExternalBar;
+        }
+
+        int externalHeight = showExternalBar ? (int)(38 * dpi) : 0;
         int statusHeight = (int)(28 * dpi);
         int outlineWidth = _outlineVisible ? (int)(262 * dpi) : 0;
 
         _toolbar.SetBounds(0, 0, ClientSize.Width, toolbarHeight);
         _tabs.SetBounds(0, toolbarHeight, ClientSize.Width, tabsHeight);
+        _externalImages.SetBounds(0, toolbarHeight + tabsHeight, ClientSize.Width, externalHeight);
         _status.SetBounds(0, ClientSize.Height - statusHeight, ClientSize.Width, statusHeight);
 
-        int bodyTop = toolbarHeight + tabsHeight;
+        int bodyTop = toolbarHeight + tabsHeight + externalHeight;
         int bodyHeight = Math.Max(40, ClientSize.Height - bodyTop - statusHeight);
 
         _outline.SetBounds(0, bodyTop, outlineWidth, bodyHeight);
@@ -706,6 +721,12 @@ public sealed class MainForm : Form
         _tabs.SelectedIndex = index;
         _tabs.Invalidate();
 
+        _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
+        if (_externalImages.Visible != ShouldShowExternalImagesBar())
+        {
+            _externalImages.Visible = ShouldShowExternalImagesBar();
+        }
+
         _renderer.SetDocument(_active.Document);
         _view.RebindLayout();
         _view.ScrollTo(_active.ScrollY, animate: false);
@@ -724,6 +745,7 @@ public sealed class MainForm : Form
         UpdateTitle();
         UpdateTabs();
         UpdateModeVisibility();
+        UpdateExternalImagesBar();
         UpdateStatus();
 
         if (_active.PendingAnchor is { Length: > 0 } anchor)
@@ -844,7 +866,9 @@ public sealed class MainForm : Form
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
         UpdateStatistics(_active);
+        _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
         _renderer.SetDocument(_active.Document);
+        UpdateExternalImagesBar();
         _view.RebindLayout();
         _view.ScrollTo(scroll, animate: false);
         _outline.SetDocument(_active.Document);
@@ -941,12 +965,15 @@ public sealed class MainForm : Form
         if (_sessions.Count == 0)
         {
             _active = null;
+            _renderer.Images.AllowRemoteImages = false;
+            _externalImages.Visible = false;
             _renderer.SetDocument(null);
             _view.RebindLayout();
             _outline.SetDocument(null);
             _editor.Text = string.Empty;
             UpdateTitle();
             UpdateTabs();
+            LayoutChrome();
             UpdateStatus();
             return;
         }
@@ -1038,12 +1065,15 @@ public sealed class MainForm : Form
         if (_sessions.Count == 0)
         {
             _active = null;
+            _renderer.Images.AllowRemoteImages = false;
+            _externalImages.Visible = false;
             _renderer.SetDocument(null);
             _view.RebindLayout();
             _outline.SetDocument(null);
             _editor.Text = string.Empty;
             UpdateTitle();
             UpdateTabs();
+            LayoutChrome();
             UpdateStatus();
             return;
         }
@@ -1297,6 +1327,8 @@ public sealed class MainForm : Form
         _tabs.ApplyTheme(_theme, _renderer.Fonts);
         _outline.ApplyTheme(_theme, _renderer.Fonts);
         _find.ApplyTheme(_theme, _renderer.Fonts);
+        _externalImages.SetTexts(L.T("externalImages.blocked"), L.T("externalImages.allow"));
+        _externalImages.ApplyTheme(_theme, _renderer.Fonts);
         _modes.ApplyTheme(_theme, _renderer.Fonts);
 
         foreach (ToolButton button in new[] { _btnOutline, _btnOpen, _btnSave, _btnCopyMd, _btnCopyHtml, _btnSearch, _btnWidth, _btnZoomIn, _btnZoomOut, _btnTheme, _btnMore })
@@ -1316,6 +1348,53 @@ public sealed class MainForm : Form
         WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
         UpdateStatus();
     }
+
+    /// <summary>True when the active document references external images that are not yet allowed.</summary>
+    private bool ShouldShowExternalImagesBar() =>
+        _active is { AllowExternalImages: false, Document: { } document }
+        && DocumentImages.HasExternalImages(document, _active.Path);
+
+    private void UpdateExternalImagesBar()
+    {
+        bool show = ShouldShowExternalImagesBar();
+        if (show)
+        {
+            _externalImages.SetTexts(L.T("externalImages.blocked"), L.T("externalImages.allow"));
+        }
+
+        if (_externalImages.Visible != show)
+        {
+            _externalImages.Visible = show;
+            LayoutChrome();
+        }
+        else if (show)
+        {
+            _externalImages.Invalidate();
+        }
+    }
+
+    /// <summary>Explicit consent: load external images in the active document until it is closed.</summary>
+    public void AllowExternalImagesForActiveDocument()
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        _active.AllowExternalImages = true;
+        _renderer.Images.AllowRemoteImages = true;
+        _renderer.Invalidate();
+        UpdateExternalImagesBar();
+        _view.RebindLayout();
+        UpdateStatus();
+    }
+
+    public bool ExternalImagesPromptVisible => ShouldShowExternalImagesBar();
+
+    public bool ActiveAllowsExternalImages => _active?.AllowExternalImages ?? false;
+
+    public bool ActiveUsesExternalImages =>
+        _active?.Document is { } document && DocumentImages.HasExternalImages(document, _active.Path);
 
     private void ToggleOutline()
     {
@@ -2317,6 +2396,11 @@ public sealed class MainForm : Form
             }
         }
 
+        if (hasDoc && ShouldShowExternalImagesBar())
+        {
+            items.Add(new PaletteItem(L.T("externalImages.allow"), L.T("externalImages.blocked"), AllowExternalImagesForActiveDocument));
+        }
+
         if (hasPath)
         {
             string path = _active!.Path!;
@@ -2376,7 +2460,9 @@ public sealed class MainForm : Form
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
         UpdateStatistics(_active);
+        _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
         _renderer.SetDocument(_active.Document);
+        UpdateExternalImagesBar();
         _view.RebindLayout();
         _view.ScrollTo(scroll, animate: false);
         _outline.SetDocument(_active.Document);
@@ -2451,7 +2537,9 @@ public sealed class MainForm : Form
 
             if (ReferenceEquals(session, _active))
             {
+                _renderer.Images.AllowRemoteImages = session.AllowExternalImages;
                 _renderer.SetDocument(session.Document);
+                UpdateExternalImagesBar();
                 _view.RebindLayout();
                 _outline.SetDocument(session.Document);
                 _outline.SetHeader(session.Title, Stats(session));
@@ -2519,7 +2607,9 @@ public sealed class MainForm : Form
 
         if (!ReferenceEquals(_active, null))
         {
+            _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
             _renderer.SetDocument(_active.Document);
+            UpdateExternalImagesBar();
             _view.RebindLayout();
             _outline.SetDocument(_active.Document);
             _outline.SetHeader(_active.Title, Stats(_active));

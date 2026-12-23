@@ -122,9 +122,11 @@ Two switches in **View**:
   64 MB file cap, 10 MB data URI cap, 100 megapixels / 32 000 px per side, and always calls
   `Image.FromStream(..., validateImageData: true)`. A local document's absolute UNC or `//host`
   image is refused so rendering never triggers an SMB probe; an SMB document's images must stay on
-  its own server/share. Remote images on loopback/private/link-local hosts are blocked unless the
-  document is an http(s) document on the same host; https documents cannot load http images;
-  remote requests are capped at 24 per layout with an 8 s timeout.
+  its own server/share. External http/https images are blocked by default in the window — when a
+  document uses them, a bar offers **Allow external images** for that document. After consent,
+  remote images on loopback/private/link-local hosts remain blocked unless the document is an
+  http(s) document on the same host; https documents cannot load http images; remote requests are
+  capped at 24 per layout with an 8 s timeout.
 * **File safety**: `FileGuard` refuses documents over 64 MB, asks before opening a binary file
   (NUL in the first 4 KB), and refuses device namespaces (`\\.\`, `\\?\`). Local files, SMB/UNC
   paths and http/https URLs are valid document sources; http(s) fetches are capped at 64 MB with a

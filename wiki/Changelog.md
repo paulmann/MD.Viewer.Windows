@@ -4,6 +4,13 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.6.2 — 2026-12-23
+
+* **External images consent**: external http/https images are blocked by default; when the open
+  document references them, a bar shows **Allow external images** for that document/tab and
+  re-layouts after clicking. Command palette entry, six languages, AST-based `DocumentImages`
+  detection, headless exports/printing keep loading images. 319 → 322 checks.
+
 ## 1.6.1 — 2026-12-23
 
 * **Security (source layer)**: URLs with credentials, empty hosts or over 8 192 chars are rejected;

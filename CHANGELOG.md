@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] — 2026-12-23
+
+### Added
+
+- **External images consent**: external http/https images are now blocked by default. When the
+  open document references external images — absolute `http(s)://` URLs, or relative images in a
+  document opened from a URL — a notification bar appears above the document with an
+  **Allow external images** button (`ExternalImagesBar`). Clicking it allows external images for
+  that document/tab and re-lays out the page; the bar disappears, and switching tabs restores each
+  document's own consent state. The action is also available in the command palette. All six
+  interface languages are translated.
+- `DocumentImages` walks the AST (paragraphs, headings, quotes, alerts, lists, footnotes, links,
+  image blocks) to detect external image usage without matching code blocks or `data:` images.
+
+### Changed
+
+- `ImageCache.AllowRemoteImages` defaults to `false`; external images return the
+  `external images are disabled` placeholder until explicitly allowed. The private-network,
+  https→http, redirect, per-layout budget (24), timeout (8 s) and SMB same-share guards remain in
+  force after consent.
+- Explicit headless exports and printing (`--export png`, PDF export, print dialog, snapshots) load
+  external images as before; only the interactive window asks first.
+- Tests: 319 → 322 checks (external-images gate, AST detection, MainForm prompt/consent).
+
 ## [1.6.1] — 2026-12-23
 
 ### Security

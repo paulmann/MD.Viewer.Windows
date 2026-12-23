@@ -175,6 +175,7 @@ public sealed class DocumentPrinter
     {
         // 100 units per inch (GraphicsUnit.Display) — scale DIPs the same way.
         _renderer = new MarkdownRenderer(ThemeCatalog.Light.WithScale(1f), 100f / 96f);
+        _renderer.Images.AllowRemoteImages = true;
         _renderer.SetDocument(document);
         _ = theme;
     }

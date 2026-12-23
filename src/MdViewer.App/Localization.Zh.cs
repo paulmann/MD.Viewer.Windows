@@ -14,6 +14,8 @@ public static partial class L
         "menu.file" => "文件",
         "menu.open" => "打开…",
         "menu.openUrl" => "打开 URL…",
+        "externalImages.blocked" => "此文档中的外部图片已被阻止",
+        "externalImages.allow" => "允许外部图片",
         "menu.reload" => "重新加载",
         "menu.save" => "保存",
         "menu.saveAs" => "另存为…",

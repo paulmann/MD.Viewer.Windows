@@ -14,6 +14,8 @@ public static partial class L
         "menu.file" => "फ़ाइल",
         "menu.open" => "खोलें…",
         "menu.openUrl" => "URL खोलें…",
+        "externalImages.blocked" => "इस दस्तावेज़ में बाहरी चित्र अवरुद्ध हैं",
+        "externalImages.allow" => "बाहरी चित्रों की अनुमति दें",
         "menu.reload" => "पुनः लोड करें",
         "menu.save" => "सहेजें",
         "menu.saveAs" => "इस रूप में सहेजें…",

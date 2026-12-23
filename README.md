@@ -6,7 +6,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-319%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-322%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -89,7 +89,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.6.1-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.6.2-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -274,7 +274,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 319 checks
+pwsh -File build/build.ps1 -Task test      # build + 322 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 
@@ -296,10 +296,12 @@ samples/              Feature tour and a Russian typography sample
 * **No telemetry and no background network traffic.** No update checks, no CDN fonts, no analytics.
   Network requests happen only for an http/https URL or SMB path you explicitly open and for the
   images/links those documents reference; opening a local document never probes an SMB share for
-  an absolute UNC image. Remote images load only with the same 64 MB / 100 MP / 32 000 px limits,
-  are blocked on loopback/private/link-local hosts unless the document is on that same host, and are
-  capped per layout; URL credentials and unsafe redirects are rejected; SMB images must stay on the
-  document's own share; exported HTML drops UNC/protocol-relative URLs.
+  an absolute UNC image. External images are blocked until you click **Allow external images** in
+  the bar shown when the open document uses them; after consent remote images load only with the
+  same 64 MB / 100 MP / 32 000 px limits, are blocked on loopback/private/link-local hosts unless
+  the document is on that same host, and are capped per layout; URL credentials and unsafe redirects
+  are rejected; SMB images must stay on the document's own share; exported HTML drops
+  UNC/protocol-relative URLs.
 * **Executable links are never launched.** Local links must be readable documents/images (`.md`,
   `.txt`, images, PDF) inside the document folder; other files ask for confirmation, executables
   are only revealed in Explorer, `file:` links resolve via `Uri` (including SMB shares), and device

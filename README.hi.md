@@ -75,7 +75,7 @@ GDI+ पेंटिंग। **कोई ब्राउज़र इंजन 
 (`dotnet list package` खाली) आवश्यक। `AllowUnsafeBlocks` हटा दिया गया है; P/Invoke `DllImport` से है।
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 319 जाँचें
+pwsh -File build/build.ps1 -Task test      # 322 जाँचें
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

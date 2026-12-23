@@ -49,6 +49,12 @@ public sealed class ImageCache : IDisposable
 
     public bool ShowMissingPlaceholder { get; set; } = true;
 
+    /// <summary>
+    /// External http/https images stay off until the user explicitly allows them for the open
+    /// document (the window shows an "Allow external images" bar when the document uses them).
+    /// </summary>
+    public bool AllowRemoteImages { get; set; }
+
     public ImageAsset Resolve(string url, string? baseDirectory = null)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -72,6 +78,11 @@ public sealed class ImageCache : IDisposable
                 return new ImageAsset { Error = "invalid URL", DisplayName = url };
             }
 
+            if (!AllowRemoteImages)
+            {
+                return new ImageAsset { Error = "external images are disabled", DisplayName = DocumentSource.DisplayName(url) };
+            }
+
             string absolute = DocumentSource.NormalizeWebUri(new Uri(url, UriKind.Absolute));
             if (!IsRemoteImageAllowed(absolute, directory, webBase, out string? denied))
             {
@@ -85,6 +96,11 @@ public sealed class ImageCache : IDisposable
         {
             if (DocumentSource.TryResolveWebReference(directory, url, out string webUrl))
             {
+                if (!AllowRemoteImages)
+                {
+                    return new ImageAsset { Error = "external images are disabled", DisplayName = DocumentSource.DisplayName(webUrl) };
+                }
+
                 if (!IsRemoteImageAllowed(webUrl, directory, webBase: true, out string? denied))
                 {
                     return new ImageAsset { Error = denied ?? "remote image blocked", DisplayName = DocumentSource.DisplayName(webUrl) };

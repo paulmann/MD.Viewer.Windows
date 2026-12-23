@@ -13,7 +13,7 @@
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # 编译
-pwsh -File build/build.ps1 -Task test       # 319 项检查
+pwsh -File build/build.ps1 -Task test       # 322 项检查
 pwsh -File build/build.ps1 -Task publish    # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum   # 重新生成 SHA-256
 pwsh -File build/build.ps1 -Task installer  # Inno Setup + checksums

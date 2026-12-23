@@ -20,7 +20,7 @@
 Requires the .NET 11 SDK (C# 15); see [docs/BUILD.md](docs/BUILD.md) for the exact version.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # build + 319 checks
+pwsh -File build/build.ps1 -Task test      # build + 322 checks
 pwsh -File build/build.ps1 -Task publish   # self-contained single-file mdview.exe
 ```
 

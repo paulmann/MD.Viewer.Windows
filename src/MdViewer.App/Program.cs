@@ -410,6 +410,7 @@ internal static partial class Program
                 case "png":
                 {
                     using var renderer = new MarkdownRenderer(theme, 1f);
+                    renderer.Images.AllowRemoteImages = true;
                     renderer.SetDocument(document);
                     float width = (options.ReadingWidth is float w ? w : 720f) + 2f * 56f;
                     using Bitmap bitmap = renderer.RenderToBitmap(width);

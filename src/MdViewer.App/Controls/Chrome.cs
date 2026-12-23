@@ -922,6 +922,93 @@ public sealed class StatusBarView : ChromeControl
     }
 }
 
+/// <summary>
+/// Thin notification strip shown when the open document references external (http/https)
+/// images: explains that they are blocked and offers the "Allow external images" button.
+/// </summary>
+public sealed class ExternalImagesBar : ChromeControl
+{
+    private readonly ToolButton _allow;
+    private string _message = string.Empty;
+
+    public ExternalImagesBar()
+    {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
+        _allow = new ToolButton
+        {
+            Icon = IconKind.External,
+            Active = true,
+            IconSize = 14f,
+        };
+        _allow.Click += (_, _) => AllowRequested?.Invoke(this, EventArgs.Empty);
+        Controls.Add(_allow);
+    }
+
+    public event EventHandler? AllowRequested;
+
+    public void SetTexts(string message, string action)
+    {
+        _message = message ?? string.Empty;
+        _allow.Label = action ?? string.Empty;
+        _allow.ToolTipText = action;
+        _allow.Invalidate();
+        PerformLayout();
+        Invalidate();
+    }
+
+    public override void ApplyTheme(Theme theme, FontBook fonts)
+    {
+        base.ApplyTheme(theme, fonts);
+        BackColor = theme.IsDark ? Colors.Elevated : Colors.Hover;
+        _allow.ApplyTheme(theme, fonts);
+        PerformLayout();
+        Invalidate();
+    }
+
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+        Size preferred = _allow.GetPreferredSize(Size.Empty);
+        int available = Math.Max(0, ClientSize.Width - (int)S(32f));
+        int width = Math.Min(available, Math.Max((int)S(90f), preferred.Width + (int)S(6f)));
+        int height = Math.Max((int)S(26f), Math.Min(preferred.Height, Math.Max((int)S(26f), ClientSize.Height - (int)S(6f))));
+        _allow.SetBounds(ClientSize.Width - width - (int)S(16f), (ClientSize.Height - height) / 2, width, height);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        using (var background = new SolidBrush(BackColor))
+        {
+            g.FillRectangle(background, ClientRectangle);
+        }
+
+        using (var pen = new Pen(Colors.Border, 1f))
+        {
+            g.DrawLine(pen, 0, ClientSize.Height - 1, ClientSize.Width, ClientSize.Height - 1);
+        }
+
+        DrawIcon(g, IconKind.External, new RectangleF(S(16f), (ClientSize.Height - S(15f)) / 2f, S(15f), S(15f)), Colors.TextMuted);
+
+        float left = S(40f);
+        float right = _allow.Left - S(12f);
+        int width = Math.Max(0, (int)(right - left));
+        if (width > 4)
+        {
+            Font font = UiFont(11.4f);
+            var textRect = new Rectangle((int)left, 0, width, ClientSize.Height);
+            TextRenderer.DrawText(
+                g,
+                _message,
+                font,
+                textRect,
+                Colors.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        }
+    }
+}
+
 /// <summary>Floating search bar: a themed text box plus previous/next/close.</summary>
 public sealed class FindBar : ChromeControl
 {
