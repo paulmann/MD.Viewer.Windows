@@ -5,7 +5,7 @@ Windows 10/11 के लिए नेटिव Markdown रीडर और ए�
 सेल्फ-कंटेन्ड `mdview.exe`।
 
 📥 **[नवीनतम रिलीज़ डाउनलोड करें](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-इंस्टॉलर 34.8 MB · पोर्टेबल exe 50 MB
+इंस्टॉलर 35.1 MB · पोर्टेबल exe 50 MB
 
 | | |
 | --- | --- |

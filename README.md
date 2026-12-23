@@ -10,7 +10,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
-📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 34.8 MB · portable exe 50 MB
+📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.1 MB · portable exe 50 MB
 
 **Read this in:** English · [Русский](README.ru.md)
 

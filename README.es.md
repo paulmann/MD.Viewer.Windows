@@ -5,7 +5,7 @@ maquetación propio y pintado con GDI+. **Sin motor de navegador, sin instalaci�
 sin telemetría**: un único `mdview.exe` autocontenido.
 
 📥 **[Descargar la última versión](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-instalador 34,8 MB · exe portátil 50 MB
+instalador 35,1 MB · exe portátil 50 MB
 
 ## Funciones
 

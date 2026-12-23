@@ -5,7 +5,7 @@ GDI+ painting. **No browser engine, no .NET installation, no CDN, no telemetry**
 self-contained `mdview.exe`.
 
 📥 **[Download the latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-installer 34.8 MB · portable exe 50 MB
+installer 35.1 MB · portable exe 50 MB
 
 | | |
 | --- | --- |

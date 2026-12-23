@@ -1,6 +1,6 @@
 # Installer
 
-`MD.Viewer-1.5.0-setup.exe` — one file, **34.8 MB**, published as a release asset
+`MD.Viewer-1.5.0-setup.exe` — one file, **35.1 MB**, published as a release asset
 (**[latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)**) and built with
 Inno Setup 6.7.4. It installs the same self-contained `mdview.exe` (no .NET needed) and adds
 everything Windows expects from a desktop application.
@@ -121,7 +121,7 @@ and lets Inno compress it:
 | Payload | Setup size |
 | --- | ---: |
 | Portable exe (internally compressed, 50 MB) | 45.2 MB |
-| Raw single file (114 MB on disk) | **34.8 MB** |
+| Raw single file (114 MB on disk) | **35.1 MB** |
 
 That is why the installer does not simply wrap the portable download: LZMA2 beats the internal
 compression by ~10 MB. `installer-art.ps1` draws the wizard bitmaps from `assets/mdview.ico`, so the

@@ -5,7 +5,7 @@ Layout, GDI+-Rendering. **Keine Browser-Engine, keine .NET-Installation, kein CD
 eine eigenständige `mdview.exe`.
 
 📥 **[Neueste Version herunterladen](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-Installer 34,8 MB · portable EXE 50 MB
+Installer 35,1 MB · portable EXE 50 MB
 
 ## Funktionen
 

@@ -5,7 +5,7 @@ GDI+ propios. **Sin motor de navegador, sin instalación de .NET, sin CDN ni tel
 `mdview.exe` autocontenido.
 
 📥 **[Descargar la última versión](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-instalador 34,8 MB · exe portátil 50 MB
+instalador 35,1 MB · exe portátil 50 MB
 
 | | |
 | --- | --- |

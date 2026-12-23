@@ -63,8 +63,8 @@ The build is **self-contained**: the .NET runtime and the Windows Desktop framew
 
 | Build | Size | Needs .NET installed |
 | --- | ---: | :---: |
-| `dotnet build` output (`src/MdViewer.App/bin/Release/net11.0-windows/mdview.dll`) | 269 824 B | yes — and it has no `.exe` on purpose |
-| `-Task publish` (`artifacts/publish/mdview.exe`) | 52 598 845 B | **no** |
+| `dotnet build` output (`src/MdViewer.App/bin/Release/net11.0-windows/mdview.dll`) | 393 216 B | yes — and it has no `.exe` on purpose |
+| `-Task publish` (`artifacts/publish/mdview.exe`) | 52 655 464 B | **no** |
 
 Development builds deliberately produce **no `mdview.exe`**: a framework-dependent apphost looks like
 the shipped program but greets the reader with “You must install or update .NET”. The project sets
