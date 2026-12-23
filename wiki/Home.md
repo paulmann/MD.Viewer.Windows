@@ -20,9 +20,9 @@ installer 35.1 MB · portable exe 50 MB
 | **Navigation** | Recent files (10), back/forward history (`Alt+←/→`), reload all (`Shift+F5`), outline, search, anchors |
 | **Tools** | Document statistics, open in external editor, copy file path/name, portable mode (`--portable` / `mdview.portable`) |
 | **Languages** | English, Russian, German, Spanish, Chinese and Hindi (Settings → Language, `--lang`) |
-| **Security** | Link confirmation policy, no executable launch, UNC/network paths rejected, URL sanitizer, parser/image/file limits, atomic saves, `--force` output guard |
-| **Command line** | File(s), mode, theme, zoom, width, line, anchor, print, export, portable, diagnostics |
-| **Offline** | No network requests at all — remote images are marked, never fetched |
+| **Security** | Link confirmation policy, no executable launch, device paths refused, SMB/UNC and http/https sources on demand, URL sanitizer, parser/image/file limits, atomic saves, `--force` output guard |
+| **Command line** | File(s), URL or SMB path, mode, theme, zoom, width, line, anchor, print, export, portable, diagnostics |
+| **Network** | On demand only: http/https URLs (`Ctrl+L`, CLI, drop) and SMB paths open with their relative images/links; local documents never trigger SMB; no telemetry or update checks |
 
 ## Where to read next
 

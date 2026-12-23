@@ -16,8 +16,8 @@ instalador 35,1 MB · exe portátil 50 MB
 | **Herramientas** | Estadísticas del documento, editor externo, copiar ruta/nombre, modo portátil (`--portable` / `mdview.portable`) |
 | **Idiomas** | Inglés, ruso, alemán, español, chino e hindi (Ajustes → Idioma, `--lang`) |
 | **Fórmulas/diagramas** | KaTeX/MathJax (~210 símbolos), Mermaid: flowchart, sequence, pie, class, state, gantt, journey |
-| **Seguridad** | Confirmación de enlaces, sin ejecutar ejecutables, bloqueo UNC, saneador de URL, límites de parser/imagen/archivo, guardado atómico, `--force` |
-| **Sin red** | Cero peticiones de red: las imágenes remotas solo se marcan |
+| **Seguridad** | Confirmación de enlaces, sin ejecutar ejecutables, espacios de dispositivo bloqueados, fuentes SMB/URL bajo demanda, saneador de URL, límites de parser/imagen/archivo, guardado atómico, `--force` |
+| **Red** | Solo bajo demanda: URL http/https (`Ctrl+L`, CLI, arrastre) y rutas SMB con sus imágenes/enlaces relativos; un documento local no activa SMB |
 
 ## Páginas del wiki
 

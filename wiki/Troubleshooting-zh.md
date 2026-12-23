@@ -11,9 +11,10 @@
 和目录外路径会弹出确认（默认**否**）。可执行文件（`.exe`、`.bat`、`.hta`、`.msi`、`.lnk` 等审计黑名单）
 **从不启动**——只提供在资源管理器中定位（通过 `ArgumentList` 传入 `explorer.exe /select`）。
 
-UNC/网络路径（`\\host\share`、`//host/share`、`file://server/...`）在链接、图片、最近文件、`OpenFile`
-和会话恢复中一律忽略，避免触发 SMB/NTLM 请求。目录内 `png/jpg/jpeg/gif/webp/pdf` 链接通过系统关联打开。
-导出的 HTML 会删除控制字符以及 `javascript:`、`data:text/html`、`file:`、畸形 `java<TAB>script:`。
+SMB/UNC 路径（`\\server\share\…`、`file://server/...`）与 http/https URL 可按需打开：「文件 → 打开 URL…」
+（`Ctrl+L`）、CLI 或拖放到窗口。SMB/URL 文档中的相对图片/链接以其为基准解析；本地文档仍不会因绝对
+UNC 图片而访问 SMB。设备命名空间（`\\.\`、`\\?\`）被拒绝。目录内 `png/jpg/jpeg/gif/webp/pdf` 链接
+通过系统关联打开。导出的 HTML 会删除控制字符以及 `javascript:`、`data:text/html`、`file:`、畸形 `java<TAB>script:`。
 
 ## 文件太大或像二进制文件
 

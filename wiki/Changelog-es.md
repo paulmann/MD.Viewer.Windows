@@ -3,6 +3,16 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.0 — 2026-12-23
+
+* **Fuentes URL y SMB**: apertura de URL http/https («Archivo → Abrir URL…», `Ctrl+L`, CLI,
+  arrastre, recientes, sesión) y rutas `\\server\share\…`; imágenes/enlaces relativos se resuelven
+  contra la URL/recurso, imágenes remotas con límites de 64 MB / 100 MP / 32 000 px, `--export`
+  acepta URL y los documentos URL se guardan con Guardar como. Se respeta el `Content-Type charset`;
+  los espacios de dispositivo siguen bloqueados; un documento local no activa SMB por una imagen UNC.
+* **Posición del menú**: el botón `…` es el primero en la esquina izquierda; los submenús permanecen
+  en su monitor (`--menu-dump` los informa); 305 comprobaciones.
+
 ## 1.5.0 — 2026-12-23
 
 * **Interfaz e instalador**: el título de la barra no se superpone a los botones de copiar; el selector de idioma es una lista desplegable; los textos de Acerca de/Ajustes/FindBar caben en los seis idiomas; el instalador está localizado en los seis idiomas de la interfaz.

@@ -27,7 +27,10 @@ public sealed class Session
 
     public TextEncodingKind Encoding { get; set; } = TextEncodingKind.Utf8;
 
-    public string EncodingLabel => TextFile.DisplayName(Encoding);
+    /// <summary>Code-page name when <see cref="Encoding"/> is <see cref="TextEncodingKind.Other"/>.</summary>
+    public string? EncodingName { get; set; }
+
+    public string EncodingLabel => TextFile.DisplayName(Encoding, EncodingName);
 
     public MarkdownDocument? Document { get; set; }
 
@@ -43,9 +46,12 @@ public sealed class Session
 
     public bool Missing { get; set; }
 
-    public string Title => Path is null ? L.T("tabs.new") : System.IO.Path.GetFileName(Path);
+    /// <summary>A document opened from http/https is always read-only on disk (Save goes to Save As).</summary>
+    public bool IsWeb => DocumentSource.IsWebUrl(Path);
 
-    public string Subtitle => Path is null ? string.Empty : System.IO.Path.GetDirectoryName(Path) ?? string.Empty;
+    public string Title => Path is null ? L.T("tabs.new") : DocumentSource.DisplayName(Path);
+
+    public string Subtitle => Path is null ? string.Empty : DocumentSource.Location(Path);
 }
 
 public sealed class MainForm : Form
@@ -434,6 +440,9 @@ public sealed class MainForm : Form
             x += button.Width + gap;
         }
 
+        // The File menu button sits in the far-left corner: its main menu opens under it and
+        // second/third-level menus unfold to the right, staying on the same monitor.
+        Place(_btnMore);
         Place(_btnOutline);
         Place(_btnOpen);
         Place(_btnSave);
@@ -455,7 +464,6 @@ public sealed class MainForm : Form
             right -= gap;
         }
 
-        PlaceRight(_btnMore);
         PlaceRight(_btnTheme);
         PlaceRight(_btnZoomIn);
         PlaceRight(_btnZoomOut);
@@ -502,18 +510,13 @@ public sealed class MainForm : Form
 
     public void OpenFile(string path, ViewMode? mode = null, string? anchor = null, int? line = null)
     {
-        string fullPath;
-        try
+        if (!DocumentSource.TryNormalize(path, out string address, out string? invalid))
         {
-            fullPath = Path.GetFullPath(path);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, string.Format(L.T("error.open"), path, ex.Message), L.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, string.Format(L.T("error.open"), path, invalid ?? L.T("error.badSource")), L.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        Session? existing = _sessions.FirstOrDefault(s => string.Equals(s.Path, fullPath, StringComparison.OrdinalIgnoreCase));
+        Session? existing = FindSession(address);
         if (existing is not null)
         {
             ActivateSession(_sessions.IndexOf(existing));
@@ -531,51 +534,102 @@ public sealed class MainForm : Form
             return;
         }
 
-        var session = new Session { Id = ++_nextSessionId, Path = fullPath };
+        var session = new Session { Id = ++_nextSessionId, Path = address };
+        bool remote = DocumentSource.IsRemote(address);
+        Cursor? previousCursor = null;
+        if (remote)
+        {
+            previousCursor = Cursor;
+            Cursor = Cursors.WaitCursor;
+        }
+
         try
         {
-            long length = new FileInfo(fullPath).Length;
-            if (!FileGuard.CanOpen(fullPath, length))
+            if (DocumentSource.IsWebUrl(address))
             {
-                MessageBox.Show(
-                    this,
-                    L.T("error.tooLarge"),
-                    L.T("app.title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
+                WebFetchResult fetched = WebFetch.Fetch(address, WebFetch.MaxDocumentBytes);
+                string finalAddress = DocumentSource.NormalizeWebUri(fetched.FinalUri);
+                if (!string.Equals(finalAddress, address, StringComparison.OrdinalIgnoreCase))
+                {
+                    Session? redirected = FindSession(finalAddress);
+                    if (redirected is not null)
+                    {
+                        ActivateSession(_sessions.IndexOf(redirected));
+                        if (anchor is not null)
+                        {
+                            NavigateToAnchor(anchor, record: false);
+                        }
 
-            if (FileGuard.LooksBinary(FileGuard.ReadHead(fullPath)))
+                        if (line is int lineNumber)
+                        {
+                            GoToLine(lineNumber, record: false);
+                        }
+
+                        RecordNavigation(new NavEntry(redirected.Id, anchor, line));
+                        return;
+                    }
+
+                    session.Path = finalAddress;
+                    address = finalAddress;
+                }
+
+                if (FileGuard.LooksBinary(fetched.Bytes.AsSpan(0, Math.Min(4096, fetched.Bytes.Length))))
+                {
+                    if (!ConfirmBinary(address))
+                    {
+                        return;
+                    }
+                }
+
+                TextFileContent content = TextFile.Decode(fetched.Bytes, fetched.Charset);
+                session.Text = content.Text;
+                session.Encoding = content.Encoding;
+                session.EncodingName = content.EncodingName;
+            }
+            else
             {
-                DialogResult binary = MessageBox.Show(
-                    this,
-                    L.T("dialog.binary"),
-                    L.T("app.title"),
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2);
-                if (binary != DialogResult.Yes)
+                string fullPath = address;
+                long length = new FileInfo(fullPath).Length;
+                if (!FileGuard.CanOpen(fullPath, length))
+                {
+                    MessageBox.Show(
+                        this,
+                        L.T("error.tooLarge"),
+                        L.T("app.title"),
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (FileGuard.LooksBinary(FileGuard.ReadHead(fullPath)) && !ConfirmBinary(fullPath))
                 {
                     return;
                 }
-            }
 
-            TextFileContent content = TextFile.Read(fullPath);
-            session.Text = content.Text;
-            session.Encoding = content.Encoding;
+                TextFileContent content = TextFile.Read(fullPath);
+                session.Text = content.Text;
+                session.Encoding = content.Encoding;
+                session.EncodingName = content.EncodingName;
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, string.Format(L.T("error.open"), fullPath, ex.Message), L.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, string.Format(L.T("error.open"), address, ex.Message), L.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+        finally
+        {
+            if (previousCursor is not null)
+            {
+                Cursor = previousCursor;
+            }
+        }
 
-        session.Document = Parse(session.Text, fullPath);
+        session.Document = Parse(session.Text, address);
         UpdateStatistics(session);
         session.PendingAnchor = anchor;
         _sessions.Add(session);
-        _settings.AddRecent(fullPath);
+        _settings.AddRecent(address);
         ActivateSession(_sessions.Count - 1);
 
         if (mode is ViewMode requested)
@@ -589,6 +643,21 @@ public sealed class MainForm : Form
         }
 
         RecordNavigation(new NavEntry(session.Id, anchor, line));
+    }
+
+    private Session? FindSession(string address) =>
+        _sessions.FirstOrDefault(s => string.Equals(s.Path, address, StringComparison.OrdinalIgnoreCase));
+
+    private bool ConfirmBinary(string address)
+    {
+        DialogResult binary = MessageBox.Show(
+            this,
+            L.T("dialog.binary"),
+            L.T("app.title"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        return binary == DialogResult.Yes;
     }
 
     public void OpenUntitled(string? initialText = null, string? suggestedName = null)
@@ -792,13 +861,13 @@ public sealed class MainForm : Form
         }
 
         string? path = _active.Path;
-        if (saveAs || path is null)
+        if (saveAs || path is null || DocumentSource.IsWebUrl(path))
         {
             using var dialog = new SaveFileDialog
             {
                 Title = L.T("dialog.saveAs"),
                 Filter = "Markdown (*.md)|*.md|" + L.T("dialog.allFiles") + " (*.*)|*.*",
-                FileName = path is null ? "untitled.md" : Path.GetFileName(path),
+                FileName = path is null ? "untitled.md" : DocumentSource.DisplayName(path),
                 DefaultExt = "md",
             };
 
@@ -812,7 +881,7 @@ public sealed class MainForm : Form
 
         try
         {
-            TextFile.Save(path, _editor.Text, _active.Encoding);
+            TextFile.Save(path, _editor.Text, _active.Encoding, _active.EncodingName);
         }
         catch (Exception ex)
         {
@@ -935,12 +1004,7 @@ public sealed class MainForm : Form
     /// <summary>A dropped tab: Move means this window takes it and the source closes its copy.</summary>
     public DragDropEffects HandleTabDrop(string path, long sourceHandle)
     {
-        string fullPath;
-        try
-        {
-            fullPath = Path.GetFullPath(path);
-        }
-        catch (Exception)
+        if (!DocumentSource.TryNormalize(path, out string fullPath, out _))
         {
             return DragDropEffects.None;
         }
@@ -951,7 +1015,7 @@ public sealed class MainForm : Form
         }
 
         bool fromThisWindow = sourceHandle == Handle.ToInt64();
-        bool alreadyOpen = _sessions.Any(s => string.Equals(s.Path, fullPath, StringComparison.OrdinalIgnoreCase));
+        bool alreadyOpen = FindSession(fullPath) is not null;
         DragDropEffects effect = TabDrag.Decide(fromThisWindow, alreadyOpen);
 
         if (effect is DragDropEffects.Move or DragDropEffects.Link)
@@ -1343,6 +1407,12 @@ public sealed class MainForm : Form
             return;
         }
 
+        if (_active?.Path is { } activePath && DocumentSource.IsWebUrl(activePath))
+        {
+            HandleWebLink(activePath, url);
+            return;
+        }
+
         if (LinkPolicy.IsAllowedWebUrl(url))
         {
             OpenExternal(url);
@@ -1354,24 +1424,14 @@ public sealed class MainForm : Form
             return;
         }
 
-        string baseDirectory = Path.GetDirectoryName(_active.Path) ?? string.Empty;
+        string baseDirectory = DocumentSource.BaseDirectoryOrUrl(_active.Path);
         if (!LinkPolicy.TryResolveLocal(url, baseDirectory, out string candidate, out string? blocked))
         {
-            if (blocked == "network path")
-            {
-                Toast(L.T("toast.networkPath"));
-            }
-            else if (blocked is not null)
+            if (blocked is not null)
             {
                 Toast(string.Format(L.T("toast.blockedLink"), blocked));
             }
 
-            return;
-        }
-
-        if (PathGuard.IsNetworkPath(candidate))
-        {
-            Toast(L.T("toast.networkPath"));
             return;
         }
 
@@ -1433,6 +1493,50 @@ public sealed class MainForm : Form
             OpenExternal(candidate);
         }
     }
+
+    /// <summary>Links in a document opened from a URL resolve against that URL.</summary>
+    private void HandleWebLink(string documentUrl, string url)
+    {
+        if (LinkPolicy.IsAllowedWebUrl(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (LinkPolicy.IsDocumentExtension(UriPath(url)))
+            {
+                OpenFromShell(url);
+            }
+            else
+            {
+                OpenExternal(url);
+            }
+
+            return;
+        }
+
+        if (DocumentSource.TryResolveWebReference(documentUrl, url, out string target))
+        {
+            if (LinkPolicy.IsDocumentExtension(UriPath(target)))
+            {
+                OpenFromShell(target);
+            }
+            else
+            {
+                OpenExternal(target);
+            }
+
+            return;
+        }
+
+        if (LinkPolicy.IsAllowedWebUrl(url))
+        {
+            OpenExternal(url);
+            return;
+        }
+
+        Toast(string.Format(L.T("toast.blockedLink"), "unsupported link"));
+    }
+
+    private static string UriPath(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : url;
 
     private void RevealInExplorer(string path)
     {
@@ -1661,6 +1765,28 @@ public sealed class MainForm : Form
         }
     }
 
+    private void OpenUrlDialog()
+    {
+        string initial = string.Empty;
+        try
+        {
+            if (Clipboard.ContainsText() && DocumentSource.IsWebUrl(Clipboard.GetText().Trim()))
+            {
+                initial = Clipboard.GetText().Trim();
+            }
+        }
+        catch
+        {
+            // clipboard access can fail while another process holds it
+        }
+
+        using var dialog = new UrlPromptDialog(L.T("dialog.openUrl"), L.T("dialog.openUrl.hint"), L.T("dialog.openUrl.invalid"), initial, _theme);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            OpenFromShell(dialog.Url);
+        }
+    }
+
     /// <summary>Opening from the UI honours the tabs / new-window preference; start-up never does.</summary>
     private void OpenFromShell(string path)
     {
@@ -1791,7 +1917,7 @@ public sealed class MainForm : Form
     /// <summary>
     /// Opens the File menu under its button and guarantees it belongs to the same monitor:
     /// whatever the placement code did (mixed DPI, a window straddling two screens), the
-    /// menu is pulled back into the button's screen.
+    /// menu is pulled back into the button's screen; submenus are kept on that monitor too.
     /// </summary>
     private ContextMenuStrip ShowFileMenu()
     {
@@ -1806,7 +1932,54 @@ public sealed class MainForm : Form
             menu.Location = TabDrag.FitMenu(anchorRect, menu.Bounds.Size, screen.WorkingArea).Location;
         }
 
+        KeepSubmenusOnScreen(menu, screen);
         return menu;
+    }
+
+    /// <summary>
+    /// Chooses the opening direction of every submenu so it fits the button's monitor and
+    /// adds an Opened guard that pulls a mis-placed dropdown back onto that monitor.
+    /// </summary>
+    private static void KeepSubmenusOnScreen(ToolStripDropDown owner, Screen screen)
+    {
+        foreach (ToolStripItem item in owner.Items)
+        {
+            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
+            {
+                continue;
+            }
+
+            int needed = parent.DropDownItems.Cast<ToolStripItem>()
+                .Select(i => i.GetPreferredSize(Size.Empty).Width)
+                .DefaultIfEmpty(0)
+                .Max() + 32;
+            int rightEdge = owner is ToolStripDropDown drop ? drop.Bounds.Right : screen.WorkingArea.Left;
+            bool roomRight = rightEdge + needed <= screen.WorkingArea.Right;
+            parent.DropDownDirection = roomRight
+                ? ToolStripDropDownDirection.Right
+                : ToolStripDropDownDirection.Left;
+
+            ToolStripDropDown submenu = parent.DropDown;
+            submenu.Opened += (_, _) => KeepSubmenuOnScreen(parent, screen);
+            KeepSubmenusOnScreen(submenu, screen);
+        }
+    }
+
+    private static void KeepSubmenuOnScreen(ToolStripDropDownItem parent, Screen screen)
+    {
+        ToolStripDropDown drop = parent.DropDown;
+        if (parent.Owner is null || !parent.Owner.IsHandleCreated)
+        {
+            return;
+        }
+
+        if (Screen.FromRectangle(drop.Bounds).Equals(screen))
+        {
+            return;
+        }
+
+        Rectangle parentRect = parent.Owner.RectangleToScreen(parent.Bounds);
+        drop.Location = TabDrag.FitSubmenu(parentRect, drop.Bounds.Size, screen.WorkingArea).Location;
     }
 
     /// <summary>Development: opens the File menu, reports both rectangles in screen coordinates.</summary>
@@ -1816,6 +1989,29 @@ public sealed class MainForm : Form
         Rectangle bounds = menu.Bounds;
         menu.Close();
         return (_btnMore.RectangleToScreen(_btnMore.ClientRectangle), bounds);
+    }
+
+    /// <summary>Development: opens the File menu and reports each submenu's rectangle and monitor.</summary>
+    public List<(string Name, Rectangle Bounds, bool SameScreen)> DescribeSubmenus()
+    {
+        var result = new List<(string Name, Rectangle Bounds, bool SameScreen)>();
+        ContextMenuStrip menu = ShowFileMenu();
+        Screen screen = Screen.FromRectangle(menu.Bounds);
+        foreach (ToolStripItem item in menu.Items)
+        {
+            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
+            {
+                continue;
+            }
+
+            parent.ShowDropDown();
+            Rectangle bounds = parent.DropDown.Bounds;
+            result.Add((parent.Text ?? string.Empty, bounds, Screen.FromRectangle(bounds).Equals(screen)));
+            parent.HideDropDown();
+        }
+
+        menu.Close();
+        return result;
     }
 
     private ContextMenuStrip BuildMenu()
@@ -1849,6 +2045,7 @@ public sealed class MainForm : Form
         void Separator() => menu.Items.Add(new ToolStripSeparator());
 
         Add(L.T("menu.open"), OpenFileDialog, Keys.Control | Keys.O);
+        Add(L.T("menu.openUrl"), OpenUrlDialog, Keys.Control | Keys.L);
 
         var recent = new ToolStripMenuItem(L.T("menu.recent"));
         List<string> recentPaths = RecentFiles.Visible(_settings.Recent);
@@ -2086,6 +2283,7 @@ public sealed class MainForm : Form
         bool hasPath = _active?.Path is not null;
 
         items.Add(new PaletteItem(L.T("menu.open"), "Ctrl+O", OpenFileDialog));
+        items.Add(new PaletteItem(L.T("menu.openUrl"), "Ctrl+L", OpenUrlDialog));
         if (hasDoc)
         {
             string path = _active!.Path ?? string.Empty;
@@ -2123,7 +2321,7 @@ public sealed class MainForm : Form
         {
             string path = _active!.Path!;
             items.Add(new PaletteItem(L.T("menu.copyPath"), path, () => CopyFilePath()));
-            items.Add(new PaletteItem(L.T("menu.copyName"), Path.GetFileName(path), () => CopyFileName()));
+            items.Add(new PaletteItem(L.T("menu.copyName"), DocumentSource.DisplayName(path), () => CopyFileName()));
             items.Add(new PaletteItem(L.T("menu.openExternal"), path, OpenInExternalEditor));
         }
 
@@ -2137,7 +2335,7 @@ public sealed class MainForm : Form
         foreach (string recent in RecentFiles.Visible(_settings.Recent))
         {
             string captured = recent;
-            items.Add(new PaletteItem(Path.GetFileName(captured), captured, () => OpenFromShell(captured)));
+            items.Add(new PaletteItem(DocumentSource.DisplayName(captured), captured, () => OpenFromShell(captured)));
         }
 
         return items;
@@ -2213,13 +2411,40 @@ public sealed class MainForm : Form
             return false;
         }
 
+        bool web = DocumentSource.IsWebUrl(session.Path);
+        Cursor? previousCursor = null;
+        if (DocumentSource.IsRemote(session.Path))
+        {
+            previousCursor = Cursor;
+            Cursor = Cursors.WaitCursor;
+        }
+
         try
         {
+            byte[] bytes;
+            string? charset = null;
+            if (web)
+            {
+                WebFetchResult fetched = WebFetch.Fetch(session.Path, WebFetch.MaxDocumentBytes);
+                bytes = fetched.Bytes;
+                charset = fetched.Charset;
+                string finalAddress = DocumentSource.NormalizeWebUri(fetched.FinalUri);
+                if (!string.Equals(finalAddress, session.Path, StringComparison.OrdinalIgnoreCase))
+                {
+                    session.Path = finalAddress;
+                }
+            }
+            else
+            {
+                bytes = File.ReadAllBytes(session.Path);
+            }
+
             TextFileContent content = forced is TextEncodingKind kind
-                ? TextFile.DecodeAs(File.ReadAllBytes(session.Path), kind)
-                : TextFile.Read(session.Path);
+                ? TextFile.DecodeAs(bytes, kind)
+                : TextFile.Decode(bytes, charset);
             session.Text = content.Text;
             session.Encoding = content.Encoding;
+            session.EncodingName = content.EncodingName;
             session.Dirty = false;
             session.Document = Parse(content.Text, session.Path);
             UpdateStatistics(session);
@@ -2265,6 +2490,13 @@ public sealed class MainForm : Form
             }
 
             return false;
+        }
+        finally
+        {
+            if (previousCursor is not null)
+            {
+                Cursor = previousCursor;
+            }
         }
     }
 
@@ -2468,7 +2700,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Clipboard.SetText(Path.GetFileName(path), TextDataFormat.UnicodeText);
+            Clipboard.SetText(DocumentSource.DisplayName(path), TextDataFormat.UnicodeText);
             Toast(L.T("toast.copiedName"));
             return true;
         }
@@ -2485,6 +2717,13 @@ public sealed class MainForm : Form
         if (_active?.Path is not { Length: > 0 } path)
         {
             Toast(L.T("toast.noFile"));
+            return;
+        }
+
+        if (DocumentSource.IsWebUrl(path))
+        {
+            // A URL has no local file to hand to an editor: open it in the default browser.
+            OpenExternal(path);
             return;
         }
 
@@ -2818,7 +3057,7 @@ public sealed class MainForm : Form
         _watcher?.Dispose();
         _watcher = null;
 
-        if (!_settings.Watch || _active?.Path is null)
+        if (!_settings.Watch || _active?.Path is null || DocumentSource.IsWebUrl(_active.Path))
         {
             return;
         }
@@ -2964,6 +3203,9 @@ public sealed class MainForm : Form
             case Keys.Control | Keys.O:
                 OpenFileDialog();
                 return true;
+            case Keys.Control | Keys.L:
+                OpenUrlDialog();
+                return true;
             case Keys.Control | Keys.S:
                 SaveActive(false);
                 return true;
@@ -3068,10 +3310,38 @@ public sealed class MainForm : Form
             return;
         }
 
-        if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true)
+        if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true || TryGetDroppedUrl(e.Data, out _))
         {
             e.Effect = DragDropEffects.Copy;
         }
+    }
+
+    private static bool TryGetDroppedUrl(IDataObject? data, out string url)
+    {
+        url = string.Empty;
+        if (data is null || !data.GetDataPresent(DataFormats.UnicodeText))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (data.GetData(DataFormats.UnicodeText) is string text)
+            {
+                string trimmed = text.Trim();
+                if (DocumentSource.IsWebUrl(trimmed))
+                {
+                    url = trimmed;
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // foreign drag payloads may fail to materialise
+        }
+
+        return false;
     }
 
     private void OnDragDrop(object? sender, DragEventArgs e)
@@ -3082,6 +3352,12 @@ public sealed class MainForm : Form
             if (TabDrag.TryRead(e.Data, out string draggedPath, out long sourceHandle))
             {
                 e.Effect = HandleTabDrop(draggedPath, sourceHandle);
+                return;
+            }
+
+            if (TryGetDroppedUrl(e.Data, out string droppedUrl))
+            {
+                OpenFromShell(droppedUrl);
                 return;
             }
 
@@ -3197,6 +3473,9 @@ public sealed class MainForm : Form
     public void FocusFind() => ShowFind();
 
     public void PrintCurrentDocument() => PrintDocument();
+
+    /// <summary>Test hook: the File-menu button's rectangle in client pixels.</summary>
+    public Rectangle MenuButtonBounds => _btnMore.Bounds;
 
     /// <summary>Development / tests: toolbar control rectangles and the title span in client pixels.</summary>
     public (Rectangle[] Controls, RectangleF Title) DescribeToolbar()

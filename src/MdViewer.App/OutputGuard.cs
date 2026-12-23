@@ -5,11 +5,14 @@ public static class OutputGuard
 {
     public static int ValidateExport(string source, string output, bool force)
     {
-        string src = Path.GetFullPath(source);
         string dst = Path.GetFullPath(output);
-        if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
+        if (!MdViewer.Core.Text.DocumentSource.IsWebUrl(source))
         {
-            return 2;
+            string src = Path.GetFullPath(source);
+            if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
+            {
+                return 2;
+            }
         }
 
         return File.Exists(dst) && !force ? 3 : 0;

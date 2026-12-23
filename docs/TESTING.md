@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-282 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+305 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -30,9 +30,9 @@ framework dependency.
 | `recent files` | 2 | Ordering, dedupe, ten-item cap, missing paths skipped |
 | `external editor` | 2 | System association and safe single-argument command start |
 | `portable` | 2 | `--portable` settings folder and corrupt settings fallback |
-| `link policy` | 5 | Web schemes, relative resolution, UNC/file-URI refusal, dangerous extensions |
+| `link policy` | 5 | Web schemes, relative resolution, SMB/UNC resolution, device paths refused, dangerous extensions |
 | `parser depth limits` | 4 | Deep blockquotes, brackets, emphasis and TeX fractions never overflow |
-| `image policy` | 3 | UNC/file images refused, oversized data URI refused |
+| `image policy` | 3 | UNC images refused for local documents, `file:` images refused, oversized data URI refused |
 | `html escaping` | 3 | Front matter/title/attribute escaping, dangerous URL schemes stripped |
 | `cli hardening` | 3 | Non-finite numbers, overflows, `--portable` parsing |
 | `render limits` | 1 | Absurd bitmap width is refused instead of allocated |
@@ -40,15 +40,21 @@ framework dependency.
 | `command palette` | 2 | Filter terms/case/limit; headings, commands and recent files in the palette |
 | `link policy fixes` | 3 | Executable links never launch, `file:` resolves via URI, path traversal requires confirmation |
 | `sanitize url` | 5 | Control characters in schemes, scheme allow/block lists, data-image allowlist, HTML export drops script href |
-| `path guard` | 4 | UNC/network detection, links skip UNC, image cache rejects UNC, session/recent filter drops UNC |
+| `path guard` | 5 | UNC/network detection, links resolve UNC, local-document UNC image refused, UNC-document relative image allowed, session/recent keep SMB and URLs |
 | `parser limits fixes` | 4 | Deep quotes/lists stay text with a diagnostic, 50 000 TeX braces do not crash, 30-level nesting works |
 | `image limits fixes` | 3 | Oversized files rejected, huge data-URI rejected, valid images still render |
 | `settings robustness` | 2 | Atomic save leaves no temp file, >1 MB settings ignored |
 | `drag handle` | 1 | Foreign HWND rejected, own window accepted, zero handle rejected |
 | `localization` | 6 | Six interface languages translate core labels, language codes normalize/cycle, Settings exposes saved language, persistence round-trip, MainForm applies language, `--lang` accepts all codes and rejects unknown |
 | `fix-08 cli export` | 3 | Export refuses `out == source`, refuses overwrite without `--force`, help documents `--force` |
-| `hard-02 file guard` | 2 | 64 MB open limit and UNC check, binary head (NUL byte) detection |
-| `ui layout` | 3 | Toolbar controls never overlap (760/820/1024/1280 px), language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
+| `hard-02 file guard` | 2 | 64 MB open limit, SMB allowed and device paths refused, binary head (NUL byte) detection |
+| `document source` | 4 | URL/UNC/file-URI normalisation, unsupported schemes and device paths, display name/location, relative web references |
+| `charset hints` | 3 | windows-1251 hint, KOI8-R as `Other` with label, BOM wins over a conflicting charset |
+| `web fetch` | 5 | Loopback HTTP GET, redirect final URL, 404 error, 64 MB-style byte cap, non-http schemes refused |
+| `remote images` | 3 | Absolute http image loads, relative image resolves against document URL, missing URL reported |
+| `url documents` | 2 | MainForm opens a redirected URL, decodes a windows-1251 response via charset |
+| `export guard` | 1 | `--export` from a URL does not compare paths and still enforces `--force` |
+| `ui layout` | 4 | Toolbar controls never overlap (760/820/1024/1280 px), File-menu button is the leftmost first button, language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift
 silently from the code.

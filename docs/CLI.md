@@ -1,17 +1,18 @@
 # Command line reference
 
 ```
-mdview [file.md] [options]
+mdview [file.md | http(s)://… | \\server\share\file.md] [options]
 ```
 
 Everything is optional. With no arguments the last session is restored (up to eight files);
-`--no-session` disables that.
+`--no-session` disables that. The source argument accepts a local file, an SMB/UNC path or an
+http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a tab.
 
 ## Opening and navigation
 
 | Option | Alias | Meaning |
 | --- | --- | --- |
-| `file.md` | — | Open this file; extra paths open as additional tabs |
+| `file.md` | — | Open this file, SMB path or http/https URL; extra sources open as additional tabs |
 | `--mode <render\|source\|editor>` | `-m`, `--view` | Start in a view mode (`raw`, `text`, `preview` accepted) |
 | `--line <n>` | `-l` | Jump to line `n` (source/editor) or the section that contains it |
 | `--anchor <id>` | `-a` | Scroll to a heading id |
@@ -37,15 +38,15 @@ Everything is optional. With no arguments the last session is restored (up to ei
 
 | Option | Meaning |
 | --- | --- |
-| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer) |
-| `--out <file>` | Export target; defaults to the source name with a new extension |
+| `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer); the source may be an http/https URL |
+| `--out <file>` | Export target; defaults to the source name with a new extension (a URL's file name in the current directory) |
 | `--force` | Overwrite an existing output file (without it `--export` exits with code 3) |
 | `--print` | Open the print dialog with the document rendered |
 | `--screenshot <file>` | Show the window, capture the client area, exit (development) |
 | `--screenshot-delay <ms>` | Wait before capturing (default 700) |
 | `--position <x,y>` | Open the window at this screen position (used when a tab is dragged to another screen) |
 | `--ui-dump` | Print the live control geometry and exit (development) |
-| `--menu-dump` | Open the File menu, print the button and menu rectangles in screen coordinates, exit (development) |
+| `--menu-dump` | Open the File menu, print the button, menu and submenu rectangles with monitor matches, exit (development) |
 | `--theme-clicks <n>` | Press the theme button n times before a screenshot (development) |
 | `--width-clicks <n>` | Press the width button n times before a screenshot (development) |
 | `--scroll <px>` | Scroll the rendered view before a screenshot (development) |
@@ -69,7 +70,9 @@ Everything is optional. With no arguments the last session is restored (up to ei
 `--export` refuses to overwrite the source file (exit code 2) and refuses to overwrite any existing
 target without `--force` (exit code 3); the same guard applies to `--screenshot`, `--save-icon`,
 `--about-shot` and `--prefs-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
-UTF-16 BE), strict UTF-8, then Windows-1251. `--export md` writes the decoded source text as UTF-8.
+UTF-16 BE), an HTTP `Content-Type charset` hint for URL sources (BOM wins), strict UTF-8, then
+Windows-1251. `--export md` writes the decoded source text as UTF-8. URL fetches use the system
+proxy, send no cookies, follow at most 5 redirects and stop at 64 MB.
 
 ## Exit codes
 

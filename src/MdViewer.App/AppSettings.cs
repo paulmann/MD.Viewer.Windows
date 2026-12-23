@@ -63,7 +63,11 @@ public sealed class AppSettings
 
     public List<string> Session { get; set; } = [];
 
-    /// <summary>Session entries that are local paths; UNC entries stay stored but are not opened.</summary>
+    /// <summary>Non-empty session entries: local files, SMB paths and http/https URLs.</summary>
+    public IReadOnlyList<string> SessionPaths() =>
+        Session.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
+
+    /// <summary>Kept for older callers: session entries that are local paths.</summary>
     public IReadOnlyList<string> LocalSessionPaths() =>
         MdViewer.Core.Text.PathGuard.FilterLocal(Session);
 

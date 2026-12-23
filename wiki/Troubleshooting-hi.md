@@ -13,10 +13,11 @@
 फ़ाइलें (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk` और ऑडिट सूची) **कभी नहीं चलतीं** — केवल Explorer में
 दिखाने का विकल्प (`explorer.exe /select`, `ArgumentList` से)।
 
-UNC/नेटवर्क पथ (`\\host\share`, `//host/share`, `file://server/...`) लिंक, चित्र, हाल की फ़ाइलें,
-`OpenFile` और सत्र में अनदेखे रहते हैं ताकि SMB/NTLM अनुरोध न हों। फ़ोल्डर के भीतर
-`png/jpg/jpeg/gif/webp/pdf` सिस्टम एसोसिएशन से खुलते हैं। HTML निर्यात नियंत्रण अक्षर और
-`javascript:`, `data:text/html`, `file:`, विकृत `java<TAB>script:` हटाता है।
+SMB/UNC पथ (`\\server\share\…`, `file://server/...`) और http/https URL माँग पर खुलते हैं:
+«फ़ाइल → URL खोलें…» (`Ctrl+L`), CLI या खींचकर विंडो में। SMB/URL दस्तावेज़ के सापेक्ष चित्र/लिंक उसी
+से हल होते हैं; स्थानीय दस्तावेज़ निरपेक्ष UNC चित्र से SMB नहीं छूता। डिवाइस नेमस्पेस (`\\.\`, `\\?\`)
+वर्जित हैं। फ़ोल्डर के भीतर `png/jpg/jpeg/gif/webp/pdf` सिस्टम एसोसिएशन से खुलते हैं। HTML निर्यात
+नियंत्रण अक्षर और `javascript:`, `data:text/html`, `file:`, विकृत `java<TAB>script:` हटाता है।
 
 ## फ़ाइल बहुत बड़ी या बाइनरी लगती है
 

@@ -27,15 +27,17 @@ Installer 35,1 MB · portable EXE 50 MB
   kopieren, portabler Modus (`--portable` oder Marker `mdview.portable`).
 * **Formeln und Diagramme**: KaTeX/MathJax-Vokabular (~210 Symbole, volle Konstruktionsmenge) mit
   eigenem TeX-Layout; Mermaid nativ (Flowchart, Sequenz, Pie, Klasse, State, Gantt, Journey).
-* **Offline**: keine Netzwerkanfragen; entfernte Bilder werden markiert, nie geladen.
+* **Netzwerk nur auf Anfrage**: HTTP(S)-URLs und SMB-Pfade (`\\server\share\…`) werden auf
+  ausdrückliche Anfrage geöffnet, samt relativen Bildern/Links; lokale Dokumente lösen kein SMB aus.
 
 ## Sicherheit
 
 * Dokumentlinks: nur `http/https/mailto/ftp` und lokale `.md/.mdown/.txt` im Dokumentordner öffnen
   direkt; andere lokale Dateien und Pfade außerhalb des Ordners fragen nach (Standard: Nein).
   Ausführbare Dateien (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, …) werden **niemals gestartet** — nur
-  im Explorer angezeigt. UNC/Netzwerkpfade (`\\host\share`, `file://server/...`) werden überall
-  ignoriert (Links, Bilder, Zuletzt verwendet, Sitzung), um SMB/NTLM-Anfragen zu verhindern.
+  im Explorer angezeigt. SMB/UNC-Pfade (`\\server\share\…`, `file://server/...`) lassen sich öffnen;
+  Geräte-Namespaces (`\\.\`, `\\?\`) bleiben gesperrt, und ein lokales Dokument öffnet über ein
+  absolutes UNC-Bild keine SMB-Verbindung.
 * `file:` wird über `Uri` aufgelöst; URL-Sanitizer entfernt Steuerzeichen U+0000–U+001F/007F und
   erlaubt nur die Allowlist plus `data:image/png|jpeg|gif|webp`; `javascript:`, `data:text/html`,
   `file:` und kaputte Schemata (`java<TAB>script:`) werden entfernt.
@@ -75,7 +77,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 282 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 305 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

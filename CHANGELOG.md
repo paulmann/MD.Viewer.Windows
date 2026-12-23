@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] — 2026-12-23
+
+### Added
+
+- **URL sources (http/https)**: `File → Open URL…` (`Ctrl+L`), the first CLI argument
+  (`mdview https://…`), dropping a URL onto the window, recent files and session restore; `--export`
+  accepts URLs too. Fetching follows up to 5 redirects, uses the system proxy, sends no cookies,
+  caps responses at 64 MB, honours `Content-Type charset` (a BOM wins), and reports HTTP status and
+  timeout errors. Relative links and images in a URL document resolve against the final URL; remote
+  images load with the same 64 MB / 100 MP / 32 000 px limits and are cached per URL. A URL document
+  is never written back: Save opens Save As, external editor opens the browser.
+- **SMB/UNC sources**: documents open from `\\server\share\…` paths (CLI, open dialog, drag-and-drop,
+  links, recent files, session restore) and `file://server/share/...` links resolve again. Relative
+  images and links in an SMB document resolve on the share; reload, watch and atomic save work as
+  for local files.
+- **Menu placement**: the `…` File-menu button moved from the right side of the toolbar to the
+  far-left corner as the first button. Second/third-level menus unfold to the right and are kept on
+  the button's monitor (`TabDrag.FitSubmenu`, `KeepSubmenusOnScreen`), so dropdowns no longer land
+  on a secondary display. `--menu-dump` reports submenu rectangles and their monitor match.
+- Tests: 282 → 305 checks (URL/SMB address policy, charset hints, loopback HTTP fetch/redirect/size
+  cap, remote images, URL opening in `MainForm`, URL export guard, submenu geometry, menu button
+  position, updated link/image/SMB policy tests).
+
+### Changed
+
+- **Network policy**: HTTP(S) and SMB access are now explicit features instead of being refused.
+  Device namespaces (`\\.\`, `\\?\`) stay blocked. A local document still never triggers an SMB
+  connection through an absolute UNC image; UNC images and links inside an SMB document, and
+  http/https images, work. Network requests happen only for the URL/SMB source you open and the
+  images/links it references.
+- About/privacy text, README, docs and wiki now describe on-demand network access instead of
+  "no network at all".
+
 ## [1.5.0] — 2026-12-23
 
 ### Security

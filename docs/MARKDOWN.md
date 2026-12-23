@@ -118,10 +118,14 @@ Two switches in **View**:
 * **Math nesting**: `MarkdownOptions.MaxMathDepth` defaults to 100 and `MathParser.Parse` accepts an
   explicit `maxDepth`; reaching the limit marks the formula as erroneous and returns a safe empty
   row instead of overflowing the stack. `MathParser` never throws.
-* **Image safety**: `ImageCache` rejects UNC paths, files over 64 MB, data URIs over 10 MB, images
-  over 100 megapixels or 32 000 px per side, and always calls `Image.FromStream(..., validateImageData: true)`.
-* **File safety**: `FileGuard` refuses documents over 64 MB and asks before opening a binary file
-  (NUL in the first 4 KB). Network paths are rejected by `PathGuard` before any file-system call.
+* **Image safety**: `ImageCache` loads local, SMB-relative, `data:` and http/https images with a
+  64 MB file cap, 10 MB data URI cap, 100 megapixels / 32 000 px per side, and always calls
+  `Image.FromStream(..., validateImageData: true)`. A local document's absolute UNC or `//host`
+  image is refused so rendering never triggers an SMB probe; an SMB document's relative images work.
+* **File safety**: `FileGuard` refuses documents over 64 MB, asks before opening a binary file
+  (NUL in the first 4 KB), and refuses device namespaces (`\\.\`, `\\?\`). Local files, SMB/UNC
+  paths and http/https URLs are valid document sources; http(s) fetches are capped at 64 MB with a
+  timeout and 5 redirects.
 * **Diagnostics** live on `MarkdownDocument.Diagnostics`; unknown constructs degrade to source text
   or an info diagnostic rather than throwing.
 
@@ -131,8 +135,9 @@ What is **not** implemented, so you can plan around it:
 
 * **Inline HTML is never parsed.** `<kbd>`, `<details>`, `<sub>` appear as literal text; block HTML
   is shown in a labelled card. This is deliberate: documents cannot run or style anything.
-* **Remote images are not fetched** — the viewer is offline by design; only local files and
-  `data:` URIs load.
+* **Remote images are fetched on demand**, not in the background: http/https images (from a URL
+  document or an absolute URL) load with the limits above and are cached per URL for the session.
+* **URL documents are read-only on disk**: Save goes through Save As; there is no upload/PUT.
 * **Emphasis follows the common cases**, not the full CommonMark delimiter-stack algorithm: nested
   and adjacent emphasis work, but pathological runs such as `***a**b*` are not guaranteed.
 * **Entities cover the common set** (~130 named plus numeric), not all 2200 HTML5 names.

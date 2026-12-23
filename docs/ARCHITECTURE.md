@@ -33,8 +33,10 @@ changes it for the screen, the printer and the exporter at the same time.
 | `HtmlExporter` | Self-contained HTML with embedded CSS and token classes; `ToHtmlFragment` for body-only copy |
 | `PlainTextExporter` | Structure-preserving plain text (copy, export) |
 | `CfHtml` | Windows "HTML Format" clipboard header/offsets (full document and fragment) |
-| `TextFile` | Byte-level detection (BOM, strict UTF-8, Windows-1251), encode and atomic save |
-| `PathGuard` | Rejects UNC/network paths before any `File.Exists`/read can trigger SMB/NTLM |
+| `TextFile` | Byte-level detection (BOM, HTTP charset hint, strict UTF-8, Windows-1251), encode and atomic save |
+| `DocumentSource` | Source addressing: local file, SMB/UNC path or http/https URL; normalisation, display name/location, relative reference resolution |
+| `WebFetch` | Bounded http/https GET: 5 redirects, system proxy, no cookies, 64 MB cap, timeout, charset and final URL |
+| `PathGuard` | Classifies network paths (UNC / file URI host) and refuses device namespaces (`\\.\`, `\\?\`) |
 | `DocumentStatistics` | Words, characters, lines, headings/code/images, reading time from the AST |
 
 ### `MdViewer.Render` — layout and paint
@@ -49,7 +51,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `BlockLayout` subclasses | Text, heading, code, table, list, quote, alert, image, diagram, footnotes, TOC… |
 | `PaintContext` | Cached brushes/pens, run painting, rounded paths |
 | `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit) |
-| `ImageCache` | Loads local/data images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; rejects UNC |
+| `ImageCache` | Loads local/SMB/data/http(s) images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; a local document's absolute UNC image stays blocked |
 | `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images |
 
 ### `MdViewer.App` — shell
@@ -57,17 +59,17 @@ changes it for the screen, the printer and the exporter at the same time.
 | Type | Role |
 | --- | --- |
 | `Program` | CLI dispatch, headless exports/checks, screenshot mode, exit codes, fatal handler, `SetDefaultDllDirectories` |
-| `MainForm` | Sessions, modes, chrome layout, shortcuts, menus, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
+| `MainForm` | Sessions (local, SMB and URL sources), modes, chrome layout, shortcuts, menus with same-monitor submenus, Open URL dialog, export/print, recent/history, statistics, encoding reload/save, external editor, command palette |
 | `DocumentView` | Scrolling sheet, link hit-testing, copy buttons, search overlays, smooth scroll |
 | `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |
 | `CommandPalette.cs` | `Ctrl+K` filterable list of commands, headings and recent files |
-| `LinkPolicy` | Link classification: http/https/mailto/ftp, local documents, viewable types, executables, network, confirmation, blocked |
+| `LinkPolicy` | Link classification: http/https/mailto/ftp, local/SMB documents, viewable types, executables, device paths, confirmation, blocked |
 | `ClipboardSupport` / `RecentFiles` | CF_HTML clipboard delivery and the persisted recent-file list |
 | `FileGuard` / `OutputGuard` | 64 MB open limit + binary sniff; CLI/GUI output overwrite protection and `--force` |
 | `NavigationHistory` / `ExternalEditor` | Back/forward stack (depth 100) and external editor command launch |
 | `AppSettings` | JSON preferences and session in `%APPDATA%\MD.Viewer` (or next to exe in portable mode), 1 MB cap, atomic temp-file save |
-| `TabDrag` | Dragged-tab payload, source-HWND ownership check (`GetWindowThreadProcessId`), menu placement |
+| `TabDrag` | Dragged-tab payload, source-HWND ownership check (`GetWindowThreadProcessId`), menu and submenu placement (`FitMenu`, `FitSubmenu`) |
 
 ## Coordinate model
 
@@ -92,8 +94,12 @@ background tasks, so there is no document state that can be observed half-update
 
 ## Security posture
 
-* No network client exists in the app; `PathGuard` refuses UNC/device paths and `file://host/…`
-  before GDI+, link handling, session restore or the recent list can touch the file system.
+* Network access is explicit and bounded: `WebFetch` fetches only http/https URLs the user opens
+  (menu/`Ctrl+L`, CLI, dropped URL, recent/session) or images referenced by documents, with a 64 MB
+  cap, 5 redirects, timeout, no cookies and the system proxy; SMB/UNC paths are accepted as document
+  sources (CLI, dialog, drop, links, recent, session). Device namespaces (`\\.\`, `\\?\`) are
+  refused everywhere. A local document never triggers an SMB connection through an absolute UNC
+  image; relative images/links inside an SMB document resolve on its share.
 * Raw HTML is never parsed or executed; it is displayed as escaped text.
 * `InlineParser.SanitizeUrl` removes control characters (U+0000–U+001F, U+007F), allows only
   `http`, `https`, `mailto`, `ftp`, relative URLs and `data:image/(png|jpeg|gif|webp);`; all other
@@ -102,8 +108,9 @@ background tasks, so there is no document state that can be observed half-update
 * `LinkPolicy`: executable extensions (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, scripts, installers,
   app packages) are never launched — they are only revealed in Explorer through `ArgumentList`.
   Readable documents/images/PDFs inside the document folder open normally; everything else,
-  including any target outside the folder, requires a confirmation dialog. `file:` links must be
-  absolute local URIs (`uri.IsFile && !uri.IsUnc`).
+  including any target outside the folder, requires a confirmation dialog. `file:` links resolve via
+  `Uri` to local or UNC paths (`file://server/share/...` included); a URL document resolves relative
+  links against its final URL and never follows `file:` links.
 * Parser nesting is capped via `MarkdownOptions.MaxBlockDepth` (64) and `MarkdownOptions.MaxMathDepth`
   (100); block-limit hits add an info diagnostic, math limits set the parser error flag, and
   `MathLayout` has its own depth guard. Images are bounded by file size (64 MB), data-URI length

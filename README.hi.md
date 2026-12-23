@@ -27,15 +27,17 @@ GDI+ पेंटिंग। **कोई ब्राउज़र इंजन 
   (`--portable` या `mdview.portable` मार्कर फ़ाइल)।
 * **फ़ॉर्मूले और डायग्राम**: KaTeX/MathJax शब्दावली (~210 प्रतीक और पूरा कंस्ट्रक्ट सेट) अपने TeX
   लेआउट इंजन से; Mermaid नेटिव (flowchart, sequence, pie, class, state, gantt, journey)।
-* **ऑफ़लाइन**: कोई नेटवर्क अनुरोध नहीं; रिमोट चित्र केवल चिह्नित होते हैं, कभी लोड नहीं होते।
+* **नेटवर्क केवल माँग पर**: http/https URL और SMB पथ (`\\server\share\…`) स्पष्ट रूप से खोलने पर
+  ही लोड होते हैं (उनके सापेक्ष चित्र/लिंक सहित); स्थानीय दस्तावेज़ SMB नहीं छूता।
 
 ## सुरक्षा
 
 * दस्तावेज़ लिंक: केवल `http/https/mailto/ftp` और दस्तावेज़ फ़ोल्डर के भीतर स्थानीय `.md/.mdown/.txt`
   सीधे खुलते हैं; अन्य स्थानीय फ़ाइलें और फ़ोल्डर से बाहर के पथ पुष्टि माँगते हैं (डिफ़ॉल्ट: नहीं)।
   निष्पादन योग्य फ़ाइलें (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, …) **कभी नहीं चलाई जातीं** — केवल
-  Explorer में दिखाने का विकल्प मिलता है। UNC/नेटवर्क पथ (`\\host\share`, `file://server/...`)
-  लिंक, चित्र, हाल की फ़ाइलें और सत्र में नज़रअंदाज़ होते हैं ताकि SMB/NTLM अनुरोध न हों।
+  Explorer में दिखाने का विकल्प मिलता है। SMB/UNC पथ (`\\server\share\…`, `file://server/...`)
+  खोले जा सकते हैं; डिवाइस नेमस्पेस (`\\.\`, `\\?\`) अब भी वर्जित हैं और स्थानीय दस्तावेज़
+  निरपेक्ष UNC चित्र से SMB कनेक्शन शुरू नहीं करता।
 * `file:` को `Uri` से हल किया जाता है; URL सैनिटाइज़र U+0000–U+001F/U+007F नियंत्रण अक्षर हटाकर
   केवल allowlist और `data:image/png|jpeg|gif|webp` की अनुमति देता है; `javascript:`,
   `data:text/html`, `file:` और विकृत स्कीम (`java<TAB>script:`) हटा दिए जाते हैं।
@@ -73,7 +75,7 @@ GDI+ पेंटिंग। **कोई ब्राउज़र इंजन 
 (`dotnet list package` खाली) आवश्यक। `AllowUnsafeBlocks` हटा दिया गया है; P/Invoke `DllImport` से है।
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 282 जाँचें
+pwsh -File build/build.ps1 -Task test      # 305 जाँचें
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

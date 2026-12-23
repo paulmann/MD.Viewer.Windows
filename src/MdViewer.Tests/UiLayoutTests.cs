@@ -45,6 +45,21 @@ public static class UiLayoutTests
             }
         });
 
+        Harness.Test("file menu button is the first button in the far-left corner", () =>
+        {
+            AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-ui-menu-" + Guid.NewGuid().ToString("N"));
+            using var form = new MainForm(new AppSettings { Theme = "light", Mode = "rendered", Zoom = 1f, Outline = true });
+            foreach (int width in new[] { 760, 1024, 1280, 1600 })
+            {
+                form.ClientSize = new Size(width, 640);
+                Rectangle button = form.MenuButtonBounds;
+                (Rectangle[] controls, _) = form.DescribeToolbar();
+                Harness.Equal(controls.Min(c => c.Left), button.Left, $"menu button leftmost at {width}");
+                Harness.True(button.Left == controls.Min(c => c.Left), $"menu x minimum at {width}: {button}");
+                Harness.True(controls.Where(c => c != button).All(c => c.Left >= button.Right), $"no control before the menu button at {width}");
+            }
+        });
+
         Harness.Test("settings language dropdown offers all languages", () =>
         {
             using var dialog = new SettingsDialog(new AppSettings { Language = "auto" }, "full", ThemeCatalog.Light);

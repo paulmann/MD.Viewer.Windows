@@ -20,7 +20,8 @@ public static class SecurityHardeningTests
             Harness.True(FileGuard.CanOpen(FileGuard.MaxOpenFileBytes), "limit inclusive");
             Harness.False(FileGuard.CanOpen(FileGuard.MaxOpenFileBytes + 1), "over limit");
             Harness.False(FileGuard.CanOpen(-1), "negative");
-            Harness.False(FileGuard.CanOpen(@"\\host\share\big.md", 10), "network path");
+            Harness.True(FileGuard.CanOpen(@"\\host\share\big.md", 10), "SMB path allowed");
+            Harness.False(FileGuard.CanOpen(@"\\.\pipe\evil.md", 10), "device path refused");
             Harness.True(FileGuard.CanOpen(@"C:\doc.md", 10), "local path");
         });
 

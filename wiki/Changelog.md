@@ -4,6 +4,18 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.6.0 — 2026-12-23
+
+* **URL and SMB sources**: open http/https URLs (`File → Open URL…`, `Ctrl+L`, CLI, drag-and-drop,
+  recent, session) and `\\server\share\…` paths; relative images/links resolve against the document
+  URL/share, remote images load with 64 MB / 100 MP / 32 000 px limits, `--export` accepts URLs,
+  URL documents save via Save As. HTTP `Content-Type charset` is honoured; device namespaces stay
+  blocked; a local document never triggers SMB via an absolute UNC image.
+* **Menu placement**: the `…` File-menu button is now the first button in the far-left corner;
+  second/third-level menus stay on its monitor (`--menu-dump` reports submenus); 305 checks.
+* **Docs**: privacy/about text, README, docs and wiki describe on-demand network access instead of
+  "no network at all".
+
 ## 1.5.0 — 2026-12-23
 
 * **UI and installer**: the toolbar title no longer overlaps the copy buttons; the language picker is a dropdown list; About/Settings/FindBar text fits all six languages; the installer is localized for all six interface languages.

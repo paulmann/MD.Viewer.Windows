@@ -23,10 +23,11 @@ folder open directly. Other local files and paths outside the document folder as
 blocklist) are **never launched** — the app only offers to reveal them in Explorer (`explorer.exe
 /select` via `ArgumentList`).
 
-UNC/network paths (`\\host\share`, `//host/share`, `file://server/...`) are ignored for images,
-links, recent files, `OpenFile` and session restore, because touching them triggers SMB/NTLM
-requests. Links to `png/jpg/jpeg/gif/webp/pdf` in the document folder open through the system
-association.
+SMB/UNC paths (`\\server\share\…`, `file://server/...`) and http/https URLs open on demand: use
+`File → Open URL…` (`Ctrl+L`), the CLI, or drop a file/URL onto the window. A relative image/link in
+an SMB or URL document resolves against that document; a local document still does not open an
+absolute UNC image. Device namespaces (`\\.\`, `\\?\`) are refused. Links to
+`png/jpg/jpeg/gif/webp/pdf` in the document folder open through the system association.
 
 Exported HTML drops control characters and unsafe schemes (`javascript:`, `data:text/html`,
 `file:`, malformed `java<TAB>script:`); only the allowlist plus `data:image/png|jpeg|gif|webp` remains.
@@ -53,8 +54,9 @@ breaks the rest of the page.
 
 ## The menu appears on the wrong monitor
 
-Fixed in 1.4.1 — the dropdown is anchored in screen coordinates and moved back if anything relocated
-it. Older builds: update.
+Fixed in 1.6.0 — the `…` File-menu button is the first button in the far-left corner, and
+second/third-level menus unfold to the right, clamped to the button's monitor. `--menu-dump` prints
+the button, menu and submenu rectangles with their monitor match. Older builds: update.
 
 ## The window is not where I left it
 

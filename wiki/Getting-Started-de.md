@@ -2,7 +2,7 @@
 
 ## Installation
 
-`MD.Viewer-1.5.0-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
+`MD.Viewer-1.6.0-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
 „Installierte Apps“, Verknüpfungen und `.md`-Zuordnung an (Details: `docs/INSTALLER.md`).
 **Portabel:** `mdview.exe` beliebig ablegen — die .NET-Runtime ist eingebettet. `--portable` oder die
 Markerdatei `mdview.portable` neben der EXE hält `settings.json` dort.
@@ -26,7 +26,7 @@ Gerendert (`Ctrl+R`), Quelle (`Ctrl+U`, schreibgeschützt), Editor (`Ctrl+E`); `
 ## Sicherheit
 
 Ausführbare Dateien werden nie gestartet (nur im Explorer anzeigen); andere lokale Dateien und Pfade
-außerhalb des Dokumentordners fragen nach (Standard Nein); UNC/Netzwerkpfade werden ignoriert; Dateien
+außerhalb des Dokumentordners fragen nach (Standard Nein); UNC/SMB-Pfade und http/https-URLs lassen sich öffnen; Dateien
 über 64 MB werden abgelehnt, Binärdateien brauchen Bestätigung. Siehe
 [Fehlerbehebung](Troubleshooting-de) und [Kommandozeile](Command-Line-de).
 

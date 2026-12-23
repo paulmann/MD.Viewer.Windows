@@ -271,6 +271,30 @@ public static class BehaviourTests
             Harness.True(fitted.Bottom <= 1440, $"bottom {fitted.Bottom}");
             Harness.True(fitted.Bottom <= button.Top, "above the button");
         });
+
+        Harness.Test("a submenu opens to the right when it fits the same monitor", () =>
+        {
+            var parent = new Rectangle(20, 70, 220, 24);
+            Rectangle fitted = TabDrag.FitSubmenu(parent, new Size(240, 300), new Rectangle(0, 0, 2560, 1440));
+            Harness.Equal(new Point(parent.Right, parent.Top), fitted.Location, "left-to-right");
+            Harness.True(fitted.Right <= 2560, "inside the monitor");
+        });
+
+        Harness.Test("a submenu flips left instead of leaving the monitor", () =>
+        {
+            var parent = new Rectangle(2400, 70, 150, 24);
+            Rectangle fitted = TabDrag.FitSubmenu(parent, new Size(240, 300), new Rectangle(0, 0, 2560, 1440));
+            Harness.True(fitted.Right <= parent.Left, "opens left of the parent item");
+            Harness.True(fitted.Left >= 0, "inside the monitor");
+        });
+
+        Harness.Test("a submenu near the bottom is clamped to the working area", () =>
+        {
+            var parent = new Rectangle(20, 1380, 220, 24);
+            Rectangle fitted = TabDrag.FitSubmenu(parent, new Size(240, 300), new Rectangle(0, 0, 2560, 1440));
+            Harness.True(fitted.Bottom <= 1440, $"bottom {fitted.Bottom}");
+            Harness.True(fitted.Top >= 0, "top inside");
+        });
     }
 
     private static string WriteTemp(string text)

@@ -222,7 +222,7 @@ public static class AuditFixesTests
     {
         Harness.Suite("path guard");
 
-        Harness.Test("PathGuard blocks UNC and network file URIs", () =>
+        Harness.Test("PathGuard detects UNC and network file URIs", () =>
         {
             Harness.True(PathGuard.IsNetworkPath(@"\\host\share\img.png"), "backslash UNC");
             Harness.True(PathGuard.IsNetworkPath("//host/share/img.png"), "slashed UNC");
@@ -232,14 +232,13 @@ public static class AuditFixesTests
             Harness.False(PathGuard.IsNetworkPath(""), "empty");
         });
 
-        Harness.Test("HandleLink skips UNC targets", () =>
+        Harness.Test("HandleLink resolves UNC targets", () =>
         {
-            Harness.False(LinkPolicy.TryResolveLocal("//host/share/x.md", @"C:\docs", out string resolved, out string? reason), "refused");
-            Harness.Equal(string.Empty, resolved, "no resolved path");
-            Harness.Equal("network path", reason, "reason");
+            Harness.True(LinkPolicy.TryResolveLocal("//host/share/x.md", @"C:\docs", out string resolved, out string? reason), "resolved: " + reason);
+            Harness.Equal(@"\\host\share\x.md", resolved, "resolved UNC path");
         });
 
-        Harness.Test("ImageCache rejects UNC path", () =>
+        Harness.Test("ImageCache rejects UNC path from a local document", () =>
         {
             using var cache = new ImageCache();
             ImageAsset asset = cache.Resolve("//host/share/image.png", @"C:\docs");
@@ -247,16 +246,27 @@ public static class AuditFixesTests
             Harness.Contains(asset.Error ?? string.Empty, "network", "network error");
         });
 
-        Harness.Test("session filter drops unc", () =>
+        Harness.Test("ImageCache permits UNC path relative to a UNC document", () =>
+        {
+            using var cache = new ImageCache();
+            ImageAsset asset = cache.Resolve("image.png", @"\\host\share\docs");
+            Harness.True(asset.Bitmap is null, "the fake share has no file");
+            Harness.NotContains(asset.Error ?? string.Empty, "network images are disabled", "not blocked by local-document policy");
+            Harness.Contains(asset.Error ?? string.Empty, "file not found", "reported as missing");
+        });
+
+        Harness.Test("session keeps SMB paths and URLs; recent hides only missing local files", () =>
         {
             var settings = new AppSettings();
             settings.Session.Add(@"\\host\share\a.md");
+            settings.Session.Add("https://example.com/docs/a.md");
             settings.Session.Add(@"C:\docs\b.md");
-            IReadOnlyList<string> local = settings.LocalSessionPaths();
-            Harness.Equal(1, local.Count, "only local");
-            Harness.Equal(@"C:\docs\b.md", local[0], "local kept");
-            var visible = RecentFiles.Visible([@"\\host\share\x.md", "//host/share/y.md", @"C:\docs\c.md"]);
-            Harness.Equal(0, visible.Count, "no local files exist in the fixture");
+            IReadOnlyList<string> entries = settings.SessionPaths();
+            Harness.Equal(3, entries.Count, "all non-empty entries kept");
+            Harness.Equal("https://example.com/docs/a.md", entries[1], "URL kept");
+            var visible = RecentFiles.Visible([@"\\host\share\x.md", "https://example.com/y.md", @"C:\docs\c.md"]);
+            Harness.Equal(2, visible.Count, "UNC and URL kept, missing local dropped");
+            Harness.Equal("https://example.com/y.md", visible[1], "URL visible");
         });
     }
 
@@ -343,8 +353,8 @@ public static class AuditFixesTests
             Harness.Equal(@"C:\x.md", first, "drive path");
             Harness.True(LinkPolicy.TryResolveLocal("file:///C:/x.md", @"C:\docs", out string second, out string? reason2), "file:///C:/x.md: " + reason2);
             Harness.Equal(@"C:\x.md", second, "uri path");
-            Harness.False(LinkPolicy.TryResolveLocal("file://server/share/x.md", @"C:\docs", out _, out string? reason3), "UNC rejected");
-            Harness.Equal("network path", reason3, "UNC reason");
+            Harness.True(LinkPolicy.TryResolveLocal("file://server/share/x.md", @"C:\docs", out string third, out string? reason3), "file URI UNC resolved: " + reason3);
+            Harness.Equal(@"\\server\share\x.md", third, "UNC path");
         });
 
         Harness.Test("path traversal requires confirmation", () =>

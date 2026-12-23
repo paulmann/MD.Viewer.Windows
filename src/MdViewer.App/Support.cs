@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.Windows.Forms;
 using MdViewer.Core.Markdown;
+using MdViewer.Core.Text;
 using MdViewer.Render;
 using MdViewer.Render.Layout;
 using MdViewer.Render.Theming;
@@ -53,6 +54,109 @@ internal sealed class InfoDialog : Form
         AcceptButton = ok;
         CancelButton = ok;
     }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+}
+
+/// <summary>Small themed prompt for opening a document from an http/https URL.</summary>
+internal sealed class UrlPromptDialog : Form
+{
+    private readonly Theme _theme;
+    private readonly TextBox _input;
+    private readonly Label _error;
+    private readonly string _invalidMessage;
+
+    public UrlPromptDialog(string title, string hint, string invalidMessage, string initial, Theme theme)
+    {
+        _theme = theme;
+        _invalidMessage = invalidMessage;
+        Text = title;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        ShowInTaskbar = false;
+        ClientSize = new Size(560, 168);
+        BackColor = theme.Colors.Surface;
+        ForeColor = theme.Colors.Text;
+        Font = new Font("Segoe UI", 9.5f);
+
+        var label = new Label
+        {
+            Text = hint,
+            AutoSize = false,
+            Bounds = new Rectangle(20, 16, ClientSize.Width - 40, 22),
+            ForeColor = theme.Colors.TextMuted,
+            BackColor = theme.Colors.Surface,
+        };
+
+        _input = new TextBox
+        {
+            Text = initial,
+            Bounds = new Rectangle(20, 44, ClientSize.Width - 40, 28),
+            BackColor = theme.IsDark ? theme.Colors.Elevated : Color.White,
+            ForeColor = theme.Colors.Text,
+            BorderStyle = BorderStyle.FixedSingle,
+        };
+
+        _error = new Label
+        {
+            Text = string.Empty,
+            AutoSize = false,
+            Bounds = new Rectangle(20, 78, ClientSize.Width - 40, 22),
+            ForeColor = Color.FromArgb(200, 40, 40),
+            BackColor = theme.Colors.Surface,
+        };
+
+        _input.TextChanged += (_, _) => _error.Text = string.Empty;
+
+        var ok = new Button
+        {
+            Text = "OK",
+            DialogResult = DialogResult.None,
+            Bounds = new Rectangle(ClientSize.Width - 190, ClientSize.Height - 46, 82, 30),
+            FlatStyle = FlatStyle.System,
+        };
+        ok.Click += (_, _) =>
+        {
+            string value = _input.Text.Trim();
+            if (DocumentSource.IsWebUrl(value))
+            {
+                Url = value;
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            else
+            {
+                _error.Text = _invalidMessage;
+                _input.Focus();
+                _input.SelectAll();
+            }
+        };
+
+        var cancel = new Button
+        {
+            Text = "Cancel",
+            DialogResult = DialogResult.Cancel,
+            Bounds = new Rectangle(ClientSize.Width - 102, ClientSize.Height - 46, 82, 30),
+            FlatStyle = FlatStyle.System,
+        };
+
+        Controls.AddRange([label, _input, _error, ok, cancel]);
+        AcceptButton = ok;
+        CancelButton = cancel;
+        Shown += (_, _) =>
+        {
+            _input.Focus();
+            _input.SelectAll();
+        };
+    }
+
+    public string Url { get; private set; } = string.Empty;
 
     protected override void OnHandleCreated(EventArgs e)
     {

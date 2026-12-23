@@ -46,6 +46,7 @@ internal static class Program
         StretchTests.Run();
         LocalizationTests.Run();
         SecurityHardeningTests.Run();
+        NetworkTests.Run();
         UiLayoutTests.Run();
 
         return Harness.Summarize();

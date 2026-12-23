@@ -22,9 +22,10 @@ public sealed class ImageAsset
 }
 
 /// <summary>
-/// Loads local images relative to the document (and remote ones never — the
-/// viewer stays offline). Bitmaps are cached by path + write time so that live
-/// reloads pick up replaced files.
+/// Loads images relative to the document: local files, files on the document's SMB share,
+/// data URIs and http/https images (from web documents or absolute URLs). A local document
+/// never triggers an SMB connection through an absolute UNC image. Bitmaps are cached by
+/// path + write time (URL for remote images) so live reloads pick up replaced files.
 /// </summary>
 public sealed class ImageCache : IDisposable
 {
@@ -55,9 +56,21 @@ public sealed class ImageCache : IDisposable
             return ResolveDataUri(url);
         }
 
-        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        string directory = baseDirectory ?? BaseDirectory ?? Directory.GetCurrentDirectory();
+        bool webBase = DocumentSource.IsWebUrl(directory);
+        if (DocumentSource.IsWebUrl(url))
         {
-            return new ImageAsset { Error = "remote image not loaded (offline viewer)", DisplayName = url };
+            return ResolveWeb(url);
+        }
+
+        if (webBase)
+        {
+            if (DocumentSource.TryResolveWebReference(directory, url, out string webUrl))
+            {
+                return ResolveWeb(webUrl);
+            }
+
+            return new ImageAsset { Error = "unsupported image address", DisplayName = url };
         }
 
         if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
@@ -66,7 +79,17 @@ public sealed class ImageCache : IDisposable
             return new ImageAsset { Error = "file URI image not loaded", DisplayName = url };
         }
 
-        string directory = baseDirectory ?? BaseDirectory ?? Directory.GetCurrentDirectory();
+        if (url.StartsWith("//", StringComparison.Ordinal))
+        {
+            // Protocol-relative image inside a local document: refuse rather than turn it into SMB.
+            return new ImageAsset { Error = "network images are disabled from local documents", DisplayName = url };
+        }
+
+        if (PathGuard.IsDevicePath(url))
+        {
+            return new ImageAsset { Error = "device path", DisplayName = url };
+        }
+
         string path;
         try
         {
@@ -77,10 +100,12 @@ public sealed class ImageCache : IDisposable
             return new ImageAsset { Error = ex.Message, DisplayName = url };
         }
 
-        // UNC and device paths would make the offline viewer open a network connection.
-        if (PathGuard.IsNetworkPath(url) || PathGuard.IsNetworkPath(path))
+        bool networkBase = PathGuard.IsNetworkPath(directory);
+        if (PathGuard.IsDevicePath(path) || (!networkBase && PathGuard.IsNetworkPath(path)))
         {
-            return new ImageAsset { Error = "network images are disabled (offline viewer)", DisplayName = url };
+            // An absolute UNC image in a local document would make Windows open an SMB connection
+            // before the user asked for one; relative images of an SMB document are allowed.
+            return new ImageAsset { Error = "network images are disabled from local documents", DisplayName = url };
         }
 
         if (!File.Exists(path))
@@ -120,30 +145,7 @@ public sealed class ImageCache : IDisposable
         {
             // Read into memory so the file is never locked on disk.
             byte[] bytes = File.ReadAllBytes(path);
-            using var stream = new MemoryStream(bytes);
-            using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-            if (ExceedsLimits(source.Width, source.Height))
-            {
-                asset = new ImageAsset { Error = "image dimensions are too large", DisplayName = Path.GetFileName(path), ResolvedPath = path };
-            }
-            else
-            {
-                var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
-                using (Graphics graphics = Graphics.FromImage(bitmap))
-                {
-                    graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                    graphics.DrawImage(source, 0, 0, bitmap.Width, bitmap.Height);
-                }
-
-                asset = new ImageAsset
-                {
-                    Bitmap = bitmap,
-                    PixelSize = new Size(source.Width, source.Height),
-                    DisplayName = Path.GetFileName(path),
-                    ResolvedPath = path,
-                };
-            }
+            asset = DecodeBytes(bytes, Path.GetFileName(path), path);
         }
         catch (Exception ex)
         {
@@ -152,6 +154,62 @@ public sealed class ImageCache : IDisposable
 
         _cache[path] = (stamp, asset);
         return asset;
+    }
+
+    private ImageAsset ResolveWeb(string url)
+    {
+        string key = "web:" + url;
+        if (_cache.TryGetValue(key, out var cached))
+        {
+            return cached.Asset;
+        }
+
+        ImageAsset asset;
+        try
+        {
+            WebFetchResult fetched = WebFetch.Fetch(url, MaxImageBytes, TimeSpan.FromSeconds(15));
+            asset = DecodeBytes(fetched.Bytes, DocumentSource.DisplayName(url), url);
+        }
+        catch (Exception ex)
+        {
+            asset = new ImageAsset { Error = ex.Message, DisplayName = DocumentSource.DisplayName(url) };
+        }
+
+        _cache[key] = (DateTime.MinValue, asset);
+        return asset;
+    }
+
+    private static ImageAsset DecodeBytes(byte[] bytes, string displayName, string resolvedPath)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
+            if (ExceedsLimits(source.Width, source.Height))
+            {
+                return new ImageAsset { Error = "image dimensions are too large", DisplayName = displayName, ResolvedPath = resolvedPath };
+            }
+
+            var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(source, 0, 0, bitmap.Width, bitmap.Height);
+            }
+
+            return new ImageAsset
+            {
+                Bitmap = bitmap,
+                PixelSize = new Size(source.Width, source.Height),
+                DisplayName = displayName,
+                ResolvedPath = resolvedPath,
+            };
+        }
+        catch (Exception ex)
+        {
+            return new ImageAsset { Error = ex.Message, DisplayName = displayName };
+        }
     }
 
     private ImageAsset ResolveDataUri(string url)

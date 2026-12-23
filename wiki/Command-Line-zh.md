@@ -1,11 +1,11 @@
 # 命令行
 
 ```text
-mdview [file.md] [more.md …] [options]
+mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 ```
 
-多个文件作为标签页打开。退出码：`0` 成功，`2` 参数错误/缺少输入/输出等于源文件，
-`3` 目标文件已存在且未加 `--force`。
+多个来源（本地文件、SMB/UNC 路径、http/https URL）作为标签页打开；`Ctrl+L` 可在窗口中打开 URL。
+退出码：`0` 成功，`2` 参数错误/缺少输入/输出等于源文件，`3` 目标文件已存在且未加 `--force`。
 
 ## 外观与导航
 

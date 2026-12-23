@@ -2,7 +2,7 @@
 
 ## 安装
 
-运行 `MD.Viewer-1.5.0-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
+运行 `MD.Viewer-1.6.0-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
 **便携**：`mdview.exe` 可放在任意位置，.NET 运行时已内置；`--portable` 或 exe 旁的 `mdview.portable`
 标记文件会把 `settings.json` 放在程序目录。
 
@@ -22,7 +22,7 @@
 ## 安全
 
 可执行文件永不启动（仅提供在资源管理器中定位）；其他本地文件和文档目录外的路径需要确认（默认“否”）；
-UNC/网络路径全部忽略；超过 64 MB 的文档拒绝打开，二进制文件（前 4 KB 含 NUL）需要确认。详见
+UNC/SMB 路径与 http/https URL 可按需打开；超过 64 MB 的文档拒绝打开，二进制文件（前 4 KB 含 NUL）需要确认。详见
 [故障排除](Troubleshooting-zh) 和 [命令行](Command-Line-zh)。
 
 ## 快捷键

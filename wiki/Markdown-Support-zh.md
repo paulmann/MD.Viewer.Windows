@@ -20,15 +20,18 @@ CommonMark 核心加 GFM 与 MD.Scribe 扩展。完整契约见
 ## 安全与限制
 
 * **URL 清理器**删除控制字符 U+0000–U+001F/U+007F；仅允许 `http`、`https`、`mailto`、`ftp`、相对路径和
-  `data:image/png|jpeg|gif|webp`；`javascript:`、`data:text/html`、`file:`、UNC 与畸形协议
-  （`java<TAB>script:`）变为空 href。HTML 导出使用同一策略。
+  `data:image/png|jpeg|gif|webp`；`javascript:`、`data:text/html`、`file:` 与畸形协议
+  （`java<TAB>script:`）变为空 href；相对路径与 `\\server\share\…` 由链接策略解析。HTML 导出使用同一策略。
 * **块嵌套**上限 64（`MaxBlockDepth`），超限内容降级为文本并在 `MarkdownDocument.Diagnostics` 写入
   `info` 级 `Block nesting limit reached`。**数学递归**上限 100。
-* **图片**：文件 64 MB / data URI 10 MB / 1 亿像素 / 单边 32 000 px；拒绝 UNC；`validateImageData: true`。
-  **文件**：超过 64 MB 拒绝；二进制文件（前 4 KB 含 NUL）需确认。
-* **原始 HTML 永不执行**（显示为源码）；不联网（远程图片仅标记）；不支持的 Mermaid 类型显示源码。
+* **图片**：文件 64 MB / data URI 10 MB / 1 亿像素 / 单边 32 000 px；本地/SMB/data/http(s) 图片均以
+  `validateImageData: true` 加载；本地文档中的绝对 UNC 图片被拒绝。**文件**：超过 64 MB 拒绝；
+  二进制文件（前 4 KB 含 NUL）需确认；设备命名空间被拒绝。
+* **原始 HTML 永不执行**（显示为源码）；网络仅按需使用（http/https 文档与图片，最多 5 次重定向、
+  系统代理、无 Cookie、64 MB 上限）；不支持的 Mermaid 类型显示源码。
 
 ## 链接
 
 文档目录内的 `.md/.mdown/.txt` 在查看器中打开，`png/jpg/jpeg/gif/webp/pdf` 通过系统关联打开；
-其他本地文件或目录外路径需要确认；可执行文件永不启动；UNC 路径忽略。
+其他本地文件或目录外路径需要确认；可执行文件永不启动；设备命名空间（`\\.\`、`\\?\`）被拒绝；
+SMB/UNC 路径与 http/https 来源按需工作；本地文档中的绝对 UNC 图片仍被阻止。

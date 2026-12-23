@@ -13,8 +13,10 @@ Andere lokale Dateien und Pfade außerhalb des Ordners fragen nach (Standard **N
 (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk` und die Audit-Liste) werden **nie gestartet** — angeboten wird
 nur „Im Explorer anzeigen“ (`explorer.exe /select` über `ArgumentList`).
 
-UNC/Netzwerkpfade (`\\host\share`, `//host/share`, `file://server/...`) werden bei Links, Bildern,
-Zuletzt verwendet, `OpenFile` und Sitzung ignoriert, um SMB/NTLM-Anfragen zu verhindern. Links auf
+SMB/UNC-Pfade (`\\server\share\…`, `file://server/...`) und http/https-URLs öffnen auf Anfrage:
+„Datei → URL öffnen…“ (`Ctrl+L`), CLI oder Datei/URL ins Fenster ziehen. Relative Bilder/Links in
+SMB-/URL-Dokumenten lösen sich gegen dieses Dokument auf; ein lokales Dokument öffnet weiterhin kein
+absolutes UNC-Bild. Geräte-Namespaces (`\\.\`, `\\?\`) sind gesperrt. Links auf
 `png/jpg/jpeg/gif/webp/pdf` im Ordner öffnen über die Systemzuordnung. HTML-Export entfernt
 Steuerzeichen sowie `javascript:`, `data:text/html`, `file:` und kaputte `java<TAB>script:`.
 

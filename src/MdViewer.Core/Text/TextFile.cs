@@ -10,10 +10,13 @@ public enum TextEncodingKind
     Utf16LE,
     Utf16BE,
     Windows1251,
+
+    /// <summary>An encoding named by an HTTP Content-Type charset (stored in EncodingName).</summary>
+    Other,
 }
 
 /// <summary>Decoded file content together with the encoding it came from.</summary>
-public sealed record TextFileContent(string Text, TextEncodingKind Encoding);
+public sealed record TextFileContent(string Text, TextEncodingKind Encoding, string? EncodingName = null);
 
 /// <summary>
 /// Byte-level text I/O: BOM detection, strict UTF-8 validation, a Windows-1251
@@ -34,7 +37,12 @@ public static class TextFile
 
     public static TextFileContent Read(string path) => Decode(File.ReadAllBytes(path));
 
-    public static TextFileContent Decode(byte[] bytes)
+    /// <summary>
+    /// Decodes bytes using BOM, an optional HTTP charset hint, strict UTF-8 and finally a
+    /// Windows-1251 fallback. A charset naming another code page is honoured and reported as
+    /// <see cref="TextEncodingKind.Other"/> with its name.
+    /// </summary>
+    public static TextFileContent Decode(byte[] bytes, string? charset = null)
     {
         byte[] data = bytes ?? [];
         if (data.Length == 0)
@@ -57,6 +65,11 @@ public static class TextFile
             return new TextFileContent(Encoding.BigEndianUnicode.GetString(data, 2, data.Length - 2), TextEncodingKind.Utf16BE);
         }
 
+        if (TryDecodeCharset(data, charset, out TextFileContent? decoded))
+        {
+            return decoded!;
+        }
+
         try
         {
             return new TextFileContent(StrictUtf8.GetString(data), TextEncodingKind.Utf8);
@@ -65,6 +78,56 @@ public static class TextFile
         {
             // Not UTF-8: a document written by a Russian Windows tool is almost always 1251.
             return new TextFileContent(DecodeWindows1251(data), TextEncodingKind.Windows1251);
+        }
+    }
+
+    private static bool TryDecodeCharset(byte[] data, string? charset, out TextFileContent? content)
+    {
+        content = null;
+        if (string.IsNullOrWhiteSpace(charset))
+        {
+            return false;
+        }
+
+        string name = charset.Trim().Trim('"').ToLowerInvariant();
+        switch (name)
+        {
+            case "utf-8" or "utf8" or "us-ascii" or "ascii":
+                // Strict UTF-8 with the Windows-1251 fallback below handles these best.
+                return false;
+
+            case "utf-16" or "utf16" or "utf-16le" or "unicode":
+            {
+                int offset = Utf16Offset(data, littleEndian: true);
+                content = new TextFileContent(Encoding.Unicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16LE);
+                return true;
+            }
+
+            case "utf-16be":
+            {
+                int offset = Utf16Offset(data, littleEndian: false);
+                content = new TextFileContent(Encoding.BigEndianUnicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16BE);
+                return true;
+            }
+
+            case "windows-1251" or "cp1251" or "1251":
+                content = new TextFileContent(DecodeWindows1251(data), TextEncodingKind.Windows1251);
+                return true;
+        }
+
+        try
+        {
+            Encoding encoding = Encoding.GetEncoding(name);
+            content = new TextFileContent(encoding.GetString(data), TextEncodingKind.Other, encoding.WebName);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
         }
     }
 
@@ -81,6 +144,9 @@ public static class TextFile
             _ => new TextFileContent(DecodeWindows1251(data), TextEncodingKind.Windows1251),
         };
     }
+
+    /// <summary>Decoded content for a charset hint; exposed for tests and the reload path.</summary>
+    public static TextFileContent DecodeWithCharset(byte[] bytes, string? charset) => Decode(bytes, charset);
 
     /// <summary>Share of bytes that look like Windows-1251 Cyrillic letters (0..1).</summary>
     public static double CyrillicByteShare(byte[] bytes)
@@ -103,7 +169,7 @@ public static class TextFile
         return high == 0 ? 0d : (double)cyrillic / high;
     }
 
-    public static byte[] Encode(string text, TextEncodingKind kind)
+    public static byte[] Encode(string text, TextEncodingKind kind, string? encodingName = null)
     {
         string value = text ?? string.Empty;
         switch (kind)
@@ -132,22 +198,35 @@ public static class TextFile
             case TextEncodingKind.Windows1251:
                 return Windows1251().GetBytes(value);
 
+            case TextEncodingKind.Other:
+                try
+                {
+                    return string.IsNullOrWhiteSpace(encodingName)
+                        ? Utf8NoBom.GetBytes(value)
+                        : Encoding.GetEncoding(encodingName).GetBytes(value);
+                }
+                catch (Exception)
+                {
+                    return Utf8NoBom.GetBytes(value);
+                }
+
             default:
                 return Utf8NoBom.GetBytes(value);
         }
     }
 
-    public static string DisplayName(TextEncodingKind kind) => kind switch
+    public static string DisplayName(TextEncodingKind kind, string? encodingName = null) => kind switch
     {
         TextEncodingKind.Utf8Bom => "UTF-8 BOM",
         TextEncodingKind.Utf16LE => "UTF-16 LE",
         TextEncodingKind.Utf16BE => "UTF-16 BE",
         TextEncodingKind.Windows1251 => "Windows-1251",
+        TextEncodingKind.Other when !string.IsNullOrWhiteSpace(encodingName) => encodingName,
         _ => "UTF-8",
     };
 
-    public static void Save(string path, string text, TextEncodingKind kind) =>
-        WriteAtomic(path, Encode(text, kind));
+    public static void Save(string path, string text, TextEncodingKind kind, string? encodingName = null) =>
+        WriteAtomic(path, Encode(text, kind, encodingName));
 
     /// <summary>Writes a sibling temp file, flushes it, then replaces the target in one move.</summary>
     public static void WriteAtomic(string path, byte[] bytes)

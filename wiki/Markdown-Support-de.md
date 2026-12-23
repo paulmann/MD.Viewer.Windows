@@ -21,17 +21,20 @@ CommonMark-Kern plus GFM- und MD.Scribe-Erweiterungen. Vollständiger Vertrag:
 
 * **URL-Sanitizer** entfernt Steuerzeichen U+0000–U+001F/U+007F; erlaubt sind nur `http`, `https`,
   `mailto`, `ftp`, relative Pfade und `data:image/png|jpeg|gif|webp`; `javascript:`,
-  `data:text/html`, `file:`, UNC und kaputte Schemata (`java<TAB>script:`) → leerer href. HTML-Export
-  nutzt dieselbe Politik.
+  `data:text/html`, `file:` und kaputte Schemata (`java<TAB>script:`) → leerer href; relative Pfade
+  und `\\server\share\…` werden von der Link-Politik aufgelöst. HTML-Export nutzt dieselbe Politik.
 * **Blocktiefe** max. 64 (`MaxBlockDepth`) mit Info-Diagnose `Block nesting limit reached`; tieferer
   Inhalt wird Text. **Mathe-Rekursion** max. 100.
-* **Bilder**: max. 64 MB Datei / 10 MB Data-URI / 100 MP / 32 000 px pro Seite; UNC abgelehnt;
-  `validateImageData: true`. **Dateien**: > 64 MB abgelehnt, Binärdateien (NUL in ersten 4 KB) fragen.
-* **Raw HTML wird nie ausgeführt** und als Quelltext gezeigt; kein Netzwerk (entfernte Bilder werden
-  nur markiert); nicht unterstützte Mermaid-Typen zeigen Quelltext.
+* **Bilder**: max. 64 MB Datei / 10 MB Data-URI / 100 MP / 32 000 px pro Seite; lokale/SMB/data/http(s)-Bilder
+  mit `validateImageData: true`; absolute UNC-Bilder in lokalen Dokumenten abgelehnt. **Dateien**:
+  > 64 MB abgelehnt, Binärdateien (NUL in ersten 4 KB) fragen; Geräte-Namespaces abgelehnt.
+* **Raw HTML wird nie ausgeführt** und als Quelltext gezeigt; Netzwerk nur auf Anfrage (http/https
+  Dokumente/Bilder, 5 Redirects, System-Proxy, keine Cookies, 64 MB); nicht unterstützte Mermaid-Typen
+  zeigen Quelltext.
 
 ## Links
 
 Im Dokumentordner öffnen `.md/.mdown/.txt` im Viewer, `png/jpg/jpeg/gif/webp/pdf` über die
-Systemzuordnung. Andere lokale Dateien/Pfade außerhalb fragen nach; Executables starten nie; UNC wird
-ignoriert.
+Systemzuordnung. Andere lokale Dateien/Pfade außerhalb fragen nach; Executables starten nie;
+Geräte-Namespaces (`\\.\`, `\\?\`) sind gesperrt; SMB/UNC- und http/https-Quellen funktionieren auf
+Anfrage; absolute UNC-Bilder in lokalen Dokumenten bleiben gesperrt.

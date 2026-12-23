@@ -36,7 +36,7 @@ public sealed class MarkdownDocument
 
     public TimeSpan ReadingTime { get; init; }
 
-    public string FileName => FilePath is null ? "untitled.md" : Path.GetFileName(FilePath);
+    public string FileName => FilePath is null ? "untitled.md" : MdViewer.Core.Text.DocumentSource.DisplayName(FilePath);
 
     /// <summary>Replaces the document text and re-parses; used by the live editor preview.</summary>
     public MarkdownDocument Reparse(string newText, MarkdownParser parser) => parser.Parse(newText, Options, FilePath);

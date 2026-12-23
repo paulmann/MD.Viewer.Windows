@@ -117,9 +117,13 @@ internal static partial class Program
 
         if (!options.NoSession && files.Count == 0 && settings.Session.Count > 0)
         {
-            foreach (string path in settings.LocalSessionPaths().Take(8))
+            foreach (string path in settings.SessionPaths().Take(8))
             {
-                if (!MdViewer.Core.Text.PathGuard.IsNetworkPath(path) && File.Exists(path))
+                if (MdViewer.Core.Text.DocumentSource.IsWebUrl(path))
+                {
+                    files.Add(path);
+                }
+                else if (!MdViewer.Core.Text.PathGuard.IsDevicePath(path) && File.Exists(path))
                 {
                     files.Add(path);
                 }
@@ -258,6 +262,11 @@ internal static partial class Program
                 Console.WriteLine("menu    : " + menu);
                 Console.WriteLine("screen  : " + Screen.FromControl(form).Bounds);
                 Console.WriteLine("same screen: " + Screen.FromRectangle(button).Equals(Screen.FromRectangle(menu)));
+                foreach ((string name, Rectangle bounds, bool sameScreen) in form.DescribeSubmenus())
+                {
+                    Console.WriteLine($"submenu [{name}] : {bounds} same screen: {sameScreen}");
+                }
+
                 form.Close();
             });
         }
@@ -317,12 +326,18 @@ internal static partial class Program
     {
         if (options.FilePath is null)
         {
-            Console.Error.WriteLine("error: --export needs a source file");
+            Console.Error.WriteLine("error: --export needs a source file or URL");
             return 2;
         }
 
-        string source = Path.GetFullPath(options.FilePath);
-        if (!File.Exists(source))
+        if (!MdViewer.Core.Text.DocumentSource.TryNormalize(options.FilePath, out string source, out string? invalid))
+        {
+            Console.Error.WriteLine($"error: bad source '{options.FilePath}': {invalid}");
+            return 2;
+        }
+
+        bool web = MdViewer.Core.Text.DocumentSource.IsWebUrl(source);
+        if (!web && !File.Exists(source))
         {
             Console.Error.WriteLine($"error: file not found: {source}");
             return 2;
@@ -331,7 +346,16 @@ internal static partial class Program
         string text;
         try
         {
-            text = MdViewer.Core.Text.TextFile.Read(source).Text;
+            if (web)
+            {
+                MdViewer.Core.Text.WebFetchResult fetched = MdViewer.Core.Text.WebFetch.Fetch(source, MdViewer.Core.Text.WebFetch.MaxDocumentBytes);
+                source = MdViewer.Core.Text.DocumentSource.NormalizeWebUri(fetched.FinalUri);
+                text = MdViewer.Core.Text.TextFile.Decode(fetched.Bytes, fetched.Charset).Text;
+            }
+            else
+            {
+                text = MdViewer.Core.Text.TextFile.Read(source).Text;
+            }
         }
         catch (Exception ex)
         {
@@ -341,14 +365,17 @@ internal static partial class Program
 
         MarkdownDocument document = new MarkdownParser().Parse(text, MarkdownOptions.Default, source);
 
-        string output = options.ExportPath ?? Path.ChangeExtension(source, format switch
+        string extension = format switch
         {
             "html" => ".html",
             "png" => ".png",
             "pdf" => ".pdf",
             "text" or "txt" => ".txt",
             _ => ".md",
-        });
+        };
+        string output = options.ExportPath ?? (web
+            ? Path.Combine(Directory.GetCurrentDirectory(), Path.ChangeExtension(MdViewer.Core.Text.DocumentSource.DisplayName(source), extension))
+            : Path.ChangeExtension(source, extension));
 
         int check = OutputGuard.ValidateExport(source, output, options.Force);
         if (check == 2)

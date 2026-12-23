@@ -2,7 +2,7 @@
 
 ## Install
 
-Run `MD.Viewer-1.5.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
+Run `MD.Viewer-1.6.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
 entry to *Installed apps*, offers shortcuts (Start menu, desktop, Quick Launch, Favorites) and
 registers `.md`. Silent switches and the install/uninstall checklist:
 [docs/INSTALLER.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/docs/INSTALLER.md).
@@ -34,18 +34,21 @@ back the old behaviour.
   `UnicodeText` alongside; **Copy HTML fragment** copies body markup only.
 * **File → Encoding → Reopen as…** chooses UTF-8, UTF-16 or Windows-1251 manually; the status bar
   shows the actual encoding and saving preserves it (including the BOM).
-* **File → Recent** lists up to 10 paths (missing/network entries are skipped); **View → Back/Forward**
-  or `Alt+←/→` walks navigation history; **View → Statistics** shows counts and reading time, while
-  the status bar shows `words · chars`.
+* **File → Open URL…** (`Ctrl+L`) opens an http/https document (the CLI and drag-and-drop accept URLs
+  too); **File → Recent** lists up to 10 paths (missing local entries are skipped; URLs and SMB paths
+  stay visible); **View → Back/Forward** or `Alt+←/→` walks navigation history; **View → Statistics**
+  shows counts and reading time, while the status bar shows `words · chars`.
 * **File → Open in external editor** (configurable command; default system `.md` association),
   **Copy file path/name**, **Reload all tabs** (`Shift+F5`), **Open in external editor command…**.
 
 ## Safety checks
 
-Links to executors/files outside the document folder ask for confirmation; executables are never
-launched (only revealed in Explorer); UNC/network paths are ignored; exported HTML sanitises URL
-schemes; parser depth, image sizes and open-file size (64 MB) are limited; binary files ask before
-opening. See [Troubleshooting](Troubleshooting) and [Command Line](Command-Line).
+Links to files outside the document folder ask for confirmation; executables are never launched
+(only revealed in Explorer); device namespaces are refused; SMB/UNC paths and http/https URLs open on
+demand with their relative images/links; a local document never probes SMB for an absolute UNC
+image; exported HTML sanitises URL schemes; parser depth, image sizes and open-file size (64 MB) are
+limited; binary files ask before opening. See [Troubleshooting](Troubleshooting) and
+[Command Line](Command-Line).
 
 ## Keyboard
 

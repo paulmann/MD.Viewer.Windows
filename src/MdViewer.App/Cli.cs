@@ -482,7 +482,11 @@ public sealed class LaunchOptions
         sb.AppendLine("MD Viewer — a native Markdown viewer and editor for Windows");
         sb.AppendLine();
         sb.AppendLine("USAGE");
-        sb.AppendLine("  mdview [file.md] [options]");
+        sb.AppendLine("  mdview [file.md | http(s)://… | \\\\server\\share\\file.md] [options]");
+        sb.AppendLine();
+        sb.AppendLine("SOURCES");
+        sb.AppendLine("  local files, SMB/UNC paths and http/https URLs are accepted as the first argument");
+        sb.AppendLine("  Ctrl+L opens an http/https URL from the window; --export accepts them too");
         sb.AppendLine();
         sb.AppendLine("APPEARANCE");
         sb.AppendLine("  --mode <render|source|editor>  start in a specific view mode");

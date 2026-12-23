@@ -16,8 +16,8 @@ Installer 35,1 MB · portable EXE 50 MB
 | **Werkzeuge** | Dokumentstatistik, externer Editor, Pfad/Name kopieren, portabler Modus (`--portable` / `mdview.portable`) |
 | **Sprachen** | Englisch, Russisch, Deutsch, Spanisch, Chinesisch, Hindi (Einstellungen → Sprache, `--lang`) |
 | **Formeln/Diagramme** | KaTeX/MathJax (~210 Symbole), Mermaid: flowchart, sequence, pie, class, state, gantt, journey |
-| **Sicherheit** | Link-Bestätigung, kein Start von Executables, UNC-Block, URL-Sanitizer, Parser-/Bild-/Dateilimits, atomare Speicherung, `--force` |
-| **Offline** | Keine Netzwerkanfragen — entfernte Bilder werden nur markiert |
+| **Sicherheit** | Link-Bestätigung, kein Start von Executables, Geräte-Namespaces gesperrt, SMB/URL auf Anfrage, URL-Sanitizer, Parser-/Bild-/Dateilimits, atomare Speicherung, `--force` |
+| **Netzwerk** | Nur auf Anfrage: http/https-URLs (`Ctrl+L`, CLI, Drop) und SMB-Pfade mit relativen Bildern/Links; lokale Dokumente lösen kein SMB aus |
 
 ## Wiki-Seiten
 

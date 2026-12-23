@@ -28,16 +28,17 @@ instalador 35,1 MB · exe portátil 50 MB
 * **Fórmulas y diagramas**: vocabulario KaTeX/MathJax (~210 símbolos y todo el conjunto de
   construcciones) con maquetación TeX propia; Mermaid nativo (flowchart, secuencia, pie, clase,
   estado, gantt, journey).
-* **Sin red**: no hay peticiones de red; las imágenes remotas se marcan y nunca se descargan.
+* **Red bajo demanda**: las URL HTTP(S) y rutas SMB (`\\server\share\…`) se abren solo de forma
+  explícita, con sus imágenes y enlaces relativos; un documento local no activa SMB.
 
 ## Seguridad
 
 * Enlaces del documento: solo `http/https/mailto/ftp` y archivos locales `.md/.mdown/.txt` dentro de
   la carpeta del documento se abren directamente; otros archivos locales y rutas fuera de la carpeta
   piden confirmación (por defecto No). Los ejecutables (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, …)
-  **nunca se ejecutan**: solo se ofrece mostrarlos en el Explorador. Las rutas UNC/red
-  (`\\host\share`, `file://server/...`) se ignoran en enlaces, imágenes, recientes y sesión para
-  evitar peticiones SMB/NTLM.
+  **nunca se ejecutan**: solo se ofrece mostrarlos en el Explorador. Las rutas SMB/UNC
+  (`\\server\share\…`, `file://server/...`) se pueden abrir; los espacios de dispositivo (`\\.\`,
+  `\\?\`) siguen bloqueados y un documento local no abre SMB por una imagen UNC absoluta.
 * `file:` se resuelve con `Uri`; el saneador de URL elimina caracteres de control U+0000–U+001F/007F
   y permite solo la lista blanca más `data:image/png|jpeg|gif|webp`; `javascript:`,
   `data:text/html`, `file:` y esquemas malformados (`java<TAB>script:`) se vacían.
@@ -77,7 +78,7 @@ paquetes NuGet (`dotnet list package` vacío). `AllowUnsafeBlocks` está elimina
 `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 282 comprobaciones
+pwsh -File build/build.ps1 -Task test      # 305 comprobaciones
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

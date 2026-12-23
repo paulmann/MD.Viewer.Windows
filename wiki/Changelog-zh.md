@@ -2,6 +2,15 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.6.0 — 2026-12-23
+
+* **URL 与 SMB 来源**：支持打开 http/https URL（「文件 → 打开 URL…」、`Ctrl+L`、CLI、拖放、最近文件、会话）
+  与 `\\server\share\…` 路径；相对图片/链接以文档 URL/共享为基准解析，远程图片沿用 64 MB / 1 亿像素 /
+  单边 32 000 px 限制；`--export` 接受 URL，URL 文档通过「另存为」保存。遵循 HTTP `Content-Type charset`；
+  设备命名空间仍被拒绝；本地文档不会因绝对 UNC 图片而触发 SMB。
+* **菜单位置**：`…` 文件菜单按钮移至工具栏最左侧第一位；二级/三级菜单保持在其显示器上
+  （`--menu-dump` 报告子菜单）；共 305 项检查。
+
 ## 1.5.0 — 2026-12-23
 
 * **界面与安装程序**：工具栏标题不再遮挡复制按钮；语言选择改为下拉列表；“关于”/设置/查找文本在六种语言下都能完整显示；安装程序已本地化为全部六种界面语言。

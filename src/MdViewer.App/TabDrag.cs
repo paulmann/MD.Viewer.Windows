@@ -165,4 +165,34 @@ public static partial class TabDrag
 
         return new Rectangle(x, y, menu.Width, menu.Height);
     }
+
+    /// <summary>
+    /// Where a submenu may sit relative to its parent item: to the right when it fits the
+    /// same monitor's working area, otherwise to the left; vertically clamped so it never
+    /// leaves the monitor.
+    /// </summary>
+    public static Rectangle FitSubmenu(Rectangle parentItem, Size submenu, Rectangle workingArea)
+    {
+        int x;
+        if (parentItem.Right + submenu.Width <= workingArea.Right)
+        {
+            x = parentItem.Right;
+        }
+        else if (parentItem.Left - submenu.Width >= workingArea.Left)
+        {
+            x = parentItem.Left - submenu.Width;
+        }
+        else
+        {
+            x = Math.Max(workingArea.Left, workingArea.Right - submenu.Width);
+        }
+
+        int y = parentItem.Top;
+        if (y + submenu.Height > workingArea.Bottom)
+        {
+            y = Math.Max(workingArea.Top, workingArea.Bottom - submenu.Height);
+        }
+
+        return new Rectangle(x, y, submenu.Width, submenu.Height);
+    }
 }

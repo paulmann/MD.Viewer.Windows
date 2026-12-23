@@ -8,7 +8,7 @@ public static class FileGuard
     public static bool CanOpen(long length) => length >= 0 && length <= MaxOpenFileBytes;
 
     public static bool CanOpen(string path, long length) =>
-        !MdViewer.Core.Text.PathGuard.IsNetworkPath(path) && CanOpen(length);
+        !MdViewer.Core.Text.PathGuard.IsDevicePath(path) && CanOpen(length);
 
     public static bool LooksBinary(ReadOnlySpan<byte> head)
     {

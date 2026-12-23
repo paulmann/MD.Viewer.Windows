@@ -1,11 +1,12 @@
 # Kommandozeile
 
 ```text
-mdview [file.md] [more.md …] [options]
+mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 ```
 
-Mehrere Dateien öffnen als Tabs. Exit-Codes: `0` Erfolg, `2` falsche Argumente/fehlende Eingabe/Ziel
-gleich Quelle, `3` Ziel existiert ohne `--force`.
+Mehrere Quellen (lokale Dateien, SMB/UNC-Pfade, http/https-URLs) öffnen als Tabs; `Ctrl+L` öffnet
+eine URL im Fenster. Exit-Codes: `0` Erfolg, `2` falsche Argumente/fehlende Eingabe/Ziel gleich Quelle,
+`3` Ziel existiert ohne `--force`.
 
 ## Darstellung und Navigation
 

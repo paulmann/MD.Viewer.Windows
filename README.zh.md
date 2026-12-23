@@ -28,8 +28,10 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 
 * 文档链接：仅 `http/https/mailto/ftp` 以及文档目录内的本地 `.md/.mdown/.txt` 直接打开；其他
   本地文件与目录外路径需要确认（默认「否」）。可执行文件（`.exe`、`.bat`、`.hta`、`.msi`、
-  `.lnk` 等）**从不启动**——只提供在资源管理器中定位。UNC/网络路径（`\\host\share`、
-  `file://server/...`）在链接、图片、最近文件与会话中一律忽略，避免触发 SMB/NTLM 请求。
+  `.lnk` 等）**从不启动**——只提供在资源管理器中定位。SMB/UNC 路径（`\\server\share\…`、
+  `file://server/...`）可以打开（包括其相对图片与链接）；设备命名空间（`\\.\`、`\\?\`）
+  仍被拒绝，本地文档不会因绝对 UNC 图片而发起 SMB 连接。网络请求仅针对您打开的
+  http/https URL 或 SMB 路径及其引用的资源。
 * `file:` 通过 `Uri` 解析；URL 清理器删除 U+0000–U+001F/U+007F 控制字符，仅允许白名单及
   `data:image/png|jpeg|gif|webp`；丢弃 `javascript:`、`data:text/html`、`file:` 及畸形协议
   （如 `java<TAB>script:`）。
@@ -67,7 +69,7 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 （`dotnet list package` 为空）。已移除 `AllowUnsafeBlocks`，P/Invoke 使用 `DllImport`。
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 282 项检查
+pwsh -File build/build.ps1 -Task test      # 305 项检查
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

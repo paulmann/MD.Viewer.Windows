@@ -4,10 +4,10 @@ namespace MdViewer.App;
 
 /// <summary>
 /// What a document link is allowed to do. Web schemes are restricted to the
-/// four the viewer opens; local targets are resolved against the document
-/// folder, UNC paths are refused (the app is offline), executables are never
-/// launched, and anything outside the document folder or not on the readable
-/// list asks the user first.
+/// four the viewer opens; local and SMB (UNC) targets are resolved against the
+/// document folder, executables are never launched, device paths are refused,
+/// and anything outside the document folder or not on the readable list asks
+/// the user first.
 /// </summary>
 public static class LinkPolicy
 {
@@ -95,8 +95,8 @@ public static class LinkPolicy
         !IsInsideDirectory(fullPath, baseDirectory) || !IsOpenableDocument(fullPath);
 
     /// <summary>
-    /// Resolves a non-web link against the document directory. Returns false and
-    /// a reason when the target is a network/device path or cannot be parsed.
+    /// Resolves a non-web link against the document directory (or UNC share directory).
+    /// Returns false and a reason when the target is a device path or cannot be parsed.
     /// </summary>
     public static bool TryResolveLocal(string? url, string baseDirectory, out string fullPath, out string? reason)
     {
@@ -108,16 +108,16 @@ public static class LinkPolicy
         }
 
         string raw = url.Trim();
+        if (PathGuard.IsDevicePath(raw))
+        {
+            reason = "device path";
+            return false;
+        }
+
         if (raw.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
         {
             if (Uri.TryCreate(raw, UriKind.Absolute, out Uri? uri) && uri.IsFile)
             {
-                if (uri.IsUnc)
-                {
-                    reason = "network path";
-                    return false;
-                }
-
                 raw = uri.LocalPath;
             }
             else
@@ -135,9 +135,9 @@ public static class LinkPolicy
             }
         }
 
-        if (PathGuard.IsNetworkPath(raw))
+        if (PathGuard.IsDevicePath(raw))
         {
-            reason = "network path";
+            reason = "device path";
             return false;
         }
 
@@ -150,9 +150,9 @@ public static class LinkPolicy
             return false;
         }
 
-        if (PathGuard.IsNetworkPath(fullPath))
+        if (PathGuard.IsDevicePath(fullPath))
         {
-            reason = "network path";
+            reason = "device path";
             fullPath = string.Empty;
             return false;
         }

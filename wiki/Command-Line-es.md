@@ -1,11 +1,12 @@
 # Línea de comandos
 
 ```text
-mdview [file.md] [more.md …] [options]
+mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 ```
 
-Varios archivos abren como pestañas. Códigos: `0` éxito, `2` argumentos incorrectos/entrada ausente/
-destino igual a la fuente, `3` destino existente sin `--force`.
+Varias fuentes (archivos locales, rutas SMB/UNC, URL http/https) abren como pestañas; `Ctrl+L` abre
+una URL en la ventana. Códigos: `0` éxito, `2` argumentos incorrectos/entrada ausente/destino igual a
+la fuente, `3` destino existente sin `--force`.
 
 ## Apariencia y navegación
 

@@ -20,8 +20,16 @@ public static class RecentFiles
                 break;
             }
 
-            if (string.IsNullOrWhiteSpace(path) || MdViewer.Core.Text.PathGuard.IsNetworkPath(path))
+            if (string.IsNullOrWhiteSpace(path))
             {
+                continue;
+            }
+
+            // Web URLs and SMB paths stay visible without probing: probing an offline share
+            // while building a menu would stall the window, and opening reports the error.
+            if (MdViewer.Core.Text.DocumentSource.IsWebUrl(path) || MdViewer.Core.Text.PathGuard.IsNetworkPath(path))
+            {
+                result.Add(path.Trim());
                 continue;
             }
 

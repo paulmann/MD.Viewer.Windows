@@ -3,6 +3,7 @@ using System.Globalization;
 using MdViewer.Core.Highlighting;
 using MdViewer.Core.Formulas;
 using MdViewer.Core.Markdown;
+using MdViewer.Core.Text;
 using MdViewer.Render.Formulas;
 using MdViewer.Render.Media;
 using MdViewer.Render.Text;
@@ -46,7 +47,9 @@ public sealed class LayoutEngine
     public DocumentLayout Layout(MarkdownDocument document, float width)
     {
         _document = document;
-        _images.BaseDirectory = document.FilePath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(document.FilePath);
+        _images.BaseDirectory = document.FilePath is null
+            ? Directory.GetCurrentDirectory()
+            : DocumentSource.BaseDirectoryOrUrl(document.FilePath);
         _shaper.BaseDirectory = _images.BaseDirectory;
         _shaper.MaxMathDepth = document.Options.MaxMathDepth;
 

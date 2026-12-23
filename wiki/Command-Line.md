@@ -1,11 +1,12 @@
 # Command line
 
 ```text
-mdview [file.md] [more.md …] [options]
+mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 ```
 
-Several files open as tabs. Exit codes: `0` success, `2` bad arguments/missing input/output equal to
-source, `3` output already exists without `--force`.
+Several sources open as tabs (local files, SMB/UNC paths and http/https URLs). Exit codes: `0`
+success, `2` bad arguments/missing input/output equal to source, `3` output already exists without
+`--force`.
 
 ## Appearance
 
@@ -39,8 +40,11 @@ source, `3` output already exists without `--force`.
 | `--print` | open the print dialog |
 
 `--export` refuses to overwrite the source file (code `2`) and refuses an existing target without
-`--force` (code `3`). Text is decoded by BOM (UTF-8/UTF-16), strict UTF-8, then Windows-1251.
-`--export` shares the GUI parser/exporter: schemes are sanitized, raw HTML is never executed.
+`--force` (code `3`); the source may be an http/https URL (default output name taken from the URL
+path in the current directory). Text is decoded by BOM (UTF-8/UTF-16), an HTTP `Content-Type
+charset` hint (BOM wins), strict UTF-8, then Windows-1251. URL fetches use the system proxy, send no
+cookies, follow at most 5 redirects and stop at 64 MB. `--export` shares the GUI parser/exporter:
+schemes are sanitized, raw HTML is never executed.
 
 ## Other
 

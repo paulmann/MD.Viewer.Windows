@@ -46,14 +46,16 @@ public static class SecurityTests
             Harness.True(LinkPolicy.IsDocumentExtension(path), "document extension");
         });
 
-        Harness.Test("UNC and file://server links are refused", () =>
+        Harness.Test("UNC and file://server links resolve to SMB paths", () =>
         {
-            Harness.False(LinkPolicy.TryResolveLocal(@"\\server\share\secret.md", @"C:\docs", out _, out string? reason1), "unc");
-            Harness.Equal("network path", reason1, "reason");
-            Harness.False(LinkPolicy.TryResolveLocal("//server/share/secret.md", @"C:\docs", out _, out string? reason2), "slashed unc");
-            Harness.Equal("network path", reason2, "reason");
-            Harness.False(LinkPolicy.TryResolveLocal("file://server/share/secret.md", @"C:\docs", out _, out string? reason3), "file uri unc");
-            Harness.Equal("network path", reason3, "reason");
+            Harness.True(LinkPolicy.TryResolveLocal(@"\\server\share\secret.md", @"C:\docs", out string unc, out string? reason1), "unc: " + reason1);
+            Harness.Equal(@"\\server\share\secret.md", unc, "unc path");
+            Harness.True(LinkPolicy.TryResolveLocal("//server/share/secret.md", @"C:\docs", out string slashed, out string? reason2), "slashed unc: " + reason2);
+            Harness.Equal(@"\\server\share\secret.md", slashed, "slashed unc path");
+            Harness.True(LinkPolicy.TryResolveLocal("file://server/share/secret.md", @"C:\docs", out string fileUri, out string? reason3), "file uri unc: " + reason3);
+            Harness.Equal(@"\\server\share\secret.md", fileUri, "file uri unc path");
+            Harness.False(LinkPolicy.TryResolveLocal(@"\\.\pipe\evil", @"C:\docs", out _, out string? device), "device namespace refused");
+            Harness.Equal("device path", device, "device reason");
         });
 
         Harness.Test("file: links to local drives still work", () =>

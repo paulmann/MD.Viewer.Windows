@@ -3,6 +3,16 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.0 — 2026-12-23
+
+* **URL- und SMB-Quellen**: http/https-URLs (`Datei → URL öffnen…`, `Ctrl+L`, CLI, Drag-and-drop,
+  Zuletzt, Sitzung) und `\\server\share\…`-Pfade; relative Bilder/Links lösen sich gegen URL/Freigabe
+  auf, entfernte Bilder mit 64 MB / 100 MP / 32 000 px, `--export` akzeptiert URLs, URL-Dokumente
+  speichern über „Speichern unter“. HTTP-`Content-Type charset` wird beachtet; Geräte-Namespaces
+  bleiben gesperrt; lokale Dokumente lösen kein SMB über ein absolutes UNC-Bild aus.
+* **Menüplatzierung**: die `…`-Dateimenü-Schaltfläche ist die erste Schaltfläche links oben;
+  Untermenüs bleiben auf ihrem Monitor (`--menu-dump` meldet Untermenüs); 305 Prüfungen.
+
 ## 1.5.0 — 2026-12-23
 
 * **Oberfläche und Installer**: der Werkzeugleisten-Titel überlappt nicht mehr die Kopierknöpfe; die Sprachauswahl ist eine Dropdown-Liste; About/Einstellungen/FindBar-Texte passen in alle sechs Sprachen; der Installer ist für alle sechs Oberflächensprachen lokalisiert.
