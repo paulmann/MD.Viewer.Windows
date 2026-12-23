@@ -454,15 +454,25 @@ public static class HtmlExporter
     /// </summary>
     private static string ExportUrl(string? url)
     {
-        string value = url ?? string.Empty;
+        string value = (url ?? string.Empty).Trim();
         if (value.Length == 0)
         {
             return value;
         }
 
-        if (value.StartsWith(@"\\", StringComparison.Ordinal)
-            || value.StartsWith("//", StringComparison.Ordinal)
-            || value.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        foreach (char c in value)
+        {
+            if (char.IsControl(c))
+            {
+                return string.Empty;
+            }
+        }
+
+        // Browsers treat backslashes as slashes in special URLs, so /\server, \/server and
+        // \\server are all authority-relative and would make the exported file probe SMB.
+        string normalized = value.Replace('\\', '/');
+        if (normalized.StartsWith("//", StringComparison.Ordinal)
+            || normalized.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
         {
             return string.Empty;
         }

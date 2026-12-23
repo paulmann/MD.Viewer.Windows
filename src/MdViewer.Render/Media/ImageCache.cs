@@ -1,5 +1,9 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using MdViewer.Core.Text;
 
 namespace MdViewer.Render.Media;
@@ -24,8 +28,9 @@ public sealed class ImageAsset
 /// <summary>
 /// Loads images relative to the document: local files, files on the document's SMB share,
 /// data URIs and http/https images (from web documents or absolute URLs). A local document
-/// never triggers an SMB connection through an absolute UNC image. Bitmaps are cached by
-/// path + write time (URL for remote images) so live reloads pick up replaced files.
+/// never triggers an SMB connection through an absolute UNC image. Bitmaps are cached in a
+/// bounded LRU cache by path + write time (URL for remote images) so live reloads pick up
+/// replaced files without letting the cache grow without limit.
 /// </summary>
 public sealed class ImageCache : IDisposable
 {
@@ -35,12 +40,45 @@ public sealed class ImageCache : IDisposable
     public const int MaxImageSide = 32_000;
     public const int MaxRemoteRequestsPerLayout = 24;
 
-    private readonly Dictionary<string, (DateTime Stamp, ImageAsset Asset)> _cache = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Decoded bitmaps are downscaled to at most this pixel count (64 MB at 4 B/px).</summary>
+    public const long MaxDecodedPixels = 16_000_000;
+
+    public const int MaxCacheEntries = 32;
+    public const long MaxCacheBytes = 96L * 1024 * 1024;
+
+    public static readonly TimeSpan RemoteRequestTimeout = TimeSpan.FromSeconds(8);
+
+    private sealed class CacheEntry
+    {
+        public required DateTime Stamp { get; init; }
+
+        public required ImageAsset Asset { get; init; }
+
+        public required long Bytes { get; init; }
+
+        public long LastUsed { get; set; }
+    }
+
+    private readonly Dictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private long _cacheBytes;
+    private long _useClock;
+    private readonly Stopwatch _layoutClock = Stopwatch.StartNew();
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
     private int _remoteRequests;
 
-    /// <summary>Resets the per-layout remote image budget (called once for every document layout pass).</summary>
-    public void BeginLayout() => _remoteRequests = 0;
+    /// <summary>Resets the per-layout remote image budget and the total layout time budget.</summary>
+    public void BeginLayout()
+    {
+        _remoteRequests = 0;
+        _layoutClock.Restart();
+    }
+
+    /// <summary>Total time a single layout pass may spend fetching remote images.</summary>
+    public TimeSpan RemoteLayoutTimeBudget { get; set; } = TimeSpan.FromSeconds(10);
+
+    public int CachedEntryCount => _cache.Count;
+
+    public long CachedBytes => _cacheBytes;
 
     public static bool ExceedsLimits(int width, int height) =>
         width <= 0 || height <= 0 || width > MaxImageSide || height > MaxImageSide || (long)width * height > MaxImagePixels;
@@ -186,30 +224,72 @@ public sealed class ImageCache : IDisposable
             stamp = DateTime.MinValue;
         }
 
-        if (_cache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
+        if (_cache.TryGetValue(path, out CacheEntry? cached))
         {
-            return cached.Asset;
+            if (cached.Stamp == stamp)
+            {
+                cached.LastUsed = ++_useClock;
+                return cached.Asset;
+            }
+
+            RemoveEntry(path);
         }
 
         ImageAsset asset;
+        byte[]? bytes = ReadFileBytes(path, out string? readError);
+        if (bytes is null)
+        {
+            asset = new ImageAsset { Error = readError ?? "cannot read image", DisplayName = Path.GetFileName(path), ResolvedPath = path };
+        }
+        else
+        {
+            asset = DecodeBytes(bytes, Path.GetFileName(path), path);
+        }
+
+        PutCache(path, stamp, asset);
+        return asset;
+    }
+
+    /// <summary>Reads an image file with the byte limit enforced while streaming.</summary>
+    private static byte[]? ReadFileBytes(string path, out string? error)
+    {
+        error = null;
         try
         {
-            // Read into memory so the file is never locked on disk.
-            byte[] bytes = File.ReadAllBytes(path);
-            asset = DecodeBytes(bytes, Path.GetFileName(path), path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > MaxImageBytes)
+            {
+                error = "image is too large";
+                return null;
+            }
+
+            using var memory = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue));
+            byte[] buffer = new byte[81920];
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (memory.Length + read > MaxImageBytes)
+                {
+                    error = "image is too large";
+                    return null;
+                }
+
+                memory.Write(buffer, 0, read);
+            }
+
+            return memory.ToArray();
         }
         catch (Exception ex)
         {
-            asset = new ImageAsset { Error = ex.Message, DisplayName = Path.GetFileName(path) };
+            error = ex.Message;
+            return null;
         }
-
-        _cache[path] = (stamp, asset);
-        return asset;
     }
 
     /// <summary>
     /// Remote image policy: loopback/private/link-local targets are only allowed when the document
-    /// itself is an http(s) document on the same host; an https document may not load http images.
+    /// itself is served from a private host on the same host name; an https document may not load
+    /// http images. A public host is checked against fresh DNS answers by the fetcher too.
     /// </summary>
     private static bool IsRemoteImageAllowed(string targetUrl, string baseLocation, bool webBase, out string? reason)
     {
@@ -221,9 +301,9 @@ public sealed class ImageCache : IDisposable
         }
 
         Uri? baseUri = null;
-        if (webBase && Uri.TryCreate(baseLocation, UriKind.Absolute, out baseUri) && !DocumentSource.IsWebUrl(baseLocation))
+        if (webBase && DocumentSource.IsWebUrl(baseLocation) && Uri.TryCreate(baseLocation, UriKind.Absolute, out Uri? parsedBase))
         {
-            baseUri = null;
+            baseUri = parsedBase;
         }
 
         if (baseUri is not null && baseUri.Scheme == Uri.UriSchemeHttps && target.Scheme == Uri.UriSchemeHttp)
@@ -232,10 +312,12 @@ public sealed class ImageCache : IDisposable
             return false;
         }
 
-        // Same-host images of a document on a private host/loopback are expected (local dev
-        // servers, intranets); other private targets are blocked to prevent SSRF/CSRF probes.
-        if (baseUri is not null && string.Equals(baseUri.Host, target.Host, StringComparison.OrdinalIgnoreCase))
+        bool sameHost = baseUri is not null
+            && string.Equals(baseUri.DnsSafeHost, target.DnsSafeHost, StringComparison.OrdinalIgnoreCase);
+        if (sameHost && IsPrivateDocumentHost(baseUri!))
         {
+            // Same-host images of a document on a private host/loopback are expected (local dev
+            // servers, intranets); other private targets are blocked to prevent SSRF/CSRF probes.
             return true;
         }
 
@@ -248,11 +330,41 @@ public sealed class ImageCache : IDisposable
         return true;
     }
 
+    private static bool IsPrivateDocumentHost(Uri baseUri)
+    {
+        if (DocumentSource.IsPrivateHost(baseUri.Host))
+        {
+            return true;
+        }
+
+        // Unlike the fail-closed policy check, a DNS failure here must not turn an unknown
+        // public host into a private one; the fetch itself will fail in that case.
+        return DocumentSource.TryResolveHostAddresses(baseUri.Host, out IPAddress[] addresses)
+            && addresses.Any(DocumentSource.IsPrivateAddress);
+    }
+
+    /// <summary>
+    /// Decides whether a request for <paramref name="target"/> may connect to a private IP.
+    /// This is only the case for a same-host image of a document that is itself served from a
+    /// private host; public documents and local documents may only reach public addresses.
+    /// </summary>
+    private static bool AllowsPrivateAddress(Uri target, string baseLocation, bool webBase)
+    {
+        if (!webBase || !DocumentSource.IsWebUrl(baseLocation) || !Uri.TryCreate(baseLocation, UriKind.Absolute, out Uri? baseUri))
+        {
+            return false;
+        }
+
+        return string.Equals(baseUri.DnsSafeHost, target.DnsSafeHost, StringComparison.OrdinalIgnoreCase)
+            && IsPrivateDocumentHost(baseUri);
+    }
+
     private ImageAsset ResolveWeb(string url, string baseLocation, bool webBase)
     {
         string key = "web:" + url;
-        if (_cache.TryGetValue(key, out var cached))
+        if (_cache.TryGetValue(key, out CacheEntry? cached))
         {
+            cached.LastUsed = ++_useClock;
             return cached.Asset;
         }
 
@@ -261,15 +373,23 @@ public sealed class ImageCache : IDisposable
             return new ImageAsset { Error = "remote image limit reached", DisplayName = DocumentSource.DisplayName(url) };
         }
 
+        TimeSpan remaining = RemoteLayoutTimeBudget - _layoutClock.Elapsed;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return new ImageAsset { Error = "remote image time budget reached", DisplayName = DocumentSource.DisplayName(url) };
+        }
+
         _remoteRequests++;
+        TimeSpan timeout = remaining < RemoteRequestTimeout ? remaining : RemoteRequestTimeout;
         ImageAsset asset;
         try
         {
             WebFetchResult fetched = WebFetch.Fetch(
                 url,
                 MaxImageBytes,
-                TimeSpan.FromSeconds(8),
-                redirectPolicy: next => IsRemoteImageAllowed(next.AbsoluteUri, baseLocation, webBase, out _));
+                timeout,
+                redirectPolicy: next => IsRemoteImageAllowed(next.AbsoluteUri, baseLocation, webBase, out _),
+                allowPrivateAddresses: next => AllowsPrivateAddress(next, baseLocation, webBase));
             asset = DecodeBytes(fetched.Bytes, DocumentSource.DisplayName(url), url);
         }
         catch (Exception ex)
@@ -277,48 +397,119 @@ public sealed class ImageCache : IDisposable
             asset = new ImageAsset { Error = ex.Message, DisplayName = DocumentSource.DisplayName(url) };
         }
 
-        _cache[key] = (DateTime.MinValue, asset);
+        PutCache(key, DateTime.MinValue, asset);
         return asset;
     }
 
-    private static ImageAsset DecodeBytes(byte[] bytes, string displayName, string resolvedPath)
+    /// <summary>
+    /// True for the image formats the viewer accepts (PNG, JPEG, GIF, WebP). The signature is
+    /// checked before GDI+ sees the bytes, keeping parsers such as WMF/EMF/TIFF out of reach.
+    /// </summary>
+    public static bool IsSupportedImageSignature(ReadOnlySpan<byte> bytes)
     {
+        if (bytes.Length >= 8
+            && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
+            && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A)
+        {
+            return true;
+        }
+
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        {
+            return true;
+        }
+
+        if (bytes.Length >= 6
+            && bytes[0] == (byte)'G' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F'
+            && bytes[3] == (byte)'8' && (bytes[4] == (byte)'7' || bytes[4] == (byte)'9') && bytes[5] == (byte)'a')
+        {
+            return true;
+        }
+
+        if (bytes.Length >= 12
+            && bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F'
+            && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P')
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static ImageAsset DecodeBytes(byte[] bytes, string displayName, string? resolvedPath)
+    {
+        if (!IsSupportedImageSignature(bytes))
+        {
+            return new ImageAsset { Error = "unsupported image format", DisplayName = displayName, ResolvedPath = resolvedPath };
+        }
+
         try
         {
             using var stream = new MemoryStream(bytes);
             using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-            if (ExceedsLimits(source.Width, source.Height))
-            {
-                return new ImageAsset { Error = "image dimensions are too large", DisplayName = displayName, ResolvedPath = resolvedPath };
-            }
+            return CreateAsset(source, displayName, resolvedPath);
+        }
+        catch (Exception ex)
+        {
+            return new ImageAsset { Error = ex.Message, DisplayName = displayName, ResolvedPath = resolvedPath };
+        }
+    }
 
-            var bitmap = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
+    /// <summary>
+    /// Copies a decoded image into a 32bpp bitmap. Images above <see cref="MaxDecodedPixels"/>
+    /// are downscaled for display while <see cref="ImageAsset.PixelSize"/> keeps the source
+    /// dimensions, so a single 100 MP image cannot allocate ~400 MB for the whole session.
+    /// </summary>
+    private static ImageAsset CreateAsset(Image source, string displayName, string? resolvedPath)
+    {
+        int sourceWidth = source.Width;
+        int sourceHeight = source.Height;
+        if (ExceedsLimits(sourceWidth, sourceHeight))
+        {
+            return new ImageAsset { Error = "image dimensions are too large", DisplayName = displayName, ResolvedPath = resolvedPath };
+        }
+
+        double scale = 1.0;
+        long pixels = (long)sourceWidth * sourceHeight;
+        if (pixels > MaxDecodedPixels)
+        {
+            scale = Math.Sqrt((double)MaxDecodedPixels / pixels);
+        }
+
+        int targetWidth = Math.Max(1, (int)Math.Floor(sourceWidth * scale));
+        int targetHeight = Math.Max(1, (int)Math.Floor(sourceHeight * scale));
+        Bitmap? bitmap = null;
+        try
+        {
+            bitmap = new Bitmap(targetWidth, targetHeight, PixelFormat.Format32bppPArgb);
             using (Graphics graphics = Graphics.FromImage(bitmap))
             {
                 graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
                 graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                graphics.DrawImage(source, 0, 0, bitmap.Width, bitmap.Height);
+                graphics.DrawImage(source, 0, 0, targetWidth, targetHeight);
             }
 
             return new ImageAsset
             {
                 Bitmap = bitmap,
-                PixelSize = new Size(source.Width, source.Height),
+                PixelSize = new Size(sourceWidth, sourceHeight),
                 DisplayName = displayName,
                 ResolvedPath = resolvedPath,
             };
         }
         catch (Exception ex)
         {
-            return new ImageAsset { Error = ex.Message, DisplayName = displayName };
+            bitmap?.Dispose();
+            return new ImageAsset { Error = ex.Message, DisplayName = displayName, ResolvedPath = resolvedPath };
         }
     }
 
     private ImageAsset ResolveDataUri(string url)
     {
-        string key = "data:" + url.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + url.GetHashCode().ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
-        if (_cache.TryGetValue(key, out var cached))
+        string key = DataUriKey(url);
+        if (_cache.TryGetValue(key, out CacheEntry? cached))
         {
+            cached.LastUsed = ++_useClock;
             return cached.Asset;
         }
 
@@ -342,16 +533,12 @@ public sealed class ImageCache : IDisposable
             }
 
             byte[] bytes = Convert.FromBase64String(url[(comma + 1)..]);
-            using var stream = new MemoryStream(bytes);
-            using var source = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-            if (ExceedsLimits(source.Width, source.Height))
+            ImageAsset asset = DecodeBytes(bytes, "embedded image", null);
+            if (asset.IsUsable)
             {
-                return new ImageAsset { Error = "image dimensions are too large" };
+                PutCache(key, DateTime.MinValue, asset);
             }
 
-            var bitmap = new Bitmap(source);
-            var asset = new ImageAsset { Bitmap = bitmap, PixelSize = source.Size, DisplayName = "embedded image" };
-            _cache[key] = (DateTime.MinValue, asset);
             return asset;
         }
         catch (Exception ex)
@@ -360,17 +547,72 @@ public sealed class ImageCache : IDisposable
         }
     }
 
+    /// <summary>Content-addressed key: unlike length + GetHashCode it cannot collide on distinct images.</summary>
+    private static string DataUriKey(string url)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(url));
+        return "data:" + Convert.ToHexString(hash);
+    }
+
+    private static long EstimateBytes(ImageAsset asset) =>
+        asset.Bitmap is { } bitmap ? (long)bitmap.Width * bitmap.Height * 4 + 4096 : 1024;
+
+    private void PutCache(string key, DateTime stamp, ImageAsset asset)
+    {
+        RemoveEntry(key);
+        long bytes = EstimateBytes(asset);
+        _cache[key] = new CacheEntry { Stamp = stamp, Asset = asset, Bytes = bytes, LastUsed = ++_useClock };
+        _cacheBytes += bytes;
+
+        // Evict least-recently-used entries, but never the entry just inserted: a single large
+        // bitmap may exceed the soft cap and is still needed by the layout currently being built.
+        while ((_cache.Count > MaxCacheEntries || _cacheBytes > MaxCacheBytes) && _cache.Count > 1)
+        {
+            string? oldestKey = null;
+            long oldestUse = long.MaxValue;
+            foreach ((string candidateKey, CacheEntry entry) in _cache)
+            {
+                if (candidateKey == key || entry.LastUsed >= oldestUse)
+                {
+                    continue;
+                }
+
+                oldestUse = entry.LastUsed;
+                oldestKey = candidateKey;
+            }
+
+            if (oldestKey is null)
+            {
+                break;
+            }
+
+            RemoveEntry(oldestKey);
+        }
+    }
+
+    /// <summary>
+    /// Drops a cache entry. The bitmap is not disposed immediately because the layout currently
+    /// being built may still reference it; the GDI+ Image finalizer releases it once unreachable.
+    /// </summary>
+    private void RemoveEntry(string key)
+    {
+        if (_cache.Remove(key, out CacheEntry? entry))
+        {
+            _cacheBytes = Math.Max(0, _cacheBytes - entry.Bytes);
+        }
+    }
+
     public void Clear()
     {
-        foreach (var entry in _cache.Values)
+        foreach (CacheEntry entry in _cache.Values)
         {
             entry.Asset.Bitmap?.Dispose();
         }
 
         _cache.Clear();
+        _cacheBytes = 0;
         _warned.Clear();
     }
 
     public void Dispose() => Clear();
 }
-

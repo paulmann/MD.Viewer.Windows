@@ -404,13 +404,13 @@ internal static partial class Program
                     break;
 
                 case "pdf":
-                    File.WriteAllBytes(output, PdfExporter.ToPdf(document));
+                    File.WriteAllBytes(output, PdfExporter.ToPdf(document, options.AllowRemoteImages));
                     break;
 
                 case "png":
                 {
                     using var renderer = new MarkdownRenderer(theme, 1f);
-                    renderer.Images.AllowRemoteImages = true;
+                    renderer.Images.AllowRemoteImages = options.AllowRemoteImages;
                     renderer.SetDocument(document);
                     float width = (options.ReadingWidth is float w ? w : 720f) + 2f * 56f;
                     using Bitmap bitmap = renderer.RenderToBitmap(width);

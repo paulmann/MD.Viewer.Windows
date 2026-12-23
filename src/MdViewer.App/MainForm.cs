@@ -1036,7 +1036,9 @@ public sealed class MainForm : Form
             return DragDropEffects.None;
         }
 
-        if (sourceHandle != 0 && !TabDrag.IsOwnWindow(sourceHandle))
+        // Every tab drop requires a live window handle owned by this process: a payload with
+        // handle 0 (or a foreign process handle) must not make the window open a chosen path.
+        if (!TabDrag.IsOwnWindow(sourceHandle))
         {
             return DragDropEffects.None;
         }
@@ -1503,8 +1505,9 @@ public sealed class MainForm : Form
             return;
         }
 
-        string baseDirectory = DocumentSource.BaseDirectoryOrUrl(_active.Path);
-        if (!LinkPolicy.TryResolveLocal(url, baseDirectory, out string candidate, out string? blocked))
+        string documentPath = _active.Path;
+        string baseDirectory = DocumentSource.BaseDirectoryOrUrl(documentPath);
+        if (!LinkPolicy.TryResolveLocal(url, baseDirectory, out string candidate, out string? blocked, out bool isNetwork))
         {
             if (blocked is not null)
             {
@@ -1514,15 +1517,57 @@ public sealed class MainForm : Form
             return;
         }
 
+        if (isNetwork)
+        {
+            // A UNC target must be checked before any file-system call: File.Exists on a
+            // network path opens an SMB session and sends NTLM before the user sees a prompt.
+            if (!LinkPolicy.IsNetworkLinkAllowed(documentPath, candidate, out string? networkReason))
+            {
+                Toast(string.Format(L.T("toast.blockedLink"), networkReason ?? "network link"));
+                return;
+            }
+
+            DialogResult network = MessageBox.Show(
+                this,
+                string.Format(L.T("dialog.openNetwork"), candidate),
+                L.T("app.title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (network != DialogResult.Yes)
+            {
+                return;
+            }
+
+            if (!File.Exists(candidate))
+            {
+                Toast(string.Format(L.T("toast.missing"), Path.GetFileName(candidate)));
+                return;
+            }
+
+            OpenLocalLinkTarget(candidate, baseDirectory, networkConfirmed: true);
+            return;
+        }
+
         if (!File.Exists(candidate))
         {
             Toast(string.Format(L.T("toast.missing"), Path.GetFileName(candidate)));
             return;
         }
 
+        OpenLocalLinkTarget(candidate, baseDirectory, networkConfirmed: false);
+    }
+
+    /// <summary>
+    /// Applies the local-link policy after resolution (and, for network targets, after the
+    /// explicit confirmation and existence check). Only documents, images and PDF can be
+    /// opened; every other file type is merely revealed in Explorer and never ShellExecute'd.
+    /// </summary>
+    private void OpenLocalLinkTarget(string candidate, string baseDirectory, bool networkConfirmed)
+    {
         if (LinkPolicy.IsExecutableExtension(candidate))
         {
-            // Never launch an executable from a document, even after a confirmation.
+            // Never launch an executable (or a script/installer/handler file) from a document.
             DialogResult reveal = MessageBox.Show(
                 this,
                 string.Format(L.T("dialog.openExecutable"), Path.GetFileName(candidate)),
@@ -1537,33 +1582,41 @@ public sealed class MainForm : Form
             return;
         }
 
-        bool inside = LinkPolicy.IsInsideDirectory(candidate, baseDirectory);
-        if (inside && LinkPolicy.IsOpenableDocument(candidate))
+        bool document = LinkPolicy.IsDocumentExtension(candidate);
+        bool shellOpen = LinkPolicy.IsShellOpenAllowed(candidate);
+        if (!document && !shellOpen)
         {
-            if (LinkPolicy.IsDocumentExtension(candidate))
+            // Allowlist, not a block list: .search-ms, .settingcontent-ms, .msixbundle,
+            // .html and every other unknown type never reach ShellExecute.
+            DialogResult reveal = MessageBox.Show(
+                this,
+                string.Format(L.T("dialog.openUnsupported"), Path.GetFileName(candidate)),
+                L.T("app.title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (reveal == DialogResult.Yes)
             {
-                OpenFromShell(candidate);
-            }
-            else
-            {
-                OpenExternal(candidate);
+                RevealInExplorer(candidate);
             }
 
             return;
         }
 
-        DialogResult answer = MessageBox.Show(
-            this,
-            string.Format(L.T("dialog.openLocal"), candidate),
-            L.T("app.title"),
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
-        if (answer != DialogResult.Yes)
+        if (!networkConfirmed && !LinkPolicy.IsInsideDirectory(candidate, baseDirectory))
         {
-            return;
+            DialogResult answer = MessageBox.Show(
+                this,
+                string.Format(L.T("dialog.openLocal"), candidate),
+                L.T("app.title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
         }
 
-        if (LinkPolicy.IsDocumentExtension(candidate))
+        if (document)
         {
             OpenFromShell(candidate);
         }
@@ -2522,7 +2575,13 @@ public sealed class MainForm : Form
             }
             else
             {
-                bytes = File.ReadAllBytes(session.Path);
+                long length = new FileInfo(session.Path).Length;
+                if (!FileGuard.CanOpen(session.Path, length))
+                {
+                    throw new InvalidOperationException(L.T("error.tooLarge"));
+                }
+
+                bytes = TextFile.ReadBytes(session.Path);
             }
 
             TextFileContent content = forced is TextEncodingKind kind
@@ -3394,9 +3453,9 @@ public sealed class MainForm : Form
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        if (e.Data is not null && TabDrag.TryRead(e.Data, out _, out _))
+        if (e.Data is not null && TabDrag.TryRead(e.Data, out _, out long sourceHandle))
         {
-            e.Effect = DragDropEffects.Move;
+            e.Effect = TabDrag.IsOwnWindow(sourceHandle) ? DragDropEffects.Move : DragDropEffects.None;
             return;
         }
 

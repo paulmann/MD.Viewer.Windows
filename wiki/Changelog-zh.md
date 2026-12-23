@@ -2,6 +2,15 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.6.3 — 2026-12-23
+
+* **安全审查修复（MDV-001…009）**：UNC 链接在任何 SMB 探测前先检查（本地文档直接拒绝，SMB 文档
+  仅限自身共享，确认对话框先于 `File.Exists`）；ShellExecute 改用图片/PDF 白名单；重定向与图片
+  固定已验证的 DNS 地址（防止 rebinding），解析缓存带 TTL 且失败时按私有处理；图片缓存改为有界
+  LRU（降采样与 SHA-256 data-URI 键）；仅 PNG/JPEG/GIF/WebP 签名进入 GDI+；无窗口导出需
+  `--allow-remote-images`；标签拖放需要本进程的有效 HWND；每次排版远程图片有 10 秒预算；重新加载
+  遵守 64 MB 上限。检查数 322 → 339。
+
 ## 1.6.2 — 2026-12-23
 
 * **外部图片许可**：外部 http/https 图片默认被阻止；若打开的文档使用外部图片，会在文档上方显示

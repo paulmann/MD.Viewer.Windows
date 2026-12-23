@@ -70,6 +70,9 @@ public sealed class LaunchOptions
     /// <summary>Overwrite an existing output file (export, screenshots, icon/dialog captures).</summary>
     public bool Force { get; set; }
 
+    /// <summary>Let headless exports fetch external http/https images (off by default).</summary>
+    public bool AllowRemoteImages { get; set; }
+
     public bool ResetSettings { get; set; }
 
     public bool Help { get; set; }
@@ -344,6 +347,10 @@ public sealed class LaunchOptions
                     options.Force = true;
                     break;
 
+                case "--allow-remote-images":
+                    options.AllowRemoteImages = true;
+                    break;
+
                 case "--reset-settings":
                     options.ResetSettings = true;
                     break;
@@ -508,6 +515,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --export <html|text|png|pdf|md> export instead of showing a window");
         sb.AppendLine("  --out <file>                   export target (default: next to the source)");
         sb.AppendLine("  --force                        overwrite an existing output file");
+        sb.AppendLine("  --allow-remote-images          let headless exports load external http(s) images");
         sb.AppendLine("  --print                        open the print dialog");
         sb.AppendLine();
         sb.AppendLine("OTHER");

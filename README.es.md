@@ -78,7 +78,7 @@ paquetes NuGet (`dotnet list package` vacío). `AllowUnsafeBlocks` está elimina
 `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 322 comprobaciones
+pwsh -File build/build.ps1 -Task test      # 339 comprobaciones
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

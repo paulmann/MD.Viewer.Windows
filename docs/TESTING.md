@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-322 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+339 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -16,7 +16,7 @@ framework dependency.
 | `math coverage` | 5 | 110 KaTeX/MathJax formulas (~900 commands) parse into a box with no fallback node, symbols resolve to glyphs, unknown commands still degrade |
 | `theme` | 25 | WCAG contrast for every palette pair that carries text, both themes, plus registry detection |
 | `start-up defaults`, `theme gesture` | 7 | Rendered start-up, remember-mode switch, `--mode` precedence, one-click theme flip |
-| `view width`, `tabs`, `dragged tabs`, `menu placement` | 17 | 100/75/50 % narrowing, persisted choice, two documents in tabs, tab payload across processes, drop effects, menu geometry |
+| `view width`, `tabs`, `dragged tabs`, `menu placement` | 21 | 100/75/50 % narrowing, persisted choice, two documents in tabs, tab payload across processes, drop effects (including a live own-window HWND and rejection of a zero-handle payload), menu geometry |
 | `diagrams` + `mermaid:*` | 17 | Flowchart and six more diagram types, shapes, labels, dispatch, fallbacks |
 | `editor` | 4 | Insert/replace/selection, find hits, caret coordinates |
 | `extras` | 19 | Emphasis corners, reference links, definition lists, typography, line breaks, glossary, images |
@@ -55,6 +55,14 @@ framework dependency.
 | `url documents` | 2 | MainForm opens a redirected URL, decodes a windows-1251 response via charset |
 | `export guard` | 1 | `--export` from a URL does not compare paths and still enforces `--force` |
 | `source security` | 17 | Credentials/empty-host/over-long URLs rejected; localhost `file:` URIs normalized; URL file names sanitized (device names, length, traversal); private-host classification and DNS resolution; UNC share roots; redirect validation (scheme, credentials, downgrade, loop); external images blocked until allowed; `DocumentImages` detection; MainForm "Allow external images" prompt and consent; private-host image block and redirect block; cross-share SMB image block; per-layout image budget; exported HTML drops UNC/protocol-relative URLs; over-long charset ignored |
+| `review link network policy` | 3 | Network flag on resolved targets; local documents refuse UNC links before any probe; SMB documents may link only within their own share |
+| `review shell allowlist` | 2 | Only images/PDF pass `IsShellOpenAllowed`; dangerous handler/installer extensions are on the block list |
+| `review dns and address policy` | 2 | IPv4-compatible/NAT64/reserved ranges are private; bounded TTL resolver cache; unresolvable hosts fail closed |
+| `review image cache hardening` | 4 | Image signatures limited to PNG/JPEG/GIF/WebP; unsupported formats refused before decode; bounded LRU cache; content-addressed data-URI keys |
+| `review remote time budget` | 1 | A layout stops fetching remote images once the 10 s time budget is spent |
+| `review reload size limit` | 2 | `TextFile` refuses files over 64 MB; F5 reload refuses a file that grew beyond the limit |
+| `review export url filter` | 1 | Mixed-slash and UNC URLs are dropped from exported HTML |
+| `review cli remote images` | 1 | `--allow-remote-images` is off by default, parsed and documented |
 | `ui layout` | 4 | Toolbar controls never overlap (760/820/1024/1280 px), File-menu button is the leftmost first button, language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift

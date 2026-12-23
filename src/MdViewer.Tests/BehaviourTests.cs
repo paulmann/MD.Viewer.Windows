@@ -213,11 +213,22 @@ public static class BehaviourTests
         Harness.Test("a tab dropped from another window becomes a tab here", () =>
         {
             string file = WriteTemp("# Dropped\n\ntext\n");
+            using MainForm source = CreateForm(_ => { });
             using MainForm form = CreateForm(_ => { });
-            DragDropEffects effect = form.HandleTabDrop(file, sourceHandle: 0);
+            DragDropEffects effect = form.HandleTabDrop(file, source.Handle.ToInt64());
 
             Harness.Equal(DragDropEffects.Move, effect, "effect");
             Harness.Equal(1, form.TabCount, "one tab");
+        });
+
+        Harness.Test("a tab payload without a live source window is refused", () =>
+        {
+            string file = WriteTemp("# No handle\n");
+            using MainForm form = CreateForm(_ => { });
+            DragDropEffects effect = form.HandleTabDrop(file, sourceHandle: 0);
+
+            Harness.Equal(DragDropEffects.None, effect, "zero handle refused");
+            Harness.Equal(0, form.TabCount, "no tab opened");
         });
 
         Harness.Test("dropping a tab back on its own window changes nothing", () =>

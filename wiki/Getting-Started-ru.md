@@ -2,7 +2,7 @@
 
 ## Установка
 
-Запустите `MD.Viewer-1.6.2-setup.exe`: установка в `C:\Program Files\Deynekin\MD.Viewer`, запись в
+Запустите `MD.Viewer-1.6.3-setup.exe`: установка в `C:\Program Files\Deynekin\MD.Viewer`, запись в
 «Установленные приложения», ярлыки и ассоциация `.md`. Тихие ключи — в `docs/INSTALLER.md`.
 
 **Портативно:** `mdview.exe` можно положить куда угодно — рантайм .NET встроен. Флаг `--portable`

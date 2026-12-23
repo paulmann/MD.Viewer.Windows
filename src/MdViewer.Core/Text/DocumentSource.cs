@@ -23,7 +23,13 @@ public static class DocumentSource
     public const int MaxUrlLength = 8192;
     public const int MaxFileNameLength = 120;
 
-    private static readonly ConcurrentDictionary<string, bool> ResolvedPrivateHosts = new(StringComparer.OrdinalIgnoreCase);
+    private const int HostCacheMaxEntries = 256;
+    private const int HostLookupTimeoutSeconds = 2;
+
+    private static readonly ConcurrentDictionary<string, HostResolution> ResolvedHosts = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan HostCacheTtl = TimeSpan.FromSeconds(30);
+
+    private readonly record struct HostResolution(IPAddress[] Addresses, DateTime ExpiresUtc);
 
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -329,14 +335,19 @@ public static class DocumentSource
     /// well-known local-only suffix. Used to keep automatic image loads from probing the local
     /// network on behalf of an untrusted document.
     /// </summary>
-    public static bool IsPrivateHost(string? host)
+    private static string NormalizeHost(string? host)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
-            return true;
+            return string.Empty;
         }
 
-        string value = host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+        return host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+    }
+
+    public static bool IsPrivateHost(string? host)
+    {
+        string value = NormalizeHost(host);
         if (value.Length == 0)
         {
             return true;
@@ -382,6 +393,7 @@ public static class DocumentSource
                 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
                 || (b[0] == 192 && b[1] == 168)
                 || (b[0] == 192 && b[1] == 0 && b[2] == 0)
+                || (b[0] == 192 && b[1] == 0 && b[2] == 2)
                 || (b[0] == 198 && (b[1] == 18 || b[1] == 19))
                 || (b[0] == 198 && b[1] == 51 && b[2] == 100)
                 || (b[0] == 203 && b[1] == 0 && b[2] == 113)
@@ -394,57 +406,136 @@ public static class DocumentSource
             bool linkLocal = v6[0] == 0xFE && (v6[1] & 0xC0) == 0x80;
             bool siteLocal = v6[0] == 0xFE && (v6[1] & 0xC0) == 0xC0;
             bool uniqueLocal = (v6[0] & 0xFE) == 0xFC;
-            return linkLocal || siteLocal || uniqueLocal || v6[0] == 0xFF || address.Equals(IPAddress.IPv6Loopback);
+            if (linkLocal || siteLocal || uniqueLocal || v6[0] == 0xFF
+                || address.Equals(IPAddress.IPv6Loopback) || address.Equals(IPAddress.IPv6Any))
+            {
+                return true;
+            }
+
+            bool zeroPrefix = true;
+            for (int i = 0; i < 12; i++)
+            {
+                if (v6[i] != 0)
+                {
+                    zeroPrefix = false;
+                    break;
+                }
+            }
+
+            if (zeroPrefix)
+            {
+                // IPv4-compatible ::a.b.c.d addresses are interpreted as their embedded IPv4.
+                return IsPrivateAddress(new IPAddress(v6[12..16]));
+            }
+
+            // NAT64 64:ff9b::/96 carries an IPv4 address in the last 32 bits.
+            if (v6[0] == 0x00 && v6[1] == 0x64 && v6[2] == 0xFF && v6[3] == 0x9B)
+            {
+                bool natPrefix = true;
+                for (int i = 4; i < 12; i++)
+                {
+                    if (v6[i] != 0)
+                    {
+                        natPrefix = false;
+                        break;
+                    }
+                }
+
+                if (natPrefix)
+                {
+                    return IsPrivateAddress(new IPAddress(v6[12..16]));
+                }
+            }
+
+            return false;
         }
 
         return true;
     }
 
     /// <summary>
-    /// Resolves a host name and checks whether any returned address is private. Results are cached
-    /// per host. A timeout or resolver failure is treated as "not private"; the fetch itself will
-    /// fail separately, while literal/local names are already covered by <see cref="IsPrivateHost"/>.
+    /// Resolves a host name to addresses using a bounded, short-lived cache. Literal addresses
+    /// (including IPv6 forms) are returned directly. Returns false on an empty or failed lookup.
     /// </summary>
-    public static bool ResolvesToPrivateHost(string? host)
+    public static bool TryResolveHostAddresses(string? host, out IPAddress[] addresses, TimeSpan? timeout = null)
     {
-        if (string.IsNullOrWhiteSpace(host))
+        addresses = [];
+        string value = NormalizeHost(host);
+        if (value.Length == 0)
         {
+            return false;
+        }
+
+        if (IPAddress.TryParse(value, out IPAddress? literal))
+        {
+            addresses = [literal];
             return true;
         }
 
-        string value = host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+        DateTime now = DateTime.UtcNow;
+        if (ResolvedHosts.TryGetValue(value, out HostResolution cached) && cached.ExpiresUtc > now)
+        {
+            addresses = cached.Addresses;
+            return true;
+        }
+
+        try
+        {
+            Task<IPAddress[]> lookup = Dns.GetHostAddressesAsync(value);
+            TimeSpan wait = timeout ?? TimeSpan.FromSeconds(HostLookupTimeoutSeconds);
+            if (!lookup.Wait(wait))
+            {
+                return false;
+            }
+
+            IPAddress[] resolved = lookup.Result;
+            if (resolved.Length == 0)
+            {
+                return false;
+            }
+
+            if (ResolvedHosts.Count >= HostCacheMaxEntries)
+            {
+                ResolvedHosts.Clear();
+            }
+
+            ResolvedHosts[value] = new HostResolution(resolved, now.Add(HostCacheTtl));
+            addresses = resolved;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Test hook: forget cached host lookups.</summary>
+    public static void ClearHostCache() => ResolvedHosts.Clear();
+
+    /// <summary>
+    /// True when a host name is private locally or resolves to any private address. Resolution
+    /// failures fail closed (treated as private) so a name that cannot be verified is never
+    /// assumed to be public.
+    /// </summary>
+    public static bool ResolvesToPrivateHost(string? host)
+    {
+        string value = NormalizeHost(host);
         if (value.Length == 0)
         {
             return true;
         }
 
-        if (IPAddress.TryParse(value, out _))
+        if (IsPrivateHost(value))
         {
-            return IsPrivateHost(value);
+            return true;
         }
 
-        if (ResolvedPrivateHosts.TryGetValue(value, out bool cached))
+        if (!TryResolveHostAddresses(value, out IPAddress[] addresses))
         {
-            return cached;
+            return true;
         }
 
-        bool result = false;
-        try
-        {
-            Task<IPAddress[]> lookup = Dns.GetHostAddressesAsync(value);
-            if (lookup.Wait(TimeSpan.FromSeconds(2)))
-            {
-                IPAddress[] addresses = lookup.Result;
-                result = addresses.Length > 0 && addresses.Any(IsPrivateAddress);
-                ResolvedPrivateHosts[value] = result;
-            }
-        }
-        catch
-        {
-            // resolution errors leave the decision to the actual fetch
-        }
-
-        return result;
+        return addresses.Any(IsPrivateAddress);
     }
 
     /// <summary>Returns /server/share for a UNC path (forward or backslash form).</summary>

@@ -34,9 +34,9 @@ changes it for the screen, the printer and the exporter at the same time.
 | `PlainTextExporter` | Structure-preserving plain text (copy, export) |
 | `CfHtml` | Windows "HTML Format" clipboard header/offsets (full document and fragment) |
 | `TextFile` | Byte-level detection (BOM, HTTP charset hint, strict UTF-8, Windows-1251), encode and atomic save |
-| `DocumentSource` | Source addressing: local file, SMB/UNC path or http/https URL; normalisation, display name/location, relative reference resolution |
+| `DocumentSource` | Source addressing: local file, SMB/UNC path or http/https URL; normalisation, display name/location, relative reference resolution, private-address classification, bounded 30 s host-resolution cache (fail-closed) |
 | `DocumentImages` | AST walk that detects external (http/https) image references so the window can ask before loading them |
-| `WebFetch` | Bounded http/https GET: 5 redirects, system proxy, no cookies, 64 MB cap, timeout, charset and final URL |
+| `WebFetch` | Bounded http/https GET: 5 redirects, system proxy, no cookies, 64 MB cap, timeout, charset and final URL; every hop resolves once, validates all addresses and pins the socket to the checked IP (no DNS rebinding) |
 | `PathGuard` | Classifies network paths (UNC / file URI host) and refuses device namespaces (`\\.\`, `\\?\`) |
 | `DocumentStatistics` | Words, characters, lines, headings/code/images, reading time from the AST |
 
@@ -52,7 +52,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `BlockLayout` subclasses | Text, heading, code, table, list, quote, alert, image, diagram, footnotes, TOC… |
 | `PaintContext` | Cached brushes/pens, run painting, rounded paths |
 | `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit) |
-| `ImageCache` | Loads local/SMB/data/http(s) images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; a local document's absolute UNC image stays blocked |
+| `ImageCache` | Loads local/SMB/data/http(s) images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; PNG/JPEG/GIF/WebP signature allowlist, bounded LRU cache (32 entries / 96 MB) with downscaling above 16 MP, SHA-256 data-URI keys, 10 s per-layout remote budget; a local document's absolute UNC image stays blocked |
 | `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images |
 
 ### `MdViewer.App` — shell
@@ -65,7 +65,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |
 | `CommandPalette.cs` | `Ctrl+K` filterable list of commands, headings and recent files |
-| `LinkPolicy` | Link classification: http/https/mailto/ftp, local/SMB documents, viewable types, executables, device paths, confirmation, blocked |
+| `LinkPolicy` | Link classification: http/https/mailto/ftp, local/SMB documents, network-target policy (local documents refuse UNC; SMB documents stay on their share; confirmation precedes `File.Exists`), viewable types, ShellExecute image/PDF allowlist, executables, device paths |
 | `ClipboardSupport` / `RecentFiles` | CF_HTML clipboard delivery and the persisted recent-file list |
 | `FileGuard` / `OutputGuard` | 64 MB open limit + binary sniff; CLI/GUI output overwrite protection and `--force` |
 | `NavigationHistory` / `ExternalEditor` | Back/forward stack (depth 100) and external editor command launch |

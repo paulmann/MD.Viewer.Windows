@@ -41,6 +41,7 @@ http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a t
 | `--export <html\|text\|png\|pdf\|md>` | Export and exit, without opening a window (`pdf` renders pages through the layout engine into a minimal PDF 1.4 writer); the source may be an http/https URL |
 | `--out <file>` | Export target; defaults to the source name with a new extension (a URL's file name in the current directory) |
 | `--force` | Overwrite an existing output file (without it `--export` exits with code 3) |
+| `--allow-remote-images` | Let headless `--export png`/`pdf` load external http(s) images (off by default; the interactive window asks per document) |
 | `--print` | Open the print dialog with the document rendered |
 | `--screenshot <file>` | Show the window, capture the client area, exit (development) |
 | `--screenshot-delay <ms>` | Wait before capturing (default 700) |
@@ -72,9 +73,12 @@ target without `--force` (exit code 3); the same guard applies to `--screenshot`
 `--about-shot` and `--prefs-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
 UTF-16 BE), an HTTP `Content-Type charset` hint for URL sources (BOM wins), strict UTF-8, then
 Windows-1251. `--export md` writes the decoded source text as UTF-8. URL fetches use the system
-proxy, send no cookies, stop at 64 MB and validate every redirect (http/https + host only, no
-credentials, at most 5 hops, no https → http downgrade, no public → private-network redirect).
-URLs with embedded credentials (`user:pass@`) or over 8 192 characters are rejected.
+proxy, send no cookies, stop at 64 MB, validate every redirect (http/https + host only, no
+credentials, at most 5 hops, no https → http downgrade, no public → private-network redirect) and
+resolve each hop once to a validated, pinned address (no DNS rebinding). URLs with embedded
+credentials (`user:pass@`) or over 8 192 characters are rejected. Headless `png`/`pdf` exports do
+not load external images unless `--allow-remote-images` is passed; the per-layout limits (24
+requests, 10 s total, 8 s per request, 64 MB / 100 MP / 32 000 px per image) still apply.
 
 ## Exit codes
 

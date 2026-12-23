@@ -2,7 +2,7 @@
 
 ## इंस्टॉलेशन
 
-`MD.Viewer-1.6.2-setup.exe` चलाएँ: `C:\Program Files\Deynekin\MD.Viewer` में इंस्टॉल, शॉर्टकट और `.md`
+`MD.Viewer-1.6.3-setup.exe` चलाएँ: `C:\Program Files\Deynekin\MD.Viewer` में इंस्टॉल, शॉर्टकट और `.md`
 एसोसिएशन (विवरण `docs/INSTALLER.md`)। **पोर्टेबल:** `mdview.exe` कहीं भी रखें; .NET रनटाइम अंदर
 है। `--portable` या exe के पास `mdview.portable` मार्कर फ़ाइल से `settings.json` वहीं रहता है।
 

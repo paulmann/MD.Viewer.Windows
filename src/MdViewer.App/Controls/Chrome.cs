@@ -575,8 +575,11 @@ public sealed class TabStrip : ChromeControl
 
     private static void PreviewDrop(DragEventArgs e)
     {
-        // The final effect is decided in OnDragDrop, once the source is known.
-        e.Effect = TabDrag.TryRead(e.Data, out _, out _) ? DragDropEffects.Move : DragDropEffects.None;
+        // The final effect is decided in OnDragDrop, once the source is known; a payload
+        // with no live own-process window handle is refused already during the drag.
+        e.Effect = TabDrag.TryRead(e.Data, out _, out long source) && TabDrag.IsOwnWindow(source)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
     }
 
     protected override void OnDragDrop(DragEventArgs e)

@@ -3,6 +3,18 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.3 — 2026-12-23
+
+* **Correcciones de la revisión de seguridad (MDV-001…009)**: los enlaces UNC se comprueban antes de
+  cualquier sondeo SMB (los documentos locales los rechazan, los documentos SMB permanecen en su
+  recurso compartido y la confirmación precede a `File.Exists`); ShellExecute usa una lista blanca
+  de imágenes/PDF; redirecciones e imágenes fijan la IP validada (sin rebinding), la caché del
+  resolutor tiene TTL y falla cerrada; la caché de imágenes es un LRU acotado con reducción de
+  escala y claves SHA-256 para data-URI; solo las firmas PNG/JPEG/GIF/WebP llegan a GDI+; la
+  exportación headless requiere `--allow-remote-images`; soltar pestañas exige un HWND propio vivo;
+  las imágenes remotas tienen 10 s por composición; recargar respeta el límite de 64 MB.
+  322 → 339 comprobaciones.
+
 ## 1.6.2 — 2026-12-23
 
 * **Consentimiento para imágenes externas**: las imágenes http/https externas están bloqueadas por

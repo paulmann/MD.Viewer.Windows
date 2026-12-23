@@ -35,7 +35,39 @@ public static class TextFile
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    public static TextFileContent Read(string path) => Decode(File.ReadAllBytes(path));
+    public const long MaxReadBytes = WebFetch.MaxDocumentBytes;
+
+    /// <summary>
+    /// Reads a file with the document size cap enforced on the stream itself (a file that grows
+    /// after a length check cannot slip past the limit). Throws <see cref="InvalidDataException"/>
+    /// when the content exceeds <see cref="MaxReadBytes"/>.
+    /// </summary>
+    public static byte[] ReadBytes(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length > MaxReadBytes)
+        {
+            throw new InvalidDataException("file is too large");
+        }
+
+        using var memory = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue));
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (memory.Length + read > MaxReadBytes)
+            {
+                throw new InvalidDataException("file is too large");
+            }
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return memory.ToArray();
+    }
+
+    /// <summary>Reads and decodes a file under the document size cap.</summary>
+    public static TextFileContent Read(string path) => Decode(ReadBytes(path));
 
     /// <summary>
     /// Decodes bytes using BOM, an optional HTTP charset hint, strict UTF-8 and finally a

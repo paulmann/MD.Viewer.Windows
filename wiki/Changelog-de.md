@@ -3,6 +3,17 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.3 — 2026-12-23
+
+* **Fixes aus dem Sicherheitsreview (MDV-001…009)**: UNC-Links werden vor jeder SMB-Anfrage geprüft
+  (lokale Dokumente lehnen sie ab, SMB-Dokumente bleiben auf ihrer Freigabe, Bestätigung vor
+  `File.Exists`); ShellExecute nutzt eine Bild/PDF-Allowlist; Weiterleitungen und Bilder binden die
+  geprüfte DNS-Adresse (kein Rebinding), der Resolver-Cache hat TTL und schlägt geschlossen fehl; der
+  Bild-Cache ist ein begrenzter LRU mit Skalierung und SHA-256-Data-URI-Schlüsseln; nur
+  PNG/JPEG/GIF/WebP-Signaturen erreichen GDI+; Headless-Exporte brauchen `--allow-remote-images`;
+  Tab-Drops brauchen ein lebendes eigenes HWND; Remote-Bilder haben 10 s Budget pro Layout;
+  Neuladen hält das 64-MB-Limit ein. 322 → 339 Prüfungen.
+
 ## 1.6.2 — 2026-12-23
 
 * **Zustimmung für externe Bilder**: externe http/https-Bilder sind standardmäßig blockiert; nutzt

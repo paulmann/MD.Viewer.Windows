@@ -4,6 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.3] — 2026-12-23
+
+### Security
+
+- **Security review fixes (MDV-001 … MDV-009)**:
+  - **MDV-001 (medium)**: clicking a UNC or `file://server/share` link in a local document no
+    longer triggers an SMB connection and NTLM authentication before confirmation.
+    `LinkPolicy.TryResolveLocal` reports network targets; a local document refuses network links
+    outright, an SMB document may link only inside its own share, and `File.Exists` is postponed
+    until after an explicit confirmation dialog for network targets.
+  - **MDV-002 (low)**: ShellExecute is restricted by an allowlist — only images (`.png`, `.jpg`,
+    `.jpeg`, `.gif`, `.webp`) and `.pdf`; documents open in the viewer and every other type
+    (`.search-ms`, `.settingcontent-ms`, `.msixbundle`, `.appinstaller`, `.html`, …) is only
+    revealed in Explorer. The dangerous-extension block list was extended with the missing handlers.
+  - **MDV-003 (low)**: `WebFetch` resolves each hop once, validates all returned addresses and
+    pins the socket to the checked IP through `SocketsHttpHandler.ConnectCallback` (DNS
+    rebinding/TOCTOU closed). Host caching has a 30 s TTL and a 256-entry cap, resolution failures
+    fail closed, IPv4-compatible IPv6/NAT64/TEST-NET addresses are classified as private, and the
+    same-host private-image exemption applies only to documents served from a private host.
+  - **MDV-004 (low)**: `ImageCache` is a bounded LRU cache (32 entries / 96 MB instead of growing
+    for the whole session); images above 16 MP are downscaled for display while source dimensions
+    stay in layout; data-URI cache keys use SHA-256 instead of length + `GetHashCode`.
+  - **MDV-005 (info)**: image decoding accepts only PNG, JPEG, GIF and WebP signatures before GDI+
+    parses the bytes; WMF/EMF/TIFF/BMP inputs are refused.
+  - **MDV-006 (info)**: headless `--export png`/`pdf` no longer load external images by default;
+    the new `--allow-remote-images` switch enables them explicitly.
+  - **MDV-007 (info)**: a tab drop requires a live window handle owned by this process — payloads
+    with handle 0 or a foreign handle are refused (including the text fallback).
+  - **MDV-008 (info)**: remote image requests share a per-layout time budget (10 s, each request
+    capped at the remaining time and 8 s).
+  - **MDV-009 (info)**: F5/watch reload and `TextFile.Read` enforce the 64 MB cap on the stream; a
+    file that grew after opening is refused instead of read into memory.
+- **Additional hardening**: `HtmlExporter` drops mixed-slash UNC variants (`/\server`, `\/server`)
+  and trims/control-checks URLs; `LinkPolicy.IsAllowedWebUrl` bounds all web-link schemes to
+  8 192 characters; `ImageCache` enforces the byte cap while streaming local image files.
+
+### Added
+
+- `--allow-remote-images` command-line switch for headless exports (`--help`, `docs/CLI.md`).
+- Interface strings `dialog.openNetwork` and `dialog.openUnsupported` (English and Russian; other
+  languages fall back to English).
+
+### Changed
+
+- Tests: 322 → 339 checks; the new `review …` suites cover MDV-001…009, export URL filtering and
+  the CLI switch; `dragged tabs` now checks another-window drag with a live HWND and rejects a
+  zero-handle payload.
+
 ## [1.6.2] — 2026-12-23
 
 ### Added

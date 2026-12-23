@@ -4,6 +4,16 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.6.3 — 2026-12-23
+
+* **Security review fixes (MDV-001…009)**: UNC links are checked before any SMB probe (local
+  documents refuse them, SMB documents stay on their share, confirmation precedes `File.Exists`);
+  ShellExecute uses an image/PDF allowlist; redirects and images pin the validated DNS address
+  (no rebinding), resolver cache has TTL and fails closed; image cache is a bounded LRU with
+  downscaling and SHA-256 data-URI keys; only PNG/JPEG/GIF/WebP signatures reach GDI+; headless
+  exports need `--allow-remote-images`; tab drops need a live own-process HWND; remote images have
+  a 10 s per-layout budget; reloads enforce the 64 MB cap. 322 → 339 checks.
+
 ## 1.6.2 — 2026-12-23
 
 * **External images consent**: external http/https images are blocked by default; when the open

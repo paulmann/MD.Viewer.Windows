@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 
 namespace MdViewer.Core.Text;
 
@@ -9,7 +10,10 @@ public sealed record WebFetchResult(byte[] Bytes, Uri FinalUri, string? Charset)
 /// <summary>
 /// Minimal http/https fetcher for documents and images. It follows a bounded number of
 /// redirects, decompresses gzip/deflate/brotli, sends no cookies, trusts the system proxy,
-/// validates TLS normally and stops reading once the caller's byte cap is exceeded.
+/// validates TLS normally and stops reading once the caller's byte cap is exceeded. Every
+/// hop resolves its host once, validates all returned addresses and connects the socket to
+/// that pinned address so a later DNS answer cannot redirect the connection to a private
+/// host (DNS rebinding/TOCTOU).
 /// </summary>
 public static class WebFetch
 {
@@ -17,25 +21,7 @@ public static class WebFetch
     public const int MaxRedirects = 5;
     public const int MaxDocumentBytes = 64 * 1024 * 1024;
 
-    private static readonly HttpClient Client = CreateClient();
-
-    private static HttpClient CreateClient()
-    {
-        var handler = new SocketsHttpHandler
-        {
-            // Redirects are followed manually so every hop is validated (scheme, host,
-            // credentials, no https -> http downgrade) and counted.
-            AllowAutoRedirect = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(8),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        };
-
-        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MDViewer/1.6 (+https://github.com/paulmann/MD.Viewer.Windows)");
-        return client;
-    }
+    private const string UserAgent = "MDViewer/1.6 (+https://github.com/paulmann/MD.Viewer.Windows)";
 
     /// <summary>
     /// Validates one redirect hop: only http/https targets with a host and without embedded
@@ -100,13 +86,16 @@ public static class WebFetch
     /// Downloads an http(s) resource synchronously, refusing more than <paramref name="maxBytes"/>.
     /// <paramref name="redirectPolicy"/> may reject individual redirect targets (for example the
     /// image loader's private-network policy); additionally, a public start URL never redirects to
-    /// a private/loopback host.
+    /// a private/loopback host. <paramref name="allowPrivateAddresses"/> decides per request
+    /// whether a host resolving to a private address may be connected to; when omitted, only a
+    /// start URL that is itself private may use private addresses.
     /// </summary>
     public static WebFetchResult Fetch(
         string url,
         int maxBytes,
         TimeSpan? timeout = null,
-        Func<Uri, bool>? redirectPolicy = null)
+        Func<Uri, bool>? redirectPolicy = null,
+        Func<Uri, bool>? allowPrivateAddresses = null)
     {
         if (!DocumentSource.IsWebUrl(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? uri))
         {
@@ -116,7 +105,7 @@ public static class WebFetch
         using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(DefaultTimeoutSeconds));
         try
         {
-            return FetchAsync(uri, maxBytes, redirectPolicy, cts.Token).GetAwaiter().GetResult();
+            return FetchAsync(uri, maxBytes, redirectPolicy, allowPrivateAddresses, cts.Token).GetAwaiter().GetResult();
         }
         catch (OperationCanceledException)
         {
@@ -128,6 +117,7 @@ public static class WebFetch
         Uri uri,
         int maxBytes,
         Func<Uri, bool>? redirectPolicy,
+        Func<Uri, bool>? allowPrivateAddresses,
         CancellationToken token)
     {
         Uri start = new(DocumentSource.NormalizeWebUri(uri), UriKind.Absolute);
@@ -137,8 +127,17 @@ public static class WebFetch
 
         while (true)
         {
+            bool privateAllowed = allowPrivateAddresses is not null
+                ? allowPrivateAddresses(current)
+                : (startPrivate ??= StartAllowsPrivate(start));
+
+            IPAddress pinned = await ResolvePinnedAddressAsync(current, privateAllowed, token).ConfigureAwait(false);
+
+            using var handler = CreateHandler(pinned, current.DnsSafeHost);
+            using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
-            using HttpResponseMessage response = await Client
+            using HttpResponseMessage response = await client
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
                 .ConfigureAwait(false);
 
@@ -159,7 +158,7 @@ public static class WebFetch
                     throw new InvalidOperationException("redirect to a blocked address");
                 }
 
-                startPrivate ??= DocumentSource.IsPrivateHost(start.Host) || DocumentSource.ResolvesToPrivateHost(start.Host);
+                startPrivate ??= StartAllowsPrivate(start);
                 if (!startPrivate.Value
                     && (DocumentSource.IsPrivateHost(next.Host) || DocumentSource.ResolvesToPrivateHost(next.Host)))
                 {
@@ -204,6 +203,101 @@ public static class WebFetch
 
             return new WebFetchResult(buffer.ToArray(), current, charset);
         }
+    }
+
+    /// <summary>
+    /// Whether the start URL itself is local/private. A resolution failure is not treated as
+    /// private here (the initial pinned lookup fails separately); this keeps a public start URL
+    /// public-only for redirect validation.
+    /// </summary>
+    private static bool StartAllowsPrivate(Uri start)
+    {
+        if (DocumentSource.IsPrivateHost(start.Host))
+        {
+            return true;
+        }
+
+        return DocumentSource.TryResolveHostAddresses(start.Host, out IPAddress[] addresses)
+            && addresses.Any(DocumentSource.IsPrivateAddress);
+    }
+
+    /// <summary>
+    /// Resolves the request host once, validates every returned address and returns the address
+    /// the socket must connect to. The handler's ConnectCallback uses this exact address, so a
+    /// second DNS answer cannot move the connection to another (private) target.
+    /// </summary>
+    private static async Task<IPAddress> ResolvePinnedAddressAsync(Uri uri, bool allowPrivate, CancellationToken token)
+    {
+        string host = uri.DnsSafeHost;
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            host = uri.Host.Trim('[', ']');
+        }
+
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out IPAddress? literal))
+        {
+            addresses = [literal];
+        }
+        else
+        {
+            addresses = await Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false);
+        }
+
+        if (addresses.Length == 0)
+        {
+            throw new InvalidOperationException("host did not resolve");
+        }
+
+        if (!allowPrivate && addresses.Any(DocumentSource.IsPrivateAddress))
+        {
+            throw new InvalidOperationException("address resolves to a private network");
+        }
+
+        return addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? addresses[0];
+    }
+
+    private static SocketsHttpHandler CreateHandler(IPAddress pinned, string host)
+    {
+        return new SocketsHttpHandler
+        {
+            // Redirects are followed manually so every hop is validated (scheme, host,
+            // credentials, no https -> http downgrade), resolved and counted.
+            AllowAutoRedirect = false,
+            AutomaticDecompression = DecompressionMethods.All,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(8),
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                bool direct = string.Equals(context.DnsEndPoint.Host, host, StringComparison.OrdinalIgnoreCase);
+                Socket socket = direct
+                    ? new Socket(pinned.AddressFamily, SocketType.Stream, ProtocolType.Tcp)
+                    : new Socket(SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    socket.NoDelay = true;
+                    if (direct)
+                    {
+                        await socket
+                            .ConnectAsync(new IPEndPoint(pinned, context.DnsEndPoint.Port), cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        // A system proxy endpoint is resolved normally; the target host was
+                        // validated before the request and the proxy performs its own resolution.
+                        await socket.ConnectAsync(context.DnsEndPoint, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+        };
     }
 
     private static bool IsRedirect(HttpStatusCode status) =>

@@ -14,7 +14,7 @@
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # कंपाइल
-pwsh -File build/build.ps1 -Task test       # 322 जाँचें
+pwsh -File build/build.ps1 -Task test       # 339 जाँचें
 pwsh -File build/build.ps1 -Task publish    # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum   # SHA-256 दोबारा बनाएँ
 pwsh -File build/build.ps1 -Task installer  # Inno Setup + checksums

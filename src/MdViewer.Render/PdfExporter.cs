@@ -23,13 +23,13 @@ public static class PdfExporter
     private const int PageHeightPx = 1123;
     private const int MarginPx = 56;
 
-    public static byte[] ToPdf(MarkdownDocument document)
+    public static byte[] ToPdf(MarkdownDocument document, bool allowRemoteImages = true)
     {
         ArgumentNullException.ThrowIfNull(document);
         var pages = new List<byte[]>();
         using (var renderer = new MarkdownRenderer(ThemeCatalog.Light.WithScale(1f), 1f))
         {
-            renderer.Images.AllowRemoteImages = true;
+            renderer.Images.AllowRemoteImages = allowRemoteImages;
             renderer.SetDocument(document);
             float contentWidth = PageWidthPx - 2f * MarginPx;
             DocumentLayout? layout = renderer.EnsureLayout(contentWidth);
