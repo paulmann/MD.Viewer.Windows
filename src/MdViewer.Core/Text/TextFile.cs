@@ -90,6 +90,11 @@ public static class TextFile
         }
 
         string name = charset.Trim().Trim('"').ToLowerInvariant();
+        if (name.Length > 64 || name.Any(c => c < 0x20 || c > 0x7E))
+        {
+            return false;
+        }
+
         switch (name)
         {
             case "utf-8" or "utf8" or "us-ascii" or "ascii":

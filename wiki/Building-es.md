@@ -13,7 +13,7 @@ Cero dependencias, sin paquetes NuGet ni binarios: `dotnet list package` debe qu
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # compilar
-pwsh -File build/build.ps1 -Task test       # 305 comprobaciones
+pwsh -File build/build.ps1 -Task test       # 319 comprobaciones
 pwsh -File build/build.ps1 -Task publish    # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum   # SHA-256 de los artefactos
 pwsh -File build/build.ps1 -Task installer  # Inno Setup + checksums

@@ -4,6 +4,16 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.6.1 — 2026-12-23
+
+* **Security (source layer)**: URLs with credentials, empty hosts or over 8 192 chars are rejected;
+  redirects are validated hop by hop (http/https + host only, max 5, no https → http downgrade, no
+  public → private transition); remote images on loopback/private/link-local hosts are blocked
+  unless the document is on the same host, https documents cannot load http images, SMB images must
+  stay on the document's share, and remote requests are capped at 24 per layout with an 8 s timeout;
+  exported HTML drops UNC/protocol-relative URLs; URL-derived file names are sanitized. 305 → 319
+  checks (`source security` suite).
+
 ## 1.6.0 — 2026-12-23
 
 * **URL and SMB sources**: open http/https URLs (`File → Open URL…`, `Ctrl+L`, CLI, drag-and-drop,

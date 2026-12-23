@@ -13,7 +13,7 @@ Keine Abhängigkeiten, keine NuGet-Pakete, keine Binärdateien: `dotnet list pac
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # kompilieren
-pwsh -File build/build.ps1 -Task test       # 305 Prüfungen
+pwsh -File build/build.ps1 -Task test       # 319 Prüfungen
 pwsh -File build/build.ps1 -Task publish    # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum   # SHA-256 der Artefakte
 pwsh -File build/build.ps1 -Task installer  # Inno Setup + Checksums

@@ -1,3 +1,8 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
 namespace MdViewer.Core.Text;
 
 /// <summary>Where a document comes from: a local file, an SMB (UNC) share or an http(s) URL.</summary>
@@ -15,7 +20,22 @@ public enum DocumentSourceKind
 /// </summary>
 public static class DocumentSource
 {
-    /// <summary>True only for an absolute http:// or https:// address without control characters.</summary>
+    public const int MaxUrlLength = 8192;
+    public const int MaxFileNameLength = 120;
+
+    private static readonly ConcurrentDictionary<string, bool> ResolvedPrivateHosts = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    /// <summary>
+    /// True only for a bounded absolute http:// or https:// address with a host, without
+    /// control characters, whitespace or embedded credentials (user:password@).
+    /// </summary>
     public static bool IsWebUrl(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -24,6 +44,11 @@ public static class DocumentSource
         }
 
         string text = value.Trim();
+        if (text.Length > MaxUrlLength)
+        {
+            return false;
+        }
+
         foreach (char c in text)
         {
             if (char.IsControl(c) || char.IsWhiteSpace(c))
@@ -32,8 +57,22 @@ public static class DocumentSource
             }
         }
 
-        return Uri.TryCreate(text, UriKind.Absolute, out Uri? uri)
-            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? uri))
+        {
+            return false;
+        }
+
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -84,13 +123,14 @@ public static class DocumentSource
 
                     if (scheme == "file")
                     {
-                        if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? fileUri) || !fileUri.IsFile)
+                        if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? fileUri)
+                            || !TryFileUriToPath(fileUri, out string filePath))
                         {
                             error = "invalid file URI";
                             return false;
                         }
 
-                        text = fileUri.LocalPath;
+                        text = filePath;
                     }
                     else
                     {
@@ -155,11 +195,59 @@ public static class DocumentSource
             }
 
             segment = SanitizeFileName(segment);
-            return segment.Length > 0 ? segment : (string.IsNullOrEmpty(uri.Host) ? "untitled.md" : uri.Host);
+            if (segment.Length > 0)
+            {
+                return segment;
+            }
+
+            string host = SanitizeFileName(uri.Host);
+            return host.Length > 0 ? host : "untitled.md";
         }
 
         string name = Path.GetFileName(value);
         return name.Length > 0 ? name : value;
+    }
+
+    /// <summary>
+    /// Converts a file: URI to a local or UNC path. localhost/empty host drive paths are local;
+    /// a non-empty host other than localhost is an SMB share.
+    /// </summary>
+    public static bool TryFileUriToPath(Uri uri, out string path)
+    {
+        path = string.Empty;
+        if (uri is null || !uri.IsFile)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(uri.Host) || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            string local = uri.AbsolutePath;
+            try
+            {
+                local = Uri.UnescapeDataString(local);
+            }
+            catch
+            {
+                return false;
+            }
+
+            if (local.Length >= 3 && local[0] == '/' && char.IsLetter(local[1]) && local[2] == ':')
+            {
+                local = local[1..];
+            }
+
+            if (local.Length == 0 || local.StartsWith('/') || local.StartsWith('\\'))
+            {
+                return false;
+            }
+
+            path = local;
+            return true;
+        }
+
+        path = uri.LocalPath;
+        return path.StartsWith(@"\\", StringComparison.Ordinal);
     }
 
     /// <summary>Directory of a local/UNC document, or the URL path directory (used as subtitle).</summary>
@@ -226,12 +314,171 @@ public static class DocumentSource
             return false;
         }
 
-        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+        string candidate = StripFragment(uri.AbsoluteUri);
+        if (!IsWebUrl(candidate))
         {
             return false;
         }
 
-        resolved = StripFragment(uri.AbsoluteUri);
+        resolved = candidate;
+        return true;
+    }
+
+    /// <summary>
+    /// True when the host is loopback, link-local, a private/CGNAT range, multicast/reserved or a
+    /// well-known local-only suffix. Used to keep automatic image loads from probing the local
+    /// network on behalf of an untrusted document.
+    /// </summary>
+    public static bool IsPrivateHost(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return true;
+        }
+
+        string value = host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+        if (value.Length == 0)
+        {
+            return true;
+        }
+
+        if (value.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("ip6-localhost", StringComparison.OrdinalIgnoreCase)
+            || value.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || value.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            || value.EndsWith(".internal", StringComparison.OrdinalIgnoreCase)
+            || value.EndsWith(".home.arpa", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!IPAddress.TryParse(value, out IPAddress? address))
+        {
+            return false;
+        }
+
+        return IsPrivateAddress(address);
+    }
+
+    /// <summary>
+    /// Classification for a parsed address: loopback, private, CGNAT, link-local, multicast and
+    /// reserved ranges are private; IPv4-mapped IPv6 addresses are mapped first.
+    /// </summary>
+    public static bool IsPrivateAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            byte[] b = address.GetAddressBytes();
+            return b[0] == 0
+                || b[0] == 10
+                || b[0] == 127
+                || (b[0] == 100 && b[1] >= 64 && b[1] <= 127)
+                || (b[0] == 169 && b[1] == 254)
+                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 192 && b[1] == 0 && b[2] == 0)
+                || (b[0] == 198 && (b[1] == 18 || b[1] == 19))
+                || (b[0] == 198 && b[1] == 51 && b[2] == 100)
+                || (b[0] == 203 && b[1] == 0 && b[2] == 113)
+                || b[0] >= 224;
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            byte[] v6 = address.GetAddressBytes();
+            bool linkLocal = v6[0] == 0xFE && (v6[1] & 0xC0) == 0x80;
+            bool siteLocal = v6[0] == 0xFE && (v6[1] & 0xC0) == 0xC0;
+            bool uniqueLocal = (v6[0] & 0xFE) == 0xFC;
+            return linkLocal || siteLocal || uniqueLocal || v6[0] == 0xFF || address.Equals(IPAddress.IPv6Loopback);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves a host name and checks whether any returned address is private. Results are cached
+    /// per host. A timeout or resolver failure is treated as "not private"; the fetch itself will
+    /// fail separately, while literal/local names are already covered by <see cref="IsPrivateHost"/>.
+    /// </summary>
+    public static bool ResolvesToPrivateHost(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return true;
+        }
+
+        string value = host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+        if (value.Length == 0)
+        {
+            return true;
+        }
+
+        if (IPAddress.TryParse(value, out _))
+        {
+            return IsPrivateHost(value);
+        }
+
+        if (ResolvedPrivateHosts.TryGetValue(value, out bool cached))
+        {
+            return cached;
+        }
+
+        bool result = false;
+        try
+        {
+            Task<IPAddress[]> lookup = Dns.GetHostAddressesAsync(value);
+            if (lookup.Wait(TimeSpan.FromSeconds(2)))
+            {
+                IPAddress[] addresses = lookup.Result;
+                result = addresses.Length > 0 && addresses.Any(IsPrivateAddress);
+                ResolvedPrivateHosts[value] = result;
+            }
+        }
+        catch
+        {
+            // resolution errors leave the decision to the actual fetch
+        }
+
+        return result;
+    }
+
+    /// <summary>Returns /server/share for a UNC path (forward or backslash form).</summary>
+    public static bool TryGetUncShareRoot(string? path, out string shareRoot)
+    {
+        shareRoot = string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        string value = path.Trim().Replace('/', '\\');
+        if (!value.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string rest = value[2..];
+        int first = rest.IndexOf('\\');
+        if (first <= 0)
+        {
+            return false;
+        }
+
+        string server = rest[..first];
+        string tail = rest[(first + 1)..];
+        int second = tail.IndexOf('\\');
+        string share = second >= 0 ? tail[..second] : tail;
+        if (server.Length == 0 || share.Length == 0)
+        {
+            return false;
+        }
+
+        shareRoot = @"\\" + server + @"\" + share;
         return true;
     }
 
@@ -289,15 +536,37 @@ public static class DocumentSource
         }
 
         char[] invalid = Path.GetInvalidFileNameChars();
-        var chars = value.ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
+        var sb = new StringBuilder(value.Length);
+        foreach (char c in value)
         {
-            if (Array.IndexOf(invalid, chars[i]) >= 0)
+            if (char.IsControl(c) || Array.IndexOf(invalid, c) >= 0)
             {
-                chars[i] = '_';
+                sb.Append('_');
+            }
+            else
+            {
+                sb.Append(c);
             }
         }
 
-        return new string(chars).Trim().TrimEnd('.');
+        string clean = sb.ToString().Trim().TrimEnd('.');
+        if (clean.Length > MaxFileNameLength)
+        {
+            clean = clean[..MaxFileNameLength].TrimEnd(' ', '.');
+        }
+
+        if (clean.Length == 0 || clean is "." or "..")
+        {
+            return string.Empty;
+        }
+
+        int dot = clean.IndexOf('.');
+        string stem = dot >= 0 ? clean[..dot] : clean;
+        if (ReservedDeviceNames.Contains(stem))
+        {
+            clean = "_" + clean;
+        }
+
+        return clean;
     }
 }

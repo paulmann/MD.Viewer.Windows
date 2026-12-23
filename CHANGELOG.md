@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] — 2026-12-23
+
+### Security
+
+- **URL validation**: `DocumentSource.IsWebUrl` now rejects embedded credentials (`user:pass@`),
+  empty hosts, control/whitespace characters and URLs over 8 192 characters; `LinkPolicy` uses the
+  same rule for http/https links; `file://localhost/...` drive URIs normalize to local paths and
+  `file://server/share/...` to UNC paths instead of a malformed `\\localhost\C:\...` path.
+- **Redirect hardening**: `WebFetch` follows redirects manually. Each hop must stay http/https with
+  a host, no credentials, no whitespace and no `https → http` downgrade; at most 5 hops; a public
+  start URL may not redirect to a private/loopback host and the image loader passes its own
+  per-hop policy. Charset names from `Content-Type` are validated (ASCII, ≤ 64 chars).
+- **Remote image guard**: loopback, private (RFC 1918), CGNAT, link-local, multicast/reserved ranges
+  and `localhost`/`.local`/`.internal` hosts are blocked for automatic image loads unless the
+  document itself is an http(s) document on the same host; host names are also resolved (cached,
+  2 s cap) so a public name pointing at 127.0.0.1 is blocked. An https document may not load http
+  images. Remote image fetches are capped at 24 per layout with an 8 s timeout (UI-freeze and
+  request-flood mitigation), and redirects to blocked targets are refused.
+- **SMB isolation**: images in a document opened from `\\server\share\...` must stay on that same
+  server/share (`DocumentSource.TryGetUncShareRoot`); cross-share images cannot trigger NTLM
+  authentication to another host. A local document still never triggers SMB via an absolute UNC
+  image.
+- **Export sanitization**: `HtmlExporter` drops UNC/backslash URLs, protocol-relative URLs (which
+  inherit `file:` when the exported HTML is opened locally) and drive-letter URLs from `href`/`src`
+  so exported pages cannot make a browser probe SMB shares.
+- **Safe URL-derived names**: default `Save As`/`--export` file names from URLs sanitize control and
+  invalid characters, collapse `.`/`..`, cap at 120 characters and prefix Windows reserved device
+  names (`CON`, `NUL`, `COM1`, …).
+- Tests: 305 → 319 checks; new `source security` suite (14 checks) covering every item above.
+
 ## [1.6.0] — 2026-12-23
 
 ### Added

@@ -104,7 +104,16 @@ background tasks, so there is no document state that can be observed half-update
 * `InlineParser.SanitizeUrl` removes control characters (U+0000–U+001F, U+007F), allows only
   `http`, `https`, `mailto`, `ftp`, relative URLs and `data:image/(png|jpeg|gif|webp);`; all other
   schemes (`javascript:`, `vbscript:`, `file:`, `data:text/html`, unknown) become empty. Link
-  reference definitions pass through the same sanitizer; `HtmlExporter.SafeUrl` uses the same policy.
+  reference definitions pass through the same sanitizer; `HtmlExporter` additionally drops
+  UNC/backslash, protocol-relative and drive-letter URLs from `href`/`src` so an exported page
+  cannot make a browser probe SMB shares.
+* URL sources reject embedded credentials, empty hosts and over-long addresses; `file://localhost/…`
+  normalizes to a local path. `WebFetch` validates every redirect hop (http/https + host only, no
+  credentials, max 5, no https→http downgrade, no public→private transition) and caps response size
+  and timeout. Remote images on private/loopback/link-local hosts (including DNS names resolving
+  there) are blocked unless the http(s) document is on the same host; an https document cannot load
+  http images; SMB images must stay on the document's own share; remote image requests are capped
+  at 24 per layout with an 8 s timeout.
 * `LinkPolicy`: executable extensions (`.exe`, `.bat`, `.hta`, `.msi`, `.lnk`, scripts, installers,
   app packages) are never launched — they are only revealed in Explorer through `ArgumentList`.
   Readable documents/images/PDFs inside the document folder open normally; everything else,

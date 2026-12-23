@@ -2,6 +2,14 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.6.1 — 2026-12-23
+
+* **来源层安全**：拒绝含凭据、空主机或超过 8 192 字符的 URL；逐跳校验重定向（仅 http/https 且有主机、
+  最多 5 次、禁止 https → http 与 public → private）；除非文档位于同一主机，远程图片禁止访问
+  loopback/私有/link-local 主机；https 文档不加载 http 图片；SMB 图片只能留在文档所在共享；
+  每次排版最多 24 个远程请求、8 秒超时；导出的 HTML 丢弃 UNC 与协议相对 URL；由 URL 派生的文件名
+  会净化。305 → 319 项检查（`source security`）。
+
 ## 1.6.0 — 2026-12-23
 
 * **URL 与 SMB 来源**：支持打开 http/https URL（「文件 → 打开 URL…」、`Ctrl+L`、CLI、拖放、最近文件、会话）

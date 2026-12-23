@@ -3,6 +3,16 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.1 — 2026-12-23
+
+* **Sicherheit der Quellschicht**: URLs mit Zugangsdaten, leerem Host oder über 8 192 Zeichen werden
+  abgelehnt; Weiterleitungen werden pro Schritt geprüft (nur http/https mit Host, max. 5, kein
+  https → http, kein public → private); entfernte Bilder auf Loopback-/privaten/Link-Local-Hosts
+  sind gesperrt, außer das Dokument liegt auf demselben Host; https-Dokumente laden keine
+  http-Bilder; SMB-Bilder bleiben auf der Freigabe des Dokuments; 24 Remote-Anfragen pro Layout und
+  8 s Timeout; HTML-Export entfernt UNC- und protokollrelative URLs; Dateinamen aus URLs werden
+  bereinigt. 305 → 319 Prüfungen (`source security`).
+
 ## 1.6.0 — 2026-12-23
 
 * **URL- und SMB-Quellen**: http/https-URLs (`Datei → URL öffnen…`, `Ctrl+L`, CLI, Drag-and-drop,

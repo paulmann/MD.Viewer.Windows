@@ -47,9 +47,14 @@ public static class LinkPolicy
             }
         }
 
-        return value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            // No embedded credentials, empty hosts or over-long URLs.
+            return DocumentSource.IsWebUrl(value);
+        }
+
+        return value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -118,7 +123,11 @@ public static class LinkPolicy
         {
             if (Uri.TryCreate(raw, UriKind.Absolute, out Uri? uri) && uri.IsFile)
             {
-                raw = uri.LocalPath;
+                if (!DocumentSource.TryFileUriToPath(uri, out raw))
+                {
+                    reason = "file URI";
+                    return false;
+                }
             }
             else
             {

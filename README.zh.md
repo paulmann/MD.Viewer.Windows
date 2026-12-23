@@ -69,7 +69,7 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 （`dotnet list package` 为空）。已移除 `AllowUnsafeBlocks`，P/Invoke 使用 `DllImport`。
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 305 项检查
+pwsh -File build/build.ps1 -Task test      # 319 项检查
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```

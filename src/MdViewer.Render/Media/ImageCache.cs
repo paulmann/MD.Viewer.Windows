@@ -33,9 +33,14 @@ public sealed class ImageCache : IDisposable
     public const int MaxDataUriLength = 10 * 1024 * 1024;
     public const long MaxImagePixels = 100_000_000;
     public const int MaxImageSide = 32_000;
+    public const int MaxRemoteRequestsPerLayout = 24;
 
     private readonly Dictionary<string, (DateTime Stamp, ImageAsset Asset)> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+    private int _remoteRequests;
+
+    /// <summary>Resets the per-layout remote image budget (called once for every document layout pass).</summary>
+    public void BeginLayout() => _remoteRequests = 0;
 
     public static bool ExceedsLimits(int width, int height) =>
         width <= 0 || height <= 0 || width > MaxImageSide || height > MaxImageSide || (long)width * height > MaxImagePixels;
@@ -58,16 +63,34 @@ public sealed class ImageCache : IDisposable
 
         string directory = baseDirectory ?? BaseDirectory ?? Directory.GetCurrentDirectory();
         bool webBase = DocumentSource.IsWebUrl(directory);
-        if (DocumentSource.IsWebUrl(url))
+        bool httpPrefix = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        if (httpPrefix)
         {
-            return ResolveWeb(url);
+            if (!DocumentSource.IsWebUrl(url))
+            {
+                return new ImageAsset { Error = "invalid URL", DisplayName = url };
+            }
+
+            string absolute = DocumentSource.NormalizeWebUri(new Uri(url, UriKind.Absolute));
+            if (!IsRemoteImageAllowed(absolute, directory, webBase, out string? denied))
+            {
+                return new ImageAsset { Error = denied ?? "remote image blocked", DisplayName = DocumentSource.DisplayName(absolute) };
+            }
+
+            return ResolveWeb(absolute, directory, webBase);
         }
 
         if (webBase)
         {
             if (DocumentSource.TryResolveWebReference(directory, url, out string webUrl))
             {
-                return ResolveWeb(webUrl);
+                if (!IsRemoteImageAllowed(webUrl, directory, webBase: true, out string? denied))
+                {
+                    return new ImageAsset { Error = denied ?? "remote image blocked", DisplayName = DocumentSource.DisplayName(webUrl) };
+                }
+
+                return ResolveWeb(webUrl, directory, webBase: true);
             }
 
             return new ImageAsset { Error = "unsupported image address", DisplayName = url };
@@ -106,6 +129,18 @@ public sealed class ImageCache : IDisposable
             // An absolute UNC image in a local document would make Windows open an SMB connection
             // before the user asked for one; relative images of an SMB document are allowed.
             return new ImageAsset { Error = "network images are disabled from local documents", DisplayName = url };
+        }
+
+        if (networkBase)
+        {
+            // Stay on the document's own SMB share: an untrusted document must not trigger
+            // NTLM authentication against another server or share.
+            if (!DocumentSource.TryGetUncShareRoot(directory, out string baseShare)
+                || !DocumentSource.TryGetUncShareRoot(path, out string imageShare)
+                || !string.Equals(baseShare, imageShare, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ImageAsset { Error = "network images from another share are blocked", DisplayName = url };
+            }
         }
 
         if (!File.Exists(path))
@@ -156,7 +191,48 @@ public sealed class ImageCache : IDisposable
         return asset;
     }
 
-    private ImageAsset ResolveWeb(string url)
+    /// <summary>
+    /// Remote image policy: loopback/private/link-local targets are only allowed when the document
+    /// itself is an http(s) document on the same host; an https document may not load http images.
+    /// </summary>
+    private static bool IsRemoteImageAllowed(string targetUrl, string baseLocation, bool webBase, out string? reason)
+    {
+        reason = null;
+        if (!DocumentSource.IsWebUrl(targetUrl) || !Uri.TryCreate(targetUrl, UriKind.Absolute, out Uri? target))
+        {
+            reason = "invalid URL";
+            return false;
+        }
+
+        Uri? baseUri = null;
+        if (webBase && Uri.TryCreate(baseLocation, UriKind.Absolute, out baseUri) && !DocumentSource.IsWebUrl(baseLocation))
+        {
+            baseUri = null;
+        }
+
+        if (baseUri is not null && baseUri.Scheme == Uri.UriSchemeHttps && target.Scheme == Uri.UriSchemeHttp)
+        {
+            reason = "insecure image URL";
+            return false;
+        }
+
+        // Same-host images of a document on a private host/loopback are expected (local dev
+        // servers, intranets); other private targets are blocked to prevent SSRF/CSRF probes.
+        if (baseUri is not null && string.Equals(baseUri.Host, target.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (DocumentSource.IsPrivateHost(target.Host) || DocumentSource.ResolvesToPrivateHost(target.Host))
+        {
+            reason = "remote image on a private network is blocked";
+            return false;
+        }
+
+        return true;
+    }
+
+    private ImageAsset ResolveWeb(string url, string baseLocation, bool webBase)
     {
         string key = "web:" + url;
         if (_cache.TryGetValue(key, out var cached))
@@ -164,10 +240,20 @@ public sealed class ImageCache : IDisposable
             return cached.Asset;
         }
 
+        if (_remoteRequests >= MaxRemoteRequestsPerLayout)
+        {
+            return new ImageAsset { Error = "remote image limit reached", DisplayName = DocumentSource.DisplayName(url) };
+        }
+
+        _remoteRequests++;
         ImageAsset asset;
         try
         {
-            WebFetchResult fetched = WebFetch.Fetch(url, MaxImageBytes, TimeSpan.FromSeconds(15));
+            WebFetchResult fetched = WebFetch.Fetch(
+                url,
+                MaxImageBytes,
+                TimeSpan.FromSeconds(8),
+                redirectPolicy: next => IsRemoteImageAllowed(next.AbsoluteUri, baseLocation, webBase, out _));
             asset = DecodeBytes(fetched.Bytes, DocumentSource.DisplayName(url), url);
         }
         catch (Exception ex)

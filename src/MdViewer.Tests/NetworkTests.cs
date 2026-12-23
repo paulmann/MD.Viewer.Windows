@@ -22,6 +22,200 @@ public static class NetworkTests
         RemoteImageTests(server);
         FormUrlTests(server);
         ExportGuardTests();
+        SourceSecurityTests(server);
+    }
+
+    private static void SourceSecurityTests(TestServer server)
+    {
+        Harness.Suite("source security");
+
+        Harness.Test("URLs with credentials, empty hosts or excessive length are rejected", () =>
+        {
+            Harness.False(DocumentSource.IsWebUrl("https://user:pass@example.com/a.md"), "userinfo");
+            Harness.False(DocumentSource.IsWebUrl("http://example.com@evil.com/a.md"), "userinfo only");
+            Harness.False(DocumentSource.IsWebUrl("http:///no-host.md"), "empty host");
+            Harness.False(DocumentSource.IsWebUrl("https://example.com/" + new string('a', DocumentSource.MaxUrlLength)), "too long");
+            Harness.False(DocumentSource.TryNormalize("https://user:pass@example.com/a.md", out _, out string? reason), "normalize rejects userinfo");
+            Harness.Equal("invalid URL", reason, "userinfo reason");
+            Harness.True(DocumentSource.IsWebUrl("https://example.com/docs/readme.md"), "normal URL accepted");
+        });
+
+        Harness.Test("file URIs with localhost normalize to local paths", () =>
+        {
+            Harness.True(DocumentSource.TryNormalize("file://localhost/C:/docs/a.md", out string local, out string? e1), "localhost: " + e1);
+            Harness.Equal(@"C:\docs\a.md", local, "local path");
+            Harness.True(DocumentSource.TryNormalize("file://server/share/docs/a.md", out string unc, out string? e2), "unc: " + e2);
+            Harness.Equal(@"\\server\share\docs\a.md", unc, "unc path");
+            Harness.False(DocumentSource.TryNormalize("file://localhost/", out _, out _), "bare localhost root refused");
+        });
+
+        Harness.Test("URL display names are sanitized for filesystem use", () =>
+        {
+            string con = DocumentSource.DisplayName("https://example.com/CON");
+            Harness.False(string.Equals(con, "CON", StringComparison.OrdinalIgnoreCase), "reserved device name prefixed");
+            Harness.True(con.StartsWith('_'), "underscore prefix: " + con);
+            string longName = DocumentSource.DisplayName("https://example.com/" + new string('a', 400) + ".md");
+            Harness.True(longName.Length <= DocumentSource.MaxFileNameLength, $"length {longName.Length}");
+            string traversal = DocumentSource.DisplayName("https://example.com/%2e%2e");
+            Harness.False(traversal is "." or "..", "dot segment not a traversal name");
+            string slashed = DocumentSource.DisplayName("https://example.com/a%2Fb%5Cc.md");
+            Harness.NotContains(slashed, "/", "no slash");
+            Harness.NotContains(slashed, "\\", "no backslash");
+            string ipv6 = DocumentSource.DisplayName("http://[::1]/");
+            Harness.True(ipv6.Length > 0 && ipv6 != "untitled.md", "IPv6 host fallback: " + ipv6);
+        });
+
+        Harness.Test("private, loopback and link-local hosts are classified", () =>
+        {
+            foreach (string host in new[]
+            {
+                "localhost", "foo.localhost", "printer.local", "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255",
+                "192.168.1.10", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fe80::1", "fc00::1", "fd12::1",
+                "[::ffff:127.0.0.1]",
+            })
+            {
+                Harness.True(DocumentSource.IsPrivateHost(host), host + " private");
+            }
+
+            foreach (string host in new[] { "example.com", "8.8.8.8", "93.184.216.34", "172.32.0.1", "2606:4700:4700::1111" })
+            {
+                Harness.False(DocumentSource.IsPrivateHost(host), host + " public");
+            }
+        });
+
+        Harness.Test("UNC share roots are compared for cross-share policy", () =>
+        {
+            Harness.True(DocumentSource.TryGetUncShareRoot(@"\\server\share\docs\a.md", out string root1), "root 1");
+            Harness.True(DocumentSource.TryGetUncShareRoot("//SERVER/Share/img/x.png", out string root2), "root 2");
+            Harness.Equal(@"\\server\share", root1, "root");
+            Harness.True(string.Equals(root1, root2, StringComparison.OrdinalIgnoreCase), "same share");
+            Harness.True(DocumentSource.TryGetUncShareRoot(@"\\other\share\x.png", out string root3), "root 3");
+            Harness.False(string.Equals(root1, root3, StringComparison.OrdinalIgnoreCase), "different share");
+            Harness.False(DocumentSource.TryGetUncShareRoot(@"C:\docs\a.md", out _), "local is not UNC");
+        });
+
+        Harness.Test("redirect validation blocks unsafe hops", () =>
+        {
+            var http = new Uri("http://example.com/a");
+            var https = new Uri("https://example.com/a");
+            Harness.True(WebFetch.TryResolveRedirect(http, "/b", out Uri next, out string? e1), "relative: " + e1);
+            Harness.Equal("http://example.com/b", next.AbsoluteUri, "relative resolved");
+            Harness.True(WebFetch.TryResolveRedirect(http, "https://example.org/c", out Uri up, out string? e2), "http to https: " + e2);
+            Harness.Equal("https://example.org/c", up.AbsoluteUri, "upgraded");
+            Harness.False(WebFetch.TryResolveRedirect(https, "http://example.com/d", out _, out string? downgrade), "https to http refused");
+            Harness.Contains(downgrade ?? string.Empty, "downgrade", "downgrade reason");
+            Harness.False(WebFetch.TryResolveRedirect(http, "file:///C:/Windows/win.ini", out _, out string? file), "file scheme refused");
+            Harness.Contains(file ?? string.Empty, "unsupported", "scheme reason");
+            Harness.False(WebFetch.TryResolveRedirect(http, "http://user:pass@example.com/x", out _, out string? creds), "credentials refused");
+            Harness.False(WebFetch.TryResolveRedirect(http, "http://example.com/a b", out _, out _), "whitespace refused");
+            Harness.False(WebFetch.TryResolveRedirect(http, "", out _, out _), "empty location refused");
+        });
+
+        Harness.Test("fetcher refuses redirects to file URIs, credentials and loops", () =>
+        {
+            foreach ((string path, string expected) in new[]
+            {
+                ("/redirect-file", "unsupported"),
+                ("/redirect-creds", "unsupported"),
+                ("/loop", "too many redirects"),
+            })
+            {
+                bool threw = false;
+                try
+                {
+                    WebFetch.Fetch(server.BaseUrl + path, 1024 * 1024);
+                }
+                catch (Exception ex)
+                {
+                    threw = true;
+                    Harness.Contains(ex.Message, expected, path + " message");
+                }
+
+                Harness.True(threw, path + " throws");
+            }
+        });
+
+        Harness.Test("remote images on private hosts are blocked from local and public documents", () =>
+        {
+            using var cache = new ImageCache();
+            ImageAsset localDoc = cache.Resolve(server.BaseUrl + "/image.png", @"C:\docs");
+            Harness.False(localDoc.IsUsable, "local doc cannot reach loopback");
+            Harness.Contains(localDoc.Error ?? string.Empty, "private", "private reason");
+
+            ImageAsset publicDoc = cache.Resolve(server.BaseUrl + "/image.png", "http://example.com/docs/page.md");
+            Harness.False(publicDoc.IsUsable, "public document cannot reach loopback");
+            Harness.Contains(publicDoc.Error ?? string.Empty, "private", "public doc private reason");
+
+            ImageAsset insecure = cache.Resolve("http://example.com/pic.png", "https://example.com/docs/page.md");
+            Harness.False(insecure.IsUsable, "https document cannot load http image");
+            Harness.Contains(insecure.Error ?? string.Empty, "insecure", "mixed content reason");
+
+            ImageAsset invalid = cache.Resolve("https://user:pass@example.com/pic.png", "https://example.com/docs/page.md");
+            Harness.False(invalid.IsUsable, "credentials in image URL rejected");
+            Harness.Contains(invalid.Error ?? string.Empty, "invalid URL", "credentials reason");
+
+            Harness.True(DocumentSource.ResolvesToPrivateHost("127.0.0.1"), "literal loopback resolves private");
+            Harness.True(DocumentSource.ResolvesToPrivateHost("localhost"), "localhost resolves private");
+            Harness.False(DocumentSource.ResolvesToPrivateHost("8.8.8.8"), "public literal not private");
+        });
+
+        Harness.Test("image redirects to another private host are blocked", () =>
+        {
+            using var cache = new ImageCache();
+            ImageAsset asset = cache.Resolve(server.BaseUrl + "/redirect-localhost.png", server.BaseUrl + "/docs/page.md");
+            Harness.False(asset.IsUsable, "redirect blocked");
+            Harness.Contains(asset.Error ?? string.Empty, "blocked", "redirect block reason");
+        });
+
+        Harness.Test("SMB images cannot jump to another share", () =>
+        {
+            using var cache = new ImageCache();
+            ImageAsset other = cache.Resolve(@"\\other\share\image.png", @"\\host\share\docs");
+            Harness.False(other.IsUsable, "other share blocked");
+            Harness.Contains(other.Error ?? string.Empty, "another share", "cross-share reason");
+            Harness.True(DocumentSource.IsPrivateHost("192.168.0.10"), "private host helper");
+        });
+
+        Harness.Test("per-layout remote image budget stops request floods", () =>
+        {
+            using var cache = new ImageCache();
+            cache.BeginLayout();
+            ImageAsset? last = null;
+            for (int i = 0; i < ImageCache.MaxRemoteRequestsPerLayout + 1; i++)
+            {
+                last = cache.Resolve(server.BaseUrl + "/missing-" + i + ".png", server.BaseUrl + "/docs/page.md");
+            }
+
+            Harness.Contains(last?.Error ?? string.Empty, "limit reached", "budget error");
+            cache.BeginLayout();
+            ImageAsset fresh = cache.Resolve(server.BaseUrl + "/missing-fresh.png", server.BaseUrl + "/docs/page.md");
+            Harness.Contains(fresh.Error ?? string.Empty, "404", "budget resets per layout");
+        });
+
+        Harness.Test("exported HTML drops UNC and protocol-relative URLs", () =>
+        {
+            string md = "![img](\\\\server\\share\\pic.png)\n\n[doc](//server/share/doc.md)\n\n[web](https://example.com)\n\n[rel](other.md)\n";
+            string html = MdViewer.Core.Markdown.HtmlExporter.ToHtml(new MdViewer.Core.Markdown.MarkdownParser().Parse(md));
+            Harness.NotContains(html, "server\\share", "UNC image stripped");
+            Harness.NotContains(html, "//server/share", "protocol-relative link stripped");
+            Harness.Contains(html, "href=\"https://example.com\"", "web link kept");
+            Harness.Contains(html, "href=\"other.md\"", "relative link kept");
+        });
+
+        Harness.Test("links with credentials are not treated as web links", () =>
+        {
+            Harness.False(LinkPolicy.IsAllowedWebUrl("https://user:pass@example.com/a"), "credentials rejected");
+            Harness.False(LinkPolicy.IsAllowedWebUrl("https://example.com/" + new string('a', DocumentSource.MaxUrlLength)), "too long rejected");
+            Harness.True(LinkPolicy.IsAllowedWebUrl("https://example.com/a"), "plain URL allowed");
+        });
+
+        Harness.Test("over-long charset names are ignored", () =>
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("Привет");
+            TextFileContent content = TextFile.Decode(bytes, new string('x', 200));
+            Harness.Equal(TextEncodingKind.Utf8, content.Encoding, "fallback to UTF-8 sniffing");
+            Harness.Equal("Привет", content.Text, "text intact");
+        });
     }
 
     private static void DocumentSourceTests()
@@ -175,10 +369,10 @@ public static class NetworkTests
     {
         Harness.Suite("remote images");
 
-        Harness.Test("loads an absolute http image", () =>
+        Harness.Test("loads an absolute http image from a document on the same host", () =>
         {
             using var cache = new ImageCache();
-            ImageAsset asset = cache.Resolve(server.BaseUrl + "/image.png", @"C:\docs");
+            ImageAsset asset = cache.Resolve(server.BaseUrl + "/image.png", server.BaseUrl + "/docs/page.md");
             Harness.True(asset.IsUsable, "bitmap: " + asset.Error);
             Harness.Equal(4, asset.PixelSize.Width, "width");
             Harness.Equal(2, asset.PixelSize.Height, "height");
@@ -196,7 +390,7 @@ public static class NetworkTests
         Harness.Test("reports a missing remote image", () =>
         {
             using var cache = new ImageCache();
-            ImageAsset asset = cache.Resolve(server.BaseUrl + "/missing.png", @"C:\docs");
+            ImageAsset asset = cache.Resolve(server.BaseUrl + "/missing.png", server.BaseUrl + "/docs/page.md");
             Harness.False(asset.IsUsable, "no bitmap");
             Harness.Contains(asset.Error ?? string.Empty, "404", "error");
         });
@@ -387,6 +581,18 @@ public static class NetworkTests
 
                 case "/redirect":
                     return (302, "text/plain", [], "/hello.md");
+
+                case "/redirect-file":
+                    return (302, "text/plain", [], "file:///C:/Windows/win.ini");
+
+                case "/redirect-creds":
+                    return (302, "text/plain", [], "http://user:pass@127.0.0.1:" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/hello.md");
+
+                case "/loop":
+                    return (302, "text/plain", [], "/loop");
+
+                case "/redirect-localhost.png":
+                    return (302, "text/plain", [], "http://localhost:" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/image.png");
 
                 case "/cp1251.md":
                     return (200, "text/markdown; charset=windows-1251", TextFile.Encode("# Привет", TextEncodingKind.Windows1251), null);

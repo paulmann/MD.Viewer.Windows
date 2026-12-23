@@ -47,6 +47,7 @@ public sealed class LayoutEngine
     public DocumentLayout Layout(MarkdownDocument document, float width)
     {
         _document = document;
+        _images.BeginLayout();
         _images.BaseDirectory = document.FilePath is null
             ? Directory.GetCurrentDirectory()
             : DocumentSource.BaseDirectoryOrUrl(document.FilePath);

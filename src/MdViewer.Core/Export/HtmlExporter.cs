@@ -199,7 +199,7 @@ public static class HtmlExporter
 
             case ImageBlock image:
             {
-                sb.Append("<figure><img src=\"").Append(Escape(image.Url)).Append("\" alt=\"").Append(Escape(image.Alt)).Append('"');
+                sb.Append("<figure><img src=\"").Append(Escape(ExportUrl(image.Url))).Append("\" alt=\"").Append(Escape(image.Alt)).Append('"');
                 if (image.Width is int width)
                 {
                     sb.Append(" width=\"").Append(width).Append('"');
@@ -359,7 +359,7 @@ public static class HtmlExporter
                 }
 
                 case LinkInline link:
-                    sb.Append("<a href=\"").Append(Escape(link.Url)).Append('"');
+                    sb.Append("<a href=\"").Append(Escape(ExportUrl(link.Url))).Append('"');
                     if (link.Title is not null)
                     {
                         sb.Append(" title=\"").Append(Escape(link.Title)).Append('"');
@@ -371,7 +371,7 @@ public static class HtmlExporter
                     break;
 
                 case ImageInline image:
-                    sb.Append("<img src=\"").Append(Escape(image.Url)).Append("\" alt=\"").Append(Escape(image.Alt)).Append('"');
+                    sb.Append("<img src=\"").Append(Escape(ExportUrl(image.Url))).Append("\" alt=\"").Append(Escape(image.Alt)).Append('"');
                     if (image.Width is int width)
                     {
                         sb.Append(" width=\"").Append(width).Append('"');
@@ -445,6 +445,34 @@ public static class HtmlExporter
         {
             sb.Append(Escape(text[cursor..]));
         }
+    }
+
+    /// <summary>
+    /// Drops URLs that would resolve to an SMB share or a local drive when the exported file is
+    /// opened in a browser: UNC/backslash prefixes, protocol-relative paths (which inherit the
+    /// file: scheme) and drive-letter paths. Web, data and relative references stay.
+    /// </summary>
+    private static string ExportUrl(string? url)
+    {
+        string value = url ?? string.Empty;
+        if (value.Length == 0)
+        {
+            return value;
+        }
+
+        if (value.StartsWith(@"\\", StringComparison.Ordinal)
+            || value.StartsWith("//", StringComparison.Ordinal)
+            || value.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        if (value.Length >= 2 && char.IsLetter(value[0]) && value[1] == ':')
+        {
+            return string.Empty;
+        }
+
+        return value;
     }
 
     public static string Escape(string value)

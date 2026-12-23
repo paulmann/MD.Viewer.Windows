@@ -4,7 +4,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-305 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+319 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -54,6 +54,7 @@ framework dependency.
 | `remote images` | 3 | Absolute http image loads, relative image resolves against document URL, missing URL reported |
 | `url documents` | 2 | MainForm opens a redirected URL, decodes a windows-1251 response via charset |
 | `export guard` | 1 | `--export` from a URL does not compare paths and still enforces `--force` |
+| `source security` | 14 | Credentials/empty-host/over-long URLs rejected; localhost `file:` URIs normalized; URL file names sanitized (device names, length, traversal); private-host classification and DNS resolution; UNC share roots; redirect validation (scheme, credentials, downgrade, loop); private-host image block and redirect block; cross-share SMB image block; per-layout image budget; exported HTML drops UNC/protocol-relative URLs; over-long charset ignored |
 | `ui layout` | 4 | Toolbar controls never overlap (760/820/1024/1280 px), File-menu button is the leftmost first button, language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift

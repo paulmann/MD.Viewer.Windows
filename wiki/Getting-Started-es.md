@@ -2,7 +2,7 @@
 
 ## Instalación
 
-`MD.Viewer-1.6.0-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
+`MD.Viewer-1.6.1-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
 y la asociación `.md` (detalles en `docs/INSTALLER.md`). **Portátil:** `mdview.exe` en cualquier sitio;
 el runtime .NET va dentro. `--portable` o el marcador `mdview.portable` junto al exe guardan
 `settings.json` allí.

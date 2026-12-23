@@ -72,7 +72,9 @@ target without `--force` (exit code 3); the same guard applies to `--screenshot`
 `--about-shot` and `--prefs-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
 UTF-16 BE), an HTTP `Content-Type charset` hint for URL sources (BOM wins), strict UTF-8, then
 Windows-1251. `--export md` writes the decoded source text as UTF-8. URL fetches use the system
-proxy, send no cookies, follow at most 5 redirects and stop at 64 MB.
+proxy, send no cookies, stop at 64 MB and validate every redirect (http/https + host only, no
+credentials, at most 5 hops, no https → http downgrade, no public → private-network redirect).
+URLs with embedded credentials (`user:pass@`) or over 8 192 characters are rejected.
 
 ## Exit codes
 

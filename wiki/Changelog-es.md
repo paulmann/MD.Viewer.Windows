@@ -3,6 +3,16 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.6.1 — 2026-12-23
+
+* **Seguridad de la capa de fuentes**: se rechazan URL con credenciales, host vacío o más de 8 192
+  caracteres; las redirecciones se validan salto a salto (solo http/https con host, máx. 5, sin
+  https → http ni public → private); las imágenes remotas en hosts loopback/privados/link-local se
+  bloquean salvo que el documento esté en el mismo host; un documento https no carga imágenes http;
+  las imágenes SMB permanecen en el recurso del documento; 24 peticiones remotas por maquetación y
+  8 s de timeout; el HTML exportado elimina URL UNC y protocolo-relativas; los nombres de archivo
+  derivados de URL se sanean. 305 → 319 comprobaciones (`source security`).
+
 ## 1.6.0 — 2026-12-23
 
 * **Fuentes URL y SMB**: apertura de URL http/https («Archivo → Abrir URL…», `Ctrl+L`, CLI,
