@@ -70,6 +70,7 @@ internal static class Program
         ProfileTests.Run();
         SlashCommandTests.Run();
         HtmlToMarkdownTests.Run();
+        DocxTests.Run();
 
         return Harness.Summarize();
     }

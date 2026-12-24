@@ -639,7 +639,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --anchor <id>                  jump to a heading anchor");
         sb.AppendLine();
         sb.AppendLine("OUTPUT");
-        sb.AppendLine("  --export <html|text|png|pdf|epub|svg|md> export instead of showing a window");
+        sb.AppendLine("  --export <html|text|png|pdf|epub|svg|docx|md> export instead of showing a window");
         sb.AppendLine("  --out <file>                   export target (default: next to the source)");
         sb.AppendLine("  --export-scale <0.5..4>        output scale (PNG/PDF/HTML/EPUB/SVG)");
         sb.AppendLine("  --paper <a4|letter>            PDF paper preset (default: a4)");

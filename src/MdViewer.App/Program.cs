@@ -376,6 +376,7 @@ internal static partial class Program
             "pdf" => ".pdf",
             "epub" => ".epub",
             "svg" => ".svg",
+            "docx" => ".docx",
             "text" or "txt" => ".txt",
             _ => ".md",
         };
@@ -427,6 +428,10 @@ internal static partial class Program
                     File.WriteAllText(output, SvgExporter.ToSvg(document, RenderedHtmlExporter.DefaultWidth, exportScale, options.AllowRemoteImages));
                     break;
 
+                case "docx":
+                    File.WriteAllBytes(output, DocxExporter.ToDocx(document));
+                    break;
+
                 case "png":
                 {
                     using var renderer = new MarkdownRenderer(theme, exportScale);
@@ -443,7 +448,7 @@ internal static partial class Program
                     break;
 
                 default:
-                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | pdf | epub | svg | md)");
+                    Console.Error.WriteLine($"error: unknown export format '{format}' (html | text | png | pdf | epub | svg | docx | md)");
                     return 2;
             }
         }
