@@ -2172,6 +2172,15 @@ public sealed class MainForm : Form
 
     // --------------------------------------------------------- find & replace
 
+    private void ShowFindInFiles()
+    {
+        string? folder = _active?.Path is { Length: > 0 } path && !MdViewer.Core.Text.DocumentSource.IsWebUrl(path)
+            ? Path.GetDirectoryName(path)
+            : null;
+        using var dialog = new FindInFilesDialog(folder);
+        dialog.ShowDialog(this);
+    }
+
     private void ShowReplace()
     {
         bool canReplace = _mode != ViewMode.Rendered && _active is not null;
@@ -2700,6 +2709,7 @@ public sealed class MainForm : Form
         AddTo(edit, L.T("menu.copyHtmlFragment"), () => CopyHtmlFragment(), Keys.None, hasDoc);
         AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
         AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc);
+        AddTo(edit, L.T("menu.findInFiles"), ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F, true);
 
         bool editorReady = _mode == ViewMode.Editor && hasDoc;
         var format = new ToolStripMenuItem(L.T("menu.format")) { Enabled = editorReady };
@@ -4039,6 +4049,9 @@ public sealed class MainForm : Form
                     ActivateSession((_sessions.IndexOf(_active) + 1) % _sessions.Count);
                 }
 
+                return true;
+            case Keys.Control | Keys.Shift | Keys.F:
+                ShowFindInFiles();
                 return true;
             case Keys.Control | Keys.F:
                 ShowFind();

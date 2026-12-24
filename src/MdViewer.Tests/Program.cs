@@ -75,6 +75,7 @@ internal static class Program
         RenderCacheTests.Run();
         GoalsTests.Run();
         AuditRound2Tests.Run();
+        FindInFilesTests.Run();
 
         return Harness.Summarize();
     }
