@@ -110,8 +110,8 @@ public sealed class ErVisual : BlockLayout
                 continue;
             }
 
-            PointF a = BorderPoint(from, Center(to));
-            PointF b = BorderPoint(to, Center(from));
+            PointF a = DiagramGeometry.BorderPoint(from, DiagramGeometry.Center(to));
+            PointF b = DiagramGeometry.BorderPoint(to, DiagramGeometry.Center(from));
             ctx.G.DrawLine(ctx.Pen(Ctx.Colors.BorderStrong, MathF.Max(1.2f, scale * 1.4f)), a, b);
 
             if (relation.Label.Length > 0)
@@ -129,23 +129,7 @@ public sealed class ErVisual : BlockLayout
         }
     }
 
-    private static PointF Center(RectangleF rect) => new(rect.Left + rect.Width / 2f, rect.Top + rect.Height / 2f);
 
-    private static PointF BorderPoint(RectangleF rect, PointF toward)
-    {
-        PointF center = Center(rect);
-        float dx = toward.X - center.X;
-        float dy = toward.Y - center.Y;
-        if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f)
-        {
-            return center;
-        }
-
-        float sx = dx == 0f ? float.MaxValue : (rect.Width / 2f) / MathF.Abs(dx);
-        float sy = dy == 0f ? float.MaxValue : (rect.Height / 2f) / MathF.Abs(dy);
-        float t = MathF.Min(sx, sy);
-        return new PointF(center.X + dx * t, center.Y + dy * t);
-    }
 }
 
 /// <summary>gitGraph: lanes per branch with commits, merges and tags.</summary>

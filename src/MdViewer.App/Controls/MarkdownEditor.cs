@@ -1687,11 +1687,6 @@ public sealed class MarkdownEditor : Control
         return body == ">" ? string.Empty : body;
     }
 
-    private static bool IsTaskPrefix(string body)
-    {
-        string candidate = body + " ";
-        return !ReferenceEquals(RemoveTaskPrefix(candidate), candidate) && RemoveTaskPrefix(candidate) != candidate;
-    }
 
     private void ToggleBlockPrefix(string kind)
     {

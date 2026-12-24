@@ -198,8 +198,8 @@ public sealed class ClassVisual : BlockLayout
                 continue;
             }
 
-            PointF start = Center(from.Box);
-            PointF end = Center(to.Box);
+            PointF start = DiagramGeometry.Center(from.Box);
+            PointF end = DiagramGeometry.Center(to.Box);
             var placed = new PlacedRelation
             {
                 Relation = relation,
@@ -223,11 +223,10 @@ public sealed class ClassVisual : BlockLayout
         return true;
     }
 
-    private static PointF Center(RectangleF box) => new(box.Left + box.Width / 2f, box.Top + box.Height / 2f);
 
     private static PointF Exit(RectangleF box, PointF target)
     {
-        PointF center = Center(box);
+        PointF center = DiagramGeometry.Center(box);
         float dx = target.X - center.X;
         float dy = target.Y - center.Y;
         if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f)

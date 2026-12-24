@@ -234,8 +234,8 @@ public sealed class DiagramVisual : BlockLayout
                 continue;
             }
 
-            PointF start = Center(from.Box);
-            PointF end = Center(to.Box);
+            PointF start = DiagramGeometry.Center(from.Box);
+            PointF end = DiagramGeometry.Center(to.Box);
             PointF boundaryStart = ExitPoint(from.Box, end);
             PointF boundaryEnd = ExitPoint(to.Box, start);
 
@@ -266,12 +266,11 @@ public sealed class DiagramVisual : BlockLayout
         return true;
     }
 
-    private static PointF Center(RectangleF box) => new(box.Left + box.Width / 2f, box.Top + box.Height / 2f);
 
     /// <summary>Point where the segment towards <paramref name="target"/> leaves the box.</summary>
     private static PointF ExitPoint(RectangleF box, PointF target)
     {
-        PointF center = Center(box);
+        PointF center = DiagramGeometry.Center(box);
         float dx = target.X - center.X;
         float dy = target.Y - center.Y;
         if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f)

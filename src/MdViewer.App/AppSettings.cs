@@ -98,9 +98,6 @@ public sealed class AppSettings
     public IReadOnlyList<string> SessionPaths() =>
         Session.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
 
-    /// <summary>Kept for older callers: session entries that are local paths.</summary>
-    public IReadOnlyList<string> LocalSessionPaths() =>
-        MdViewer.Core.Text.PathGuard.FilterLocal(Session);
 
     public string? LastFile { get; set; }
 

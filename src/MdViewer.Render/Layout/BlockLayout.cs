@@ -49,8 +49,6 @@ public abstract class BlockLayout
     {
     }
 
-    /// <summary>First line box for scroll-to-block behaviour.</summary>
-    public virtual RectangleF SelectionBounds => new(Left, Top, Width, Height);
 
     /// <summary>Appends the block's text lines to the selectable text map.</summary>
     public virtual void CollectText(TextSelectionMap map)
