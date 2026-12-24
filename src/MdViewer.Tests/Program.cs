@@ -78,6 +78,7 @@ internal static class Program
         FindInFilesTests.Run();
         LinkCheckerTests.Run();
         AutocompleteTests.Run();
+        FuzzTests.Run();
 
         return Harness.Summarize();
     }
