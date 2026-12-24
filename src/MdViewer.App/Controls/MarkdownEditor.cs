@@ -83,6 +83,10 @@ public sealed class MarkdownEditor : Control
     private Theme _theme = ThemeCatalog.Light;
     private FontBook _fonts = new(1f);
     private ContextMenuStrip? _contextMenu;
+    private bool _slashOpen;
+    private int _slashStart;
+    private int _slashIndex;
+    private List<SlashCommand> _slashItems = [];
 
     public MarkdownEditor()
     {
@@ -156,6 +160,80 @@ public sealed class MarkdownEditor : Control
     public bool ShowLineNumbers { get; set; } = true;
 
     public bool HighlightMarkdown { get; set; } = true;
+
+    // W03: slash-command menu state and test hooks.
+    public bool SlashMenuOpen => _slashOpen;
+
+    public IReadOnlyList<SlashCommand> SlashMenuItems => _slashItems;
+
+    public int SlashMenuIndex => _slashIndex;
+
+    public void SlashMove(int delta)
+    {
+        if (!_slashOpen || _slashItems.Count == 0)
+        {
+            return;
+        }
+
+        _slashIndex = ((_slashIndex + delta) % _slashItems.Count + _slashItems.Count) % _slashItems.Count;
+        Invalidate();
+    }
+
+    public void SlashCancel()
+    {
+        if (!_slashOpen)
+        {
+            return;
+        }
+
+        _slashOpen = false;
+        _slashItems = [];
+        _slashIndex = 0;
+        Invalidate();
+    }
+
+    public bool SlashAccept(int rows = 2, int cols = 2)
+    {
+        if (!_slashOpen || _slashItems.Count == 0 || IsReadOnly)
+        {
+            return false;
+        }
+
+        SlashCommand command = _slashItems[Math.Clamp(_slashIndex, 0, _slashItems.Count - 1)];
+        (string replacement, int caretOffset) = SlashCommands.Build(command, rows, cols);
+        int start = Math.Clamp(_slashStart, 0, _text.Length);
+        int length = Math.Clamp(_caret - start, 0, _text.Length - start);
+        _slashOpen = false;
+        _slashItems = [];
+        _slashIndex = 0;
+        ApplyEdit(start, length, replacement, start + caretOffset, start + caretOffset);
+        return true;
+    }
+
+    private void UpdateSlashMenu()
+    {
+        if (IsReadOnly)
+        {
+            _slashOpen = false;
+            return;
+        }
+
+        if (SlashCommands.TryMatch(_text, _caret, out SlashMatch match))
+        {
+            _slashOpen = true;
+            _slashStart = match.Start;
+            _slashItems = [.. match.Items];
+            _slashIndex = 0;
+        }
+        else
+        {
+            _slashOpen = false;
+            _slashItems = [];
+            _slashIndex = 0;
+        }
+
+        Invalidate();
+    }
 
     public int CaretIndex => _caret;
 
@@ -559,7 +637,52 @@ public sealed class MarkdownEditor : Control
             g.DrawLine(pen, x, LineTop(caretLine) + 1f, x, LineTop(caretLine) + lineHeight - 1f);
         }
 
+        PaintSlashMenu(g);
         PaintScrollbar(g);
+    }
+
+    private void PaintSlashMenu(Graphics g)
+    {
+        if (!_slashOpen || _slashItems.Count == 0)
+        {
+            return;
+        }
+
+        Font font = MonoFont;
+        float itemHeight = MathF.Max(20f, LineHeight);
+        float width = 240f;
+        float x = MathF.Min(TextLeft + 28f, MathF.Max(4f, ClientSize.Width - width - 6f));
+        int caretLine = Math.Clamp(LineOf(_caret), 0, Math.Max(0, _lines.Count - 1));
+        float y = LineTop(caretLine) + LineHeight;
+        float height = itemHeight * _slashItems.Count + 8f;
+        if (y + height > ClientSize.Height - 8f)
+        {
+            y = MathF.Max(4f, LineTop(caretLine) - height);
+        }
+
+        var box = new RectangleF(x, y, width, height);
+        using (var fill = new SolidBrush(_theme.Colors.Surface))
+        {
+            g.FillRectangle(fill, box);
+        }
+
+        using (var border = new Pen(_theme.Colors.BorderStrong, 1f))
+        {
+            g.DrawRectangle(border, box.X, box.Y, box.Width, box.Height);
+        }
+
+        for (int i = 0; i < _slashItems.Count; i++)
+        {
+            var item = new RectangleF(box.X + 3f, box.Y + 4f + i * itemHeight, box.Width - 6f, itemHeight);
+            if (i == _slashIndex)
+            {
+                using var selected = new SolidBrush(_theme.Colors.AccentSoft);
+                g.FillRectangle(selected, item);
+            }
+
+            using var text = new SolidBrush(_theme.Colors.Text);
+            g.DrawString(L.T(_slashItems[i].LabelKey), font, text, item.X + 4f, item.Y + 1f);
+        }
     }
 
     private readonly List<(string Text, float X, Brush Brush)> _runPool = [];
@@ -730,10 +853,12 @@ public sealed class MarkdownEditor : Control
 
         if (TryAutoPair(c))
         {
+            UpdateSlashMenu();
             return true;
         }
 
         InsertText(c.ToString());
+        UpdateSlashMenu();
         return true;
     }
 
@@ -741,6 +866,48 @@ public sealed class MarkdownEditor : Control
     {
         bool ctrl = e.Control;
         bool shift = e.Shift;
+
+        if (_slashOpen)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Up:
+                    SlashMove(-1);
+                    e.Handled = true;
+                    return;
+                case Keys.Down:
+                    SlashMove(1);
+                    e.Handled = true;
+                    return;
+                case Keys.Enter or Keys.Tab:
+                {
+                    SlashCommand current = _slashItems[Math.Clamp(_slashIndex, 0, _slashItems.Count - 1)];
+                    if (current.Id == "table")
+                    {
+                        using var sizeDialog = new TableSizeDialog();
+                        if (sizeDialog.ShowDialog(FindForm()) != DialogResult.OK)
+                        {
+                            SlashCancel();
+                        }
+                        else
+                        {
+                            SlashAccept(sizeDialog.Rows, sizeDialog.Columns);
+                        }
+                    }
+                    else
+                    {
+                        SlashAccept();
+                    }
+
+                    e.Handled = true;
+                    return;
+                }
+                case Keys.Escape:
+                    SlashCancel();
+                    e.Handled = true;
+                    return;
+            }
+        }
 
         if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
         {
