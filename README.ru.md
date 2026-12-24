@@ -287,9 +287,11 @@ samples/              экскурсия по функциям и образец
   спрашивает подтверждение.
 * **Не исполняет HTML и JavaScript.** Документ не может запустить код внутри просмотрщика.
 * **Нет плагинов.** Набор функций — это набор функций.
-* **Mermaid покрывает семь типов.** `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`,
-  `sankey`, `xychart`, `C4` и `block` показывают исходник с пояснением; непонятая схема никогда не
-  ломает страницу.
+* **Mermaid покрывает основные типы.** Нативно рисуются `flowchart`, `sequenceDiagram`, `pie`,
+  `classDiagram`, `gantt`, `journey`, `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`,
+  `xychart`, `block`, `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`,
+  `kanban`, `radar`, `treemap` и `zenuml`; неизвестный тип показывает исходник с пояснением;
+  непонятая схема никогда не ломает страницу.
 * **Формулы говорят на словаре KaTeX/MathJax** — те же команды, что и документ, написанный под
   любой из этих движков, — но вёрстку делает собственный движок: ни MathJax, ни KaTeX, ни
   веб-шрифтов, ни сети. Нумерация (`\label`, `\tag`) и цвета разбираются, но не рисуются.

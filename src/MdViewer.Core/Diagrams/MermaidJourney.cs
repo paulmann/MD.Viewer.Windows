@@ -59,7 +59,7 @@ public static class MermaidJourney
                 continue;
             }
 
-            current.Tasks.Add(new JourneyTask(name, score, actors));
+            current.Tasks.Add(new JourneyTask(name, Math.Clamp(score, 0, 5), actors));
         }
 
         JourneySection[] withTasks = result.Sections.Where(s => s.Tasks.Count > 0).ToArray();

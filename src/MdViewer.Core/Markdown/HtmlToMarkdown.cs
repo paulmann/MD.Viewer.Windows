@@ -18,7 +18,7 @@ public static class HtmlToMarkdown
 
     public static string Convert(string? html)
     {
-        if (string.IsNullOrEmpty(html))
+        if (string.IsNullOrWhiteSpace(html))
         {
             return string.Empty;
         }
@@ -270,6 +270,36 @@ public static class HtmlToMarkdown
 
         string text = normalized.ToString().Trim();
         return text.Length > MaxOutputChars ? text[..MaxOutputChars] : text;
+    }
+
+    /// <summary>W04: true when a URL may be kept as a Markdown link or image target.</summary>
+    public static bool IsSafeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        string value = url.Trim();
+        if (value.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (value.StartsWith('#'))
+        {
+            return true;
+        }
+
+        int colon = value.IndexOf(':');
+        int slash = value.IndexOfAny(['/', '\\', '?', '#']);
+        if (colon > 0 && (slash < 0 || colon < slash))
+        {
+            string scheme = value[..colon].ToLowerInvariant();
+            return scheme is "http" or "https" or "mailto" or "ftp";
+        }
+
+        return true;
     }
 
     private static void CloseLink(StringBuilder output, int start, string href)

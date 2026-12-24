@@ -6,7 +6,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-545%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-558%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -296,7 +296,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 545 checks
+pwsh -File build/build.ps1 -Task test      # build + 558 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 
@@ -343,8 +343,10 @@ samples/              Feature tour and a Russian typography sample
   subset (`<details>/<summary>`, `<kbd>`, `<mark>`, `<sub>`, `<sup>`, `<br>`) becomes native nodes;
   any other raw HTML is shown as source.
 * **No plugin system.** The feature set is the feature set.
-* **Mermaid covers the common diagram types.** `sankey-beta`, `C4…`, `requirementDiagram`,
-  `architecture-beta`, `packet-beta`, `kanban`, `radar`, `treemap` and `zenuml` show their source
+* **Mermaid covers the common diagram types.** `flowchart`, `sequenceDiagram`, `pie`, `classDiagram`,
+  `gantt`, `journey`, `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`,
+  `block`, `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`, `kanban`,
+  `radar`, `treemap` and `zenuml` are drawn natively; an unknown type shows its source
   with a clear note; DOT/D2/PlantUML support is a subset that falls back to a code card; a diagram
   that cannot be parsed never breaks the page.
 * **Formulas speak the KaTeX/MathJax vocabulary** — the same commands a document written for either

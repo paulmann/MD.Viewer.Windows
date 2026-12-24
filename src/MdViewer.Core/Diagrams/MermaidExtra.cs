@@ -918,7 +918,7 @@ public static class MermaidBlockBeta
 
             if (line.StartsWith("columns", StringComparison.OrdinalIgnoreCase))
             {
-                if (int.TryParse(line[7..].Trim(), out int columns) && columns > 0)
+                if (int.TryParse(line[7..].Trim(), out int columns) && columns is > 0 and <= 12)
                 {
                     result.Columns = Math.Clamp(columns, 1, 12);
                 }

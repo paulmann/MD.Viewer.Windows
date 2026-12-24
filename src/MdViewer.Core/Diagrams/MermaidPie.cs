@@ -59,7 +59,7 @@ public static class MermaidPie
             string label = MermaidDiagrams.Clean(line[..colon]);
             string number = line[(colon + 1)..].Trim();
 
-            if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value < 0)
+            if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value) || value < 0)
             {
                 error = $"bad value for '{label}': {number}";
                 return false;

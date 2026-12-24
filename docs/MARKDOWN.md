@@ -39,7 +39,8 @@ broken; **source** — shown as text in a labelled card.
 | &#96;&#96;&#96;mermaid with `timeline` | Periods, events | full |
 | &#96;&#96;&#96;mermaid with `quadrantChart` / `xychart` | Point quadrant and x/y chart | full |
 | &#96;&#96;&#96;mermaid with `block` (beta) | Block grid | full |
-| &#96;&#96;&#96;mermaid with `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`, `kanban`, `radar`, `treemap`, `zenuml` | Source card labelled "MERMAID · … NOT SUPPORTED YET" | graceful |
+| &#96;&#96;&#96;mermaid with `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`, `kanban`, `radar`, `treemap`, `zenuml` | Native diagram visual | full |
+| &#96;&#96;&#96;mermaid with an unknown type | Source card with the parser's reason | graceful |
 | &#96;&#96;&#96;mermaid that fails to parse | Source card with the parser's reason | graceful |
 | &#96;&#96;&#96;dot / `graphviz` | Graphviz `digraph`/`graph` subset (nodes with labels, `->`/`--` edges) translated to the flowchart renderer | full (subset) |
 | &#96;&#96;&#96;d2 | D2 nodes, labels and `->` connections translated to the flowchart renderer | full (subset) |
@@ -147,6 +148,15 @@ Two switches in **View**:
 * **Diagnostics** live on `MarkdownDocument.Diagnostics`; unknown constructs degrade to source text
   or an info diagnostic rather than throwing.
 
+## Rendering profiles
+
+MarkdownOptions is selected by a named profile (Settings → Rendering profile or --profile <name>):
+
+* **full** — every extension on (default).
+* **commonmark** — strict CommonMark: tables, strikethrough, task lists, footnotes, definition lists, sub/sup, ==mark==, emoji shortcodes, math, Mermaid, attribute syntax, front matter, single-newline breaks, typography and pattern/glossary helpers off.
+* **github** — GFM plus footnotes, math, Mermaid and front matter; MD-only syntax (definition lists, sub/sup, marks, emoji, attributes, single-newline breaks) off.
+* **obsidian** — GFM-like set plus definition lists, ==mark==, emoji, attributes and smart punctuation; sub/sup and single-newline breaks off.
+
 ## Known gaps
 
 What is **not** implemented, so you can plan around it:
@@ -161,8 +171,9 @@ What is **not** implemented, so you can plan around it:
 * **Entities cover ~350 HTML5 names plus numeric references**, not all 2200 HTML5 names; an
   unknown name stays verbatim.
 * **Definition lists** accept up to eight term lines per block.
-* **Mermaid**: `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`,
-  `kanban`, `radar`, `treemap` and `zenuml` show source. Frames (`loop`/`alt`/`opt`) are labelled
+* **Mermaid**: an unknown diagram type shows its source (labelled card); all types listed above,
+  including `sankey-beta`, `C4…`, `requirementDiagram`, `architecture-beta`, `packet-beta`, `kanban`,
+  `radar`, `treemap` and `zenuml`, are drawn natively. Frames (`loop`/`alt`/`opt`) are labelled
   bands; `activate`/`deactivate` are ignored.
 * **Diagram adapters are subsets**: DOT ignores attributes other than node `label=` and edge
   direction styles; D2 skips nested blocks (`{ … }`) and styling keys; PlantUML covers sequence

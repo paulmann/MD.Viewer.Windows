@@ -111,3 +111,7 @@ requests, 10 s total, 8 s per request, 64 MB / 100 MP / 32 000 px per image) sti
   executed, and `--diagnostics` never prints document content.
 * Opening a document with the GUI refuses files over 64 MB and asks before opening a binary file
   (NUL byte in the first 4 KB). `--export` reads through the same encoding detector.
+
+- `--profile <full|commonmark|github|obsidian>` selects the rendering compatibility profile for this session (extension switches in `MarkdownOptions`).
+
+- `--check-links` — audit local links of a document (exit 0 clean, 1 broken links, 2 bad arguments); never touches the network.

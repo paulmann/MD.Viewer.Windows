@@ -47,8 +47,6 @@ public static class PathGuard
             || value.StartsWith(@"\\?\", StringComparison.Ordinal);
     }
 
-    public static bool IsLocalPath(string? path) => !IsNetworkPath(path);
-
     public static List<string> FilterLocal(IEnumerable<string>? paths)
     {
         var result = new List<string>();

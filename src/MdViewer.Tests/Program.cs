@@ -80,6 +80,8 @@ internal static class Program
         AutocompleteTests.Run();
         FuzzTests.Run();
         KeyMapTests.Run();
+        AuditBugsTests.Run();
+        BIntegrationTests.Run();
 
         return Harness.Summarize();
     }

@@ -41,12 +41,12 @@ public static class MoreDiagramTests
             }));
 
         Harness.Test("radar parses axes and curves", () =>
-            Parses<RadarDiagram>("radar-beta\ntitle Skills\naxis a[\"Code\"]\naxis b[\"Tests\"]\ncurve now[\"Now\"]{80, 60}\n", d =>
+            Parses<RadarDiagram>("radar-beta\ntitle Skills\naxis a[\"Code\"]\naxis b[\"Tests\"]\naxis c[\"Docs\"]\ncurve now[\"Now\"]{80, 60, 70}\n", d =>
             {
                 Harness.Equal("Skills", d.Title ?? "", "title");
-                Harness.Equal(2, d.Axes.Count, "axes");
+                Harness.Equal(3, d.Axes.Count, "axes");
                 Harness.Equal(1, d.Series.Count, "series");
-                Harness.Equal(2, d.Series[0].Values.Count, "values");
+                Harness.Equal(3, d.Series[0].Values.Count, "values");
             }));
 
         Harness.Test("treemap parses weighted items", () =>

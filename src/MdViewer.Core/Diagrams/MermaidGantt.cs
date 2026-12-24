@@ -171,7 +171,14 @@ public static partial class MermaidGantt
             Match match = DurationPattern().Match(token);
             if (match.Success)
             {
-                int amount = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int amount)
+                    || amount < 0
+                    || amount > 36500)
+                {
+                    error = $"bad duration '{token}'";
+                    return false;
+                }
+
                 string unit = match.Groups[2].Success ? match.Groups[2].Value.ToLowerInvariant() : "d";
                 duration = unit switch
                 {

@@ -426,19 +426,6 @@ public sealed class MoreDiagramVisual : BlockLayout
         }
     }
 
-    private string Clip(string text, PaintContext ctx, Font font, float maxWidth)
-    {
-        if (ctx.Fonts.Measure(text, font) <= maxWidth || text.Length == 0)
-        {
-            return text;
-        }
-
-        string trimmed = text;
-        while (trimmed.Length > 1 && ctx.Fonts.Measure(trimmed + "…", font) > maxWidth)
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        return trimmed + "…";
-    }
+    private string Clip(string text, PaintContext ctx, Font font, float maxWidth) =>
+        TextTruncation.Fit(text, t => ctx.Fonts.Measure(t, font), maxWidth);
 }

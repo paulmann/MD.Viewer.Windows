@@ -278,17 +278,7 @@ public sealed class GanttVisual : BlockLayout
             }
 
             float rowCenter = top + height / 2f;
-            string name = task.Name;
-            float maxNameWidth = _labelWidth - 12f * scale;
-            if (ctx.Fonts.Measure(name, nameFont) > maxNameWidth)
-            {
-                while (name.Length > 1 && ctx.Fonts.Measure(name + "…", nameFont) > maxNameWidth)
-                {
-                    name = name[..^1];
-                }
-
-                name += "…";
-            }
+            string name = TextTruncation.Fit(task.Name, t => ctx.Fonts.Measure(t, nameFont), _labelWidth - 12f * scale);
 
             ctx.G.DrawString(name, nameFont, ctx.Brush(Ctx.Colors.Text), Left + 4f * scale, rowCenter - ctx.Fonts.Metrics(nameFont).LineSpacing / 2f);
 
@@ -423,17 +413,7 @@ public sealed class JourneyVisual : BlockLayout
             }
 
             float center = top + height / 2f;
-            string name = task.Name;
-            float maxName = _labelWidth - 10f * scale;
-            if (ctx.Fonts.Measure(name, nameFont) > maxName)
-            {
-                while (name.Length > 1 && ctx.Fonts.Measure(name + "…", nameFont) > maxName)
-                {
-                    name = name[..^1];
-                }
-
-                name += "…";
-            }
+            string name = TextTruncation.Fit(task.Name, t => ctx.Fonts.Measure(t, nameFont), _labelWidth - 10f * scale);
 
             ctx.G.DrawString(name, nameFont, ctx.Brush(Ctx.Colors.Text), Left + 4f * scale, center - ctx.Fonts.Metrics(nameFont).LineSpacing / 2f);
 
