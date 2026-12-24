@@ -1275,6 +1275,15 @@ public sealed class LayoutEngine
             MdViewer.Core.Diagrams.QuadrantDiagram quadrant => QuadrantVisual.Create(_context, block, quadrant, left, y, width),
             MdViewer.Core.Diagrams.XyChartDiagram chart => XyChartVisual.Create(_context, block, chart, left, y, width),
             MdViewer.Core.Diagrams.BlockDiagram grid => BlockGridVisual.Create(_context, block, grid, left, y, width),
+            MdViewer.Core.Diagrams.SankeyDiagram sankey => MoreDiagramVisual.Create(_context, block, sankey, left, y, width),
+            MdViewer.Core.Diagrams.RadarDiagram radar => MoreDiagramVisual.Create(_context, block, radar, left, y, width),
+            MdViewer.Core.Diagrams.TreemapDiagram treemap => MoreDiagramVisual.Create(_context, block, treemap, left, y, width),
+            MdViewer.Core.Diagrams.KanbanDiagram kanban => MoreDiagramVisual.Create(_context, block, kanban, left, y, width),
+            MdViewer.Core.Diagrams.PacketDiagram packet => MoreDiagramVisual.Create(_context, block, packet, left, y, width),
+            MdViewer.Core.Diagrams.RequirementDiagram requirement => MoreDiagramVisual.Create(_context, block, requirement, left, y, width),
+            MdViewer.Core.Diagrams.ArchitectureDiagram architecture => MoreDiagramVisual.Create(_context, block, architecture, left, y, width),
+            MdViewer.Core.Diagrams.C4Diagram c4 => MoreDiagramVisual.Create(_context, block, c4, left, y, width),
+            MdViewer.Core.Diagrams.ZenUmlDiagram zen => MoreDiagramVisual.Create(_context, block, zen, left, y, width),
             _ => null,
         };
 

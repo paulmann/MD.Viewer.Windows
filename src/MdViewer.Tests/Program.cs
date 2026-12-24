@@ -66,6 +66,7 @@ internal static class Program
         CodeBlockTests.Run();
         ReadingSettingsTests.Run();
         UiLayoutTests.Run();
+        MoreDiagramTests.Run();
 
         return Harness.Summarize();
     }

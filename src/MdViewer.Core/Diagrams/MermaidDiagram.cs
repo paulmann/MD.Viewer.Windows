@@ -273,10 +273,7 @@ public sealed class JourneyTask(string name, int score, string actors)
 /// <summary>Chooses a parser by the diagram header and reports why others are unsupported.</summary>
 public static class MermaidDiagrams
 {
-    private static readonly string[] KnownUnsupported =
-    [
-        "sankey-beta", "C4Context", "requirementDiagram", "architecture-beta", "packet-beta", "kanban", "radar", "treemap", "zenuml",
-    ];
+    private static readonly string[] KnownUnsupported = [];
 
     public static bool TryParse(string source, out MermaidDiagram? diagram, out string? error)
     {
@@ -428,6 +425,19 @@ public static class MermaidDiagrams
                 if (MermaidBlockBeta.TryParse(source, out BlockDiagram? blocks, out error) && blocks is not null)
                 {
                     diagram = blocks;
+                    return true;
+                }
+
+                return false;
+
+            case "sankey-beta" or "sankey" or "radar-beta" or "radar" or "treemap-beta" or "treemap" or "kanban"
+                or "packet-beta" or "packet" or "requirementdiagram" or "requirement"
+                or "architecture-beta" or "architecture"
+                or "c4context" or "c4container" or "c4component" or "c4dynamic" or "c4deployment" or "c4"
+                or "zenuml":
+                if (MermaidMore.TryParse(keyword, source, out MermaidDiagram? extra, out error) && extra is not null)
+                {
+                    diagram = extra;
                     return true;
                 }
 

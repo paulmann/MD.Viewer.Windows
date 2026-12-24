@@ -37,7 +37,7 @@ public static class HtmlRenderExportTests
 
         Harness.Test("unsupported mermaid still exports its source card", () =>
         {
-            MarkdownDocument document = new MarkdownParser().Parse("```mermaid\nsankey-beta\n  A,B,10\n```");
+            MarkdownDocument document = new MarkdownParser().Parse("```mermaid\nquantumChart\n  A -> B\n```");
             string html = RenderedHtmlExporter.ToHtml(document);
             Harness.Contains(html, "<pre class=\"mermaid-src\">", "source card kept");
             Harness.NotContains(html, "<img class=\"md-rendered\"", "no fake image");

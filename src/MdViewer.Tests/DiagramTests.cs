@@ -67,12 +67,12 @@ public static class DiagramTests
 
         Harness.Test("unsupported diagram falls back to source card", () =>
         {
-            var document = new MarkdownParser().Parse("```mermaid\nsankey-beta\n  A,B,10\n```");
+            var document = new MarkdownParser().Parse("```mermaid\nquantumChart\n  A -> B\n```");
             using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
             renderer.SetDocument(document);
             DocumentLayout layout = renderer.EnsureLayout(700f)!;
             Harness.True(layout.Blocks[0] is MermaidVisual, "fallback visual");
-            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? "", "not supported", "reason shown");
+            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? "", "unknown diagram type", "reason shown");
         });
 
         Harness.Suite("mermaid: sequence");
