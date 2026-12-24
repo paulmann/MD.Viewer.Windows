@@ -1254,7 +1254,7 @@ public sealed class LayoutEngine
 
     private BlockLayout? TryCreateDiagramVisual(Block source, string sourceText, float left, float width, ref float y)
     {
-        if (!MdViewer.Core.Diagrams.MermaidDiagrams.TryParse(sourceText, out MdViewer.Core.Diagrams.MermaidDiagram? model, out _) || model is null)
+        if (!MdViewer.Core.Diagrams.MermaidDiagrams.TryParseCached(sourceText, out MdViewer.Core.Diagrams.MermaidDiagram? model, out _) || model is null)
         {
             return null;
         }
@@ -1306,7 +1306,7 @@ public sealed class LayoutEngine
             return diagram;
         }
 
-        MdViewer.Core.Diagrams.MermaidDiagrams.TryParse(block.Source, out _, out string? error);
+        MdViewer.Core.Diagrams.MermaidDiagrams.TryParseCached(block.Source, out _, out string? error);
 
         Font mono = _fonts.MonoFont(Type.MonoSize * 0.9f * _theme.Scale);
         float lineHeight = _fonts.Metrics(mono).LineSpacing;

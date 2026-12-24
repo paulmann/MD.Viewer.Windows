@@ -275,6 +275,12 @@ public static class MermaidDiagrams
 {
     private static readonly string[] KnownUnsupported = [];
 
+    /// <summary>W07: shared bounded LRU cache of parsed models (used by the layout engine).</summary>
+    public static DiagramModelCache Cache { get; } = new(48);
+
+    public static bool TryParseCached(string source, out MermaidDiagram? diagram, out string? error) =>
+        Cache.TryParse(source, out diagram, out error);
+
     public static bool TryParse(string source, out MermaidDiagram? diagram, out string? error)
     {
         diagram = null;

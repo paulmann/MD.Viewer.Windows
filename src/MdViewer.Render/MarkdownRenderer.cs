@@ -44,6 +44,9 @@ public sealed class MarkdownRenderer : IDisposable
 
     public DocumentLayout? Layout => _layout;
 
+    /// <summary>W07: number of blocks actually painted by the last PaintContent call (viewport culling).</summary>
+    public int LastPaintedBlocks { get; private set; }
+
     public RenderSettings Settings { get; set; } = new();
 
     public event EventHandler? LayoutChanged;
@@ -196,6 +199,7 @@ public sealed class MarkdownRenderer : IDisposable
             HoverControl = hoverControl,
         };
 
+        LastPaintedBlocks = 0;
         foreach (BlockLayout block in _layout.Blocks)
         {
             if (block.Bottom < scrollY - 40f)
@@ -209,6 +213,7 @@ public sealed class MarkdownRenderer : IDisposable
             }
 
             block.Paint(context);
+            LastPaintedBlocks++;
         }
 
         g.Restore(state);
