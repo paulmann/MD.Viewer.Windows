@@ -6,11 +6,11 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-558%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-575%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
-📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.1 MB · portable exe 50 MB
+📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.2 MB · portable exe 50.4 MB
 
 **Read this in:** English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md)
 
@@ -20,6 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
+- [What's new in 1.8.0](#whats-new-in-180)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -77,6 +78,29 @@ light and dark mode without a single web asset.
 
 ---
 
+## What's new in 1.8.0
+
+* **Compatibility profiles** — `full` (default), `commonmark`, `github` and `obsidian` select which
+  Markdown extensions are parsed; pick one in Settings or with `--profile <name>` (aliases `gfm`,
+  `common-mark`, `cm`, `strict`).
+* **Mermaid** — nine more families drawn natively: `sankey-beta`, `radar-beta`, `treemap-beta`,
+  `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/
+  `Component`/`Dynamic`/`Deployment`) and `zenuml`; unknown types still fall back to a source card
+  with a diagnostic.
+* **Editor** — slash commands (`/`: heading, list, table with size chooser, code, link, quote),
+  HTML/CF_HTML clipboard paste converted to Markdown with safe URLs, and autocomplete for anchors,
+  files, emoji and TeX commands.
+* **DOCX and autosave** — `--export docx` plus an OOXML importer with zip limits; crash-safe draft
+  autosave with up to 20 history snapshots.
+* **Find in Files and Link Checker** — `Ctrl+Shift+F` folder search (case, word, regex, masks, hit
+  cap) and offline `--check-links` with exit codes `0`/`1`/`2`.
+* **Keymap** — rebindable shortcuts with conflict refusal, reset, JSON persistence and the Key
+  Bindings dialog.
+* **Quality and security** — deterministic fuzzing, soak and a 120 KB benchmark; 575 checks, zero
+  compiler warnings; fixes for heading numbering, clipboard retries, gantt overflow, pie
+  NaN/Infinity and bounded block columns.
+
+---
 ## Requirements
 
 * Windows 10 1809+ or Windows 11 (x64).
@@ -86,14 +110,14 @@ light and dark mode without a single web asset.
 
 That matters because Windows itself carries only **.NET Framework 4.8** — it does not include
 .NET 8, 10 or 11, and .NET 11 is still a release candidate. A runtime-dependent build would not
-start on a clean machine; this one carries its own runtime: of the 52.5 MB file, roughly 50 MB is
+start on a clean machine; this one carries its own runtime: of the 52.8 MB file, roughly 50 MB is
 that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdview.exe`).
 
 ---
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.7.0-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.8.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -191,11 +215,12 @@ gracefully, is in **[docs/MARKDOWN.md](docs/MARKDOWN.md)**.
   equation tags and `\eqref` references, and `\newcommand`/`\def` macros
 * Mermaid drawn natively — `flowchart`/`graph`, `sequenceDiagram`, `pie`, `classDiagram`,
   `stateDiagram-v2`, `gantt`, `journey`, `erDiagram`, `gitGraph`, `mindmap`, `timeline`,
-  `quadrantChart`, `xychart` and `block`; Graphviz DOT, D2 and PlantUML (sequence/class) subsets
+  `quadrantChart`, `xychart`, `block`, `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) and `zenuml`; Graphviz DOT, D2 and PlantUML (sequence/class) subsets
   are translated into the native renderers; unsupported types fall back to a readable source card
   with a diagnostic
 * Input formats: CSV/TSV, `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd are converted on
   open; exports: HTML (formulas and diagrams embedded), text, PNG, PDF (A4/Letter), EPUB 3, SVG
+* Compatibility profiles: `full` (default), `commonmark`, `github` and `obsidian` (Settings or `--profile`); **Find in Files** (`Ctrl+Shift+F`), **Link Checker** (`--check-links`), keymap dialog and editor completion (anchors, files, emoji, TeX)
 * Reader settings: text size, line height, body font family, focus mode, pinned column width and
   palette overrides via JSON; Find & Replace (`Ctrl+H`), table editor, symbol palette
 * Images resolved relative to the document, captions from alt text, graceful placeholder when a
@@ -231,11 +256,13 @@ mdview [file.md] [options]
 | `--palette <json>` | Palette overrides, e.g. `{"Surface":"#fdf6e3"}` |
 | `--focus` / `--no-focus` | Focus mode (dim blocks outside the viewport centre) |
 | `--serif` / `--sans` | Reading font family |
-| `--numbering` | Number the headings |
+| --numbering | Number the headings |
+| `--profile <full\|commonmark\|github\|obsidian>` | Markdown compatibility profile (gfm, common-mark, cm, strict accepted) |
+| `--check-links` | Offline link report for a local Markdown file; exit 0/1/2 |
 | `--line <n>`, `--anchor <id>` | Jump to a line or a heading anchor |
 | `--maximized`, `--fullscreen` | Window state |
 | `--watch` / `--no-watch` | Reload on file change |
-| `--export html\|text\|png\|pdf\|md\|epub\|svg`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
+| `--export html\|text\|png\|pdf\|md\|epub\|svg\|docx`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
 | `--export-scale <0.5…4>`, `--paper a4\|letter` | Raster scale for HTML/PNG/SVG/EPUB and PDF page size |
 | `--force` | Overwrite an existing output file (export, screenshots, icon/dialog captures) |
 | `--print` | Open the print dialog |
@@ -256,7 +283,7 @@ Exit codes: `0` success, `2` bad arguments/missing input/output equals source, `
 ```
 Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · F5 reload · Shift+F5 reload all tabs
 Ctrl+R rendered · Ctrl+U source · Ctrl+E editor · Ctrl+Shift+M cycle
-Ctrl+F find · F3 find again · Esc close find
+Ctrl+F find · F3 find again · Ctrl+Shift+F find in files · Esc close find
 Ctrl+Shift+C copy Markdown · Ctrl+Shift+H copy HTML · Ctrl+K command palette · Alt+Left / Alt+Right history
 Ctrl+W close tab · Ctrl+T new tab · Ctrl+Tab next tab
 Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme · Ctrl+, settings

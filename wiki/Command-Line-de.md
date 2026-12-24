@@ -50,3 +50,11 @@ Aliase: `-m/--view`, `-l`, `-a`, `--outline`/`--sidebar`, `--max`, `-v`, `-h/-?`
 Entwicklung: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
 `--about-shot <file>`, `--save-icon <file>`; vorhandene Dateien brauchen `--force`.
+
+## Neu in 1.8.0
+
+| Schalter | Bedeutung |
+| --- | --- |
+| `--profile <full\|commonmark\|github\|obsidian>` | Markdown-Kompatibilitätsprofil (Aliasse `gfm`, `common-mark`, `cm`, `strict` erlaubt) |
+| `--check-links` | Offline-Linkbericht für eine lokale Markdown-Datei; Exit-Code `0` ok, `1` defekte Links, `2` Argument-/Lesefehler |
+| `--export docx` | Minimaler OOXML-DOCX-Export |

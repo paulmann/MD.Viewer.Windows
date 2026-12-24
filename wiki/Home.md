@@ -5,7 +5,7 @@ GDI+ painting. **No browser engine, no .NET installation, no CDN, no telemetry**
 self-contained `mdview.exe`.
 
 📥 **[Download the latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-installer 35.1 MB · portable exe 50 MB
+installer 35.2 MB · portable exe 50.4 MB
 
 | | |
 | --- | --- |
@@ -58,3 +58,11 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 ## Licence
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
+
+## New in 1.8.0
+
+* **Compatibility profiles** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, aliases `gfm`, `common-mark`, `cm`, `strict`).
+* **Mermaid** — nine more native types: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 and `zenuml`.
+* **Editor** — slash commands, HTML-clipboard paste to Markdown, autocomplete for anchors, files, emoji and TeX.
+* **Documents** — DOCX export/import, draft autosave with history snapshots, Find in Files (`Ctrl+Shift+F`), offline link checker (`--check-links`) and a rebindable keymap.
+* 575 checks, zero compiler warnings.

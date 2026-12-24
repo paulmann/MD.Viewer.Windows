@@ -48,3 +48,11 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 डेवलपमेंट: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
 `--about-shot <file>`, `--save-icon <file>`; मौजूदा फ़ाइल के लिए `--force` आवश्यक।
+
+## 1.8.0 में नए स्विच
+
+| स्विच | अर्थ |
+| --- | --- |
+| `--profile <full\|commonmark\|github\|obsidian>` | Markdown संगतता प्रोफ़ाइल (उपनाम `gfm`, `common-mark`, `cm`, `strict` स्वीकार्य) |
+| `--check-links` | स्थानीय Markdown फ़ाइल की ऑफ़लाइन लिंक रिपोर्ट; कोड `0` ठीक, `1` टूटे लिंक, `2` तर्क/पठन त्रुटि |
+| `--export docx` | न्यूनतम OOXML DOCX निर्यात |

@@ -35,3 +35,8 @@ CommonMark 核心加 GFM 与 MD.Scribe 扩展。完整契约见
 文档目录内的 `.md/.mdown/.txt` 在查看器中打开，`png/jpg/jpeg/gif/webp/pdf` 通过系统关联打开；
 其他本地文件或目录外路径需要确认；可执行文件永不启动；设备命名空间（`\\.\`、`\\?\`）被拒绝；
 SMB/UNC 路径与 http/https 来源按需工作；本地文档中的绝对 UNC 图片仍被阻止。
+
+## 配置与新图表（1.8.0）
+
+* **配置** — `full`（默认）、`commonmark`、`github`、`obsidian`。CommonMark 关闭表格、删除线、任务列表、脚注、定义列表、marks、emoji、数学、Mermaid、属性、front matter、智能标点和单换行分段；GitHub 保留 GFM、front matter 和 Mermaid；Obsidian 保留库语法。
+* **Mermaid** — `sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4（`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`）和 `zenuml` 由内置解析器与绘图器原生支持；非法值与未知类型安全回退到源码卡片。

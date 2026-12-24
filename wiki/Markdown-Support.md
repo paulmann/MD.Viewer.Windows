@@ -60,3 +60,8 @@ folder ask for confirmation (default No). Executables (`.exe`, `.bat`, `.hta`, `
 never launched — only revealed in Explorer. SMB/UNC paths and http/https sources work on demand;
 device namespaces (`\\.\`, `\\?\`) are refused. A local document's absolute UNC image is refused so
 opening it never triggers SMB; relative images/links inside an SMB document resolve on its share.
+
+## Profiles and new diagrams (1.8.0)
+
+* **Profiles** — `full` (default), `commonmark`, `github`, `obsidian`. CommonMark disables tables, strike, task lists, footnotes, definition lists, marks, emoji, math, Mermaid, attributes, front matter, smart punctuation and single-newline breaks; GitHub keeps GFM plus front matter and Mermaid; Obsidian keeps vault syntax.
+* **Mermaid** — `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) and `zenuml` are parsed and painted natively; malformed values and unknown types fall back safely.

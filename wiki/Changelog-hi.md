@@ -2,6 +2,18 @@
 
 पूरा इतिहास [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) में है।
 
+## 1.8.0 — 2026-12-24
+
+* **Mermaid**: नेटिव `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 और `zenuml` — सत्यापन और परीक्षणों सहित।
+* **प्रोफ़ाइल**: `full`, `commonmark`, `github`, `obsidian` (`--profile`, उपनाम `gfm`, `common-mark`, `cm`, `strict`)।
+* **एडिटर**: स्लैश कमांड, HTML/CF_HTML पेस्ट से Markdown, एंकर/फ़ाइल/emoji/TeX ऑटो-पूर्णता।
+* **दस्तावेज़**: DOCX निर्यात/आयात, 20 स्नैपशॉट सहित ड्राफ़्ट ऑटोसेव, फ़ाइल खोज (`Ctrl+Shift+F`), लिंक जाँच (`--check-links`), पुनर्बद्ध शॉर्टकट।
+* **गुणवत्ता**: फ़ज़िंग, soak, 120 KB बेंचमार्क; 575 जाँचें, 0 चेतावनियाँ; शीर्षक क्रमांकन, क्लिपबोर्ड पुनःप्रयास, gantt ओवरफ़्लो, pie NaN/Infinity और block स्तंभ सीमा ठीक।
+
+## 1.7.0 — 2026-12-24
+
+* पठन अनुभव: रेंडर दृश्य में चयन/संदर्भ मेनू; एडिटर: फ़ॉर्मेट मेनू, ऑटो-पेयर, पंक्ति संचालन; सूत्र: भौतिकी/रसायन/इकाइयाँ, समीकरण टैग, रंग, मैक्रो; नेटिव `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`, `block`; DOT/D2/PlantUML एडाप्टर; सुरक्षित HTML सबसेट; इनपुट फ़ॉर्मैट CSV/TSV, ipynb, RST, AsciiDoc, LaTeX, Rmd/qmd; EPUB 3/PDF/SVG निर्यात; 460 जाँचें।
+
 ## 1.6.3 — 2026-12-23
 
 * **सुरक्षा समीक्षा सुधार (MDV-001…009)**: UNC लिंक किसी भी SMB जाँच से पहले जाँचे जाते हैं

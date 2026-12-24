@@ -6,35 +6,53 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-24
+
 ### Added
 
-- **Keymap dialog**: rebind commands by pressing a chord, conflicts refused, reset to defaults,
-  saved in settings (KeyBindingsDialog).
-- **Keymap and autosave wiring**: MainForm dispatches rebindable commands through KeyMap's
-  custom bindings (KeyBindingsJson in settings); autosave timer writes drafts of dirty documents,
-  recovers a newer draft on open and deletes stale drafts on save (	oast.autosaved*).
-- **Code quality**: compiler warnings reduced to zero (null-safe Harness helpers, cached dialog options,
-  non-obsolete clipboard call); MainForm split into MainForm.Commands.cs (~900 lines); shared
-  TextTruncation.Fit and WidthModes.Normalize remove duplicated helpers.
-- **Editor**: autocomplete popup wired into the editor (caret-anchored list, Up/Down/Enter/Tab/Esc,
-  anchors/files/emoji/TeX command sources from the active document and folder).
-- **Editor**: autocomplete model (anchors, relative files, emoji shortcodes, TeX commands);
-  rebindable keymap with conflict detection (`KeyMap`).
-- **DOCX**: minimal OOXML exporter (`--export docx`) and importer with zip limits.
-- **Autosave**: crash-safe drafts, bounded version snapshots and line diff (`AutosaveStore`).
-- **Performance**: LRU cache of parsed Mermaid models (`DiagramModelCache`).
-- **Robustness**: deterministic fuzzing (2000 inputs), soak and 120 KB first-render benchmark;
-  malicious HTML/link corpus checks across exports.- **Find in Files** (Ctrl+Shift+F) with case/word/regex options, masks and a 1000-hit cap;
-  **Link Checker** (--check-links, report in stdout, exit 0/1/2, offline).
-- **Editor**: slash commands (table, code block, Mermaid, formula, checklist, image, heading;
-  table size dialog) and HTML-clipboard paste converted to Markdown (HtmlToMarkdown, safe URLs only).
+- **Mermaid**: native `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`,
+  `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/
+  `Deployment`) and `zenuml` diagrams with parsers, layouts, validation and tests; an unknown
+  diagram still falls back to a labelled source card.
 - **Rendering profiles**: `full` (default), `commonmark`, `github` and `obsidian` select which
-  Markdown extensions are parsed; chosen in Settings or with `--profile <name>` (MarkdownProfiles).
-- **Mermaid**: native sankey-beta, adar-beta, 	reemap-beta, kanban, packet-beta,
-  equirementDiagram, rchitecture-beta, C4 (C4Context/Container/Component/Dynamic/Deployment)
-  and zenuml diagrams with parsers, layouts and tests; an unknown diagram still falls back to a
-  labelled source card.
+  Markdown extensions are parsed; chosen in Settings or with `--profile <name>` (`gfm`,
+  `common-mark`, `cm`, `strict` aliases accepted); `MarkdownProfiles.TryGet`/`Resolve` expose
+  diagnostics and the effective options.
+- **Editor**: slash-command menu (`heading`, `bullet`, `numbered`, `table` with size dialog,
+  `code`, `link`, `quote`); HTML/CF_HTML clipboard paste converted to Markdown with safe-URL
+  filtering and input limits; autocomplete for anchors, files, emoji and TeX commands.
+- **DOCX**: minimal OOXML exporter (`--export docx`) and importer with zip limits, path
+  traversal and junk-package rejection.
+- **Autosave**: crash-safe drafts, bounded snapshots (20) and status toast (`AutosaveStore`).
+- **Find in Files** (`Ctrl+Shift+F`) with case/word/regex options, file masks and a 500-hit cap.
+- **Link Checker**: offline `--check-links` report with exit codes `0`/`1`/`2`, anchors, local
+  files and external/UNC/device classification.
+- **Keymap**: rebindable shortcuts with normalization, conflict refusal, reset and JSON
+  persistence; Key Bindings dialog.
+- **Quality and security**: deterministic fuzzing (2000 Markdown inputs), diagram/DOCX fuzz,
+  GDI/memory soak and a 120 KB first-render benchmark; goals §9 security corpus across HTML,
+  EPUB, SVG, DOCX and plain text.
 
+### Changed
+
+- **MainForm** split into `MainForm.Commands.cs` (~920 lines of command entry points); shared
+  `WidthModes.Normalize` and `TextTruncation.Fit` remove duplicated helpers.
+- **Performance**: bounded LRU cache of parsed Mermaid models (`DiagramModelCache`) with
+  viewport paint culling.
+- Tests: 460 → 575 checks; zero compiler warnings.
+
+### Fixed
+
+- Heading numbering with skipped levels produced leading zeros (`0.1`, `0.0.1`); it now starts
+  at `1` (`MarkdownParser`).
+- Copy as Markdown / Copy all text now retry clipboard access under contention
+  (`ClipboardSupport.SetTextWithRetry`).
+- Gantt durations overflowed on huge values; parsing now validates the range (0…36500) and
+  reports a parser error instead of throwing (`MermaidGantt`).
+- Pie charts accepted NaN/Infinity; non-finite values are rejected (`MermaidPie`).
+- Journey scores are clamped to 0…5 and `block-beta` columns are bounded to 12 (`MermaidExtra`).
+- Dead code removed: `IsTaskPrefix`, `LocalSessionPaths`, `BlockLayout.SelectionBounds`,
+  `PathGuard.IsLocalPath`.
 ## [1.7.0] — 2026-12-24
 
 ### Added
@@ -669,3 +687,22 @@ painter — no browser engine, no runtime dependency.
   not typeset.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
+
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.3...v1.7.0
+[1.6.3]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.2...v1.6.3
+[1.6.2]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.1...v1.6.2
+[1.6.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.4.1...v1.5.0
+[1.4.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.3.3...v1.4.0
+[1.3.3]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.3.2...v1.3.3
+[1.3.2]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.2.1...v1.3.0
+[1.2.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/paulmann/MD.Viewer.Windows/releases/tag/v1.0.0

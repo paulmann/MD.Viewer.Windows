@@ -17,3 +17,7 @@ símbolos. No se carga nada; la fuente recta es Cambria Math.
 `math coverage` analiza 110 fórmulas (~900 comandos) exigiendo cajas con métricas reales sin nodos de
 respaldo; `fix-04 recursion limits` cubre la profundidad. Pantalla, impresión y PNG comparten el
 layout; HTML conserva el TeX en `span.math-inline` / `span.math-display`.
+
+## Autocompletado en el editor (1.8.0)
+
+Escribir una barra invertida con un prefijo de comando en el editor abre la lista de sugerencias; Enter/Tab inserta el comando, Esc cierra la lista.

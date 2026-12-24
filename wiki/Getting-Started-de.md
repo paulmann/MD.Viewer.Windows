@@ -40,3 +40,12 @@ kopieren · `Alt+←/→` Verlauf · `Ctrl+F` suchen · `Ctrl+W/T/Tab` Tabs · `
 
 `%APPDATA%\MD.Viewer\settings.json` (oder neben der EXE im portablen Modus); atomare Speicherung,
 Dateien über 1 MB werden ignoriert.
+
+## Neu in 1.8.0
+
+* **Markdown-Profil** — Einstellungen → Markdown-Profil oder `--profile full|commonmark|github|obsidian`.
+* **Slash-Menü** — `/` am Zeilenanfang oder nach einem Leerzeichen im Editor tippen; mit Pfeiltasten wählen, Enter fügt ein.
+* **HTML einfügen** — kopierter Rich-Text wird mit `Ctrl+V` im Editor in Markdown umgewandelt, nur sichere URLs bleiben.
+* **DOCX** — `mdview notes.md --export docx`; der Importeur prüft ZIP-Limits und lehnt Müllpakete ab.
+* **Autospeichern und Tasten** — Entwürfe werden alle 15 s gespeichert und beim Öffnen wiederhergestellt; **Einstellungen → Tastenkürzel** belegt Befehle mit Konfliktprüfung neu.
+* **Dateisuche und Links** — `Ctrl+Shift+F` durchsucht einen Ordner; `--check-links notes.md` meldet Anker, lokale Dateien und unsichere Ziele.

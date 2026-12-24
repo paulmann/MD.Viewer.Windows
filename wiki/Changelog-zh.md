@@ -2,6 +2,18 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.8.0 — 2026-12-24
+
+* **Mermaid**：原生 `sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4 和 `zenuml`，带校验与测试。
+* **配置**：`full`、`commonmark`、`github`、`obsidian`（`--profile`，别名 `gfm`、`common-mark`、`cm`、`strict`）。
+* **编辑器**：斜杠命令、HTML/CF_HTML 粘贴为 Markdown、锚点/文件/emoji/TeX 自动补全。
+* **文档**：DOCX 导出/导入、带 20 个快照的草稿自动保存、文件搜索（`Ctrl+Shift+F`）、链接检查（`--check-links`）、可重绑快捷键。
+* **质量**：模糊测试、soak、120 KB 基准；575 项检查，0 条警告；修复标题编号、剪贴板重试、gantt 溢出、pie NaN/Infinity 和 block 列数上限。
+
+## 1.7.0 — 2026-12-24
+
+* 阅读体验：渲染视图选择与右键菜单；编辑器：格式菜单、自动配对、行操作；公式：物理/化学/单位、公式编号、颜色、宏；原生 `erDiagram`、`gitGraph`、`mindmap`、`timeline`、`quadrantChart`、`xychart`、`block`；DOT/D2/PlantUML 适配；安全 HTML 子集；输入格式 CSV/TSV、ipynb、RST、AsciiDoc、LaTeX、Rmd/qmd；EPUB 3/PDF/SVG 导出；460 项检查。
+
 ## 1.6.3 — 2026-12-23
 
 * **安全审查修复（MDV-001…009）**：UNC 链接在任何 SMB 探测前先检查（本地文档直接拒绝，SMB 文档

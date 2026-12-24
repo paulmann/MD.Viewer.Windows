@@ -48,3 +48,11 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 开发参数：`--screenshot <file>` / `--screenshot-delay <ms>`、`--ui-dump`、`--menu-dump`、
 `--theme-clicks <n>`、`--width-clicks <n>`（≤1000）、`--scroll <px>`、`--prefs-shot <file>`、
 `--about-shot <file>`、`--save-icon <file>`；已存在文件需 `--force`。
+
+## 1.8.0 新增选项
+
+| 选项 | 含义 |
+| --- | --- |
+| `--profile <full\|commonmark\|github\|obsidian>` | Markdown 兼容性配置（接受别名 `gfm`、`common-mark`、`cm`、`strict`） |
+| `--check-links` | 本地 Markdown 文件的离线链接报告；退出码 `0` 正常、`1` 有坏链、`2` 参数/读取错误 |
+| `--export docx` | 最小 OOXML DOCX 导出 |

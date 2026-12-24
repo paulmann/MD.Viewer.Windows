@@ -50,3 +50,11 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 Разработка: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
 `--about-shot <file>`, `--save-icon <file>`; существующие файлы требуют `--force`.
+
+## Новое в 1.8.0
+
+| Ключ | Значение |
+| --- | --- |
+| `--profile <full\|commonmark\|github\|obsidian>` | Профиль совместимости Markdown (принимаются алиасы `gfm`, `common-mark`, `cm`, `strict`) |
+| `--check-links` | Офлайн-отчёт по ссылкам локального Markdown-файла; код `0` — всё в порядке, `1` — есть битые ссылки, `2` — ошибка аргументов/чтения |
+| `--export docx` | Минимальный экспорт DOCX (OOXML) |

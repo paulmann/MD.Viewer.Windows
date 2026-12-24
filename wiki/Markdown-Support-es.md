@@ -39,3 +39,8 @@ con la asociación del sistema. Otros archivos locales y rutas fuera de la carpe
 los ejecutables nunca se lanzan; los espacios de dispositivo (`\\.\`, `\\?\`) se rechazan; las rutas
 SMB/UNC y las URL http/https funcionan bajo demanda; una imagen UNC absoluta en un documento local
 sigue bloqueada.
+
+## Perfiles y nuevos diagramas (1.8.0)
+
+* **Perfiles** — `full` (predeterminado), `commonmark`, `github`, `obsidian`. CommonMark desactiva tablas, tachado, listas de tareas, notas al pie, listas de definiciones, marcas, emoji, matemáticas, Mermaid, atributos, front matter, tipografía y saltos de línea simples; GitHub conserva GFM, front matter y Mermaid; Obsidian conserva la sintaxis de bóveda.
+* **Mermaid** — `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) y `zenuml` se analizan y dibujan de forma nativa; valores inválidos y tipos desconocidos vuelven de forma segura a la tarjeta de código.

@@ -5,7 +5,7 @@ Layout, GDI+-Rendering. **Keine Browser-Engine, keine .NET-Installation, kein CD
 eine eigenständige `mdview.exe`.
 
 📥 **[Neueste Version herunterladen](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-Installer 35,1 MB · portable EXE 50 MB
+Installer 35,2 MB · portable EXE 50.4 MB
 
 ## Funktionen
 
@@ -77,7 +77,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 339 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 575 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -92,3 +92,12 @@ English (README.md) · [Русский](README.ru.md) · Deutsch · [Español](R
 ## Lizenz
 
 PolyForm Noncommercial License 1.0.0 — siehe [LICENSE](LICENSE).
+
+## Neu in 1.8.0
+
+* **Kompatibilitätsprofile**: `full` (Standard), `commonmark`, `github` und `obsidian` — in den Einstellungen oder über `--profile <Name>` (Aliasse `gfm`, `common-mark`, `cm`, `strict`).
+* **Mermaid**: native Darstellung von `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) und `zenuml`; unbekannte Typen fallen weiterhin auf eine Quellkarte mit Diagnose zurück.
+* **Editor**: Slash-Befehle (`/` — Überschrift, Liste, Tabelle mit Größenauswahl, Code, Link, Zitat), HTML-/CF_HTML-Einfügen als Markdown mit sicheren URLs, Autovervollständigung für Anker, Dateien, Emoji und TeX-Befehle.
+* **DOCX und Autospeichern**: Export über `--export docx` und OOXML-Import mit ZIP-Limits; Autospeichern von Entwürfen und bis zu 20 Verlaufs-Schnappschüssen.
+* **Dateisuche** (`Ctrl+Shift+F`), **Linkprüfung** `--check-links` (offline, Exit-Codes 0/1/2) und **umbelegbare Tastenkürzel** mit Dialog und Zurücksetzen.
+* **Qualität und Sicherheit**: Fuzzing, Soak-Test und 120-KB-Benchmark; 575 Prüfungen, 0 Compiler-Warnungen; behoben: Überschriftennummerierung, Clipboard-Wiederholungen, Gantt-Überlauf, NaN/Infinity in Pie.

@@ -53,3 +53,10 @@ mdview.exe --version
 mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
+
+## 1.8.0 说明
+
+* 未知的 `--profile` 值 — 命令行会拒绝（`unknown profile`）；设置中回退为 `full`。
+* 打开时恢复了草稿 — 存在比文件更新的自动保存快照；请保存文档或放弃草稿。
+* `--check-links` 仅离线检查本地文件；报告不安全协议、UNC/设备路径和缺失锚点，不打开任何目标。
+* DOCX 导入拒绝超过 512 个条目或解压后超过 32 MB 的包以及任何路径穿越。

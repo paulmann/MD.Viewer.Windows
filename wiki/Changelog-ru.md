@@ -2,6 +2,18 @@
 
 Каноническая история — [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.8.0 — 2026-12-24
+
+* **Mermaid**: нативно `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 и `zenuml` с валидацией и тестами.
+* **Профили**: `full`, `commonmark`, `github`, `obsidian` (`--profile`, алиасы `gfm`, `common-mark`, `cm`, `strict`).
+* **Редактор**: слэш-команды, вставка HTML/CF_HTML как Markdown, автодополнение якорей/файлов/эмодзи/TeX.
+* **Документы**: экспорт/импорт DOCX, автосохранение с 20 снимками, поиск по файлам (`Ctrl+Shift+F`), проверка ссылок (`--check-links`), переназначаемые клавиши.
+* **Качество**: fuzz, soak, бенчмарк 120 КБ; 575 проверок, 0 предупреждений; исправлены нумерация заголовков, повторы буфера, переполнение gantt, NaN/Infinity в pie и лимит колонок block.
+
+## 1.7.0 — 2026-12-24
+
+* Просмотр: выделение и копирование в отрисованном виде, контекстное меню; редактор: меню форматирования, авто-пары, операции со строками; формулы: физика/химия/единицы, метки уравнений, цвета, макросы; нативные `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`, `block`; адаптеры DOT/D2/PlantUML; безопасное подмножество HTML; входные форматы CSV/TSV, ipynb, RST, AsciiDoc, LaTeX, Rmd/qmd; экспорт EPUB 3/PDF/SVG; 460 проверок.
+
 ## 1.6.3 — 2026-12-23
 
 * **Исправления по аудиту безопасности (MDV-001…009)**: UNC-ссылки проверяются до любого SMB-запроса

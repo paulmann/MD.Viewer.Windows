@@ -7,11 +7,11 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#требования)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Зависимости](https://img.shields.io/badge/зависимости-ноль-brightgreen)](#чего-он-сознательно-не-делает)
-[![Тесты](https://img.shields.io/badge/тесты-339%20проверок-brightgreen)](docs/TESTING.md)
+[![Тесты](https://img.shields.io/badge/тесты-575%20проверок-brightgreen)](docs/TESTING.md)
 [![Лицензия](https://img.shields.io/badge/лицензия-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Релиз](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
-📥 **[Скачать для Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — установщик 35,1 МБ · портативный exe 50 МБ
+📥 **[Скачать для Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — установщик 35,2 МБ · портативный exe 50,4 МБ
 
 **Read this in:** [English](README.md) · Русский
 
@@ -64,7 +64,7 @@
 
 Это важно, потому что в самой Windows есть только **.NET Framework 4.8** — .NET 8, 10 или 11 в
 системе нет, а .NET 11 пока release candidate. Сборка, зависящая от установленного рантайма, на
-чистой машине не запустилась бы; эта несёт рантайм внутри: из 52,5 МБ файла примерно 50 МБ — это
+чистой машине не запустилась бы; эта несёт рантайм внутри: из 52,8 МБ файла примерно 50 МБ — это
 рантайм, а само приложение — 74 КБ (`src/MdViewer.App/bin/.../mdview.exe`).
 
 ---
@@ -246,7 +246,7 @@ Ctrl+\ оглавление · Ctrl+Shift+P просмотр в редактор
 
 ```powershell
 # нужен .NET 11 SDK (C# 15) — точная версия и две ловушки окружения в docs/BUILD.md
-pwsh -File build/build.ps1 -Task test      # сборка + 339 проверок
+pwsh -File build/build.ps1 -Task test      # сборка + 575 проверок
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (самодостаточный)
 ```
 
@@ -363,8 +363,11 @@ English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Españo
 
 PolyForm Noncommercial License 1.0.0 — см. [LICENSE](LICENSE).
 
+## Что нового в 1.8.0
 
-
-
-
-
+* **Профили совместимости**: `full` (по умолчанию), `commonmark`, `github` и `obsidian` — выбираются в настройках или ключом `--profile <имя>` (алиасы `gfm`, `common-mark`, `cm`, `strict`).
+* **Mermaid**: нативно рисуются `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) и `zenuml`; неизвестный тип по-прежнему даёт карточку с исходником и диагностикой.
+* **Редактор**: слэш-команды (`/` — заголовок, список, таблица с выбором размера, код, ссылка, цитата), вставка HTML/CF_HTML как Markdown с фильтрацией опасных ссылок, автодополнение якорей, файлов, эмодзи и команд TeX.
+* **DOCX и автосохранение**: экспорт `--export docx` и импорт OOXML с проверкой zip-лимитов; автосохранение черновиков и до 20 снимков истории.
+* **Поиск по файлам** (`Ctrl+Shift+F`), **проверка ссылок** `--check-links` (офлайн, коды выхода 0/1/2) и **переназначаемые клавиши** с диалогом и сбросом.
+* **Качество и безопасность**: fuzz-тестирование, soak и бенчмарк 120 КБ; 575 проверок, 0 предупреждений компилятора; исправлены нумерация заголовков, повторы буфера обмена, переполнение gantt и NaN/Infinity в pie.

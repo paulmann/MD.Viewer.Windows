@@ -5,7 +5,7 @@
 телеметрии** — один самодостаточный `mdview.exe`.
 
 📥 **[Скачать последнюю версию](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-установщик 35,1 МБ · портативный exe 50 МБ
+установщик 35,2 МБ · портативный exe 50,4 МБ
 
 | | |
 | --- | --- |
@@ -41,3 +41,11 @@ English (Home) · Русский · [Deutsch](Home-de) · [Español](Home-es) ·
 ## Лицензия
 
 PolyForm Noncommercial 1.0.0 — см. [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
+
+## Новое в 1.8.0
+
+* **Профили совместимости** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, алиасы `gfm`, `common-mark`, `cm`, `strict`).
+* **Mermaid** — ещё девять нативных типов: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 и `zenuml`.
+* **Редактор** — слэш-команды, вставка HTML из буфера как Markdown, автодополнение якорей, файлов, эмодзи и TeX.
+* **Документы** — экспорт/импорт DOCX, автосохранение черновиков с историей, поиск по файлам (`Ctrl+Shift+F`), офлайн-проверка ссылок (`--check-links`) и переназначаемые клавиши.
+* 575 проверок, 0 предупреждений компилятора.

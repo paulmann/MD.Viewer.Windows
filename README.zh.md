@@ -3,7 +3,7 @@
 Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解析器、布局引擎与 GDI+ 绘制。
 **无需浏览器内核、无需安装 .NET、无 CDN、无遥测**——单一自包含 `mdview.exe`。
 
-📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.1 MB · 便携 exe 50 MB
+📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.2 MB · 便携 exe 50.4 MB
 
 ## 功能
 
@@ -69,7 +69,7 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 （`dotnet list package` 为空）。已移除 `AllowUnsafeBlocks`，P/Invoke 使用 `DllImport`。
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 339 项检查
+pwsh -File build/build.ps1 -Task test      # 575 项检查
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -84,3 +84,12 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 ## 许可
 
 PolyForm Noncommercial License 1.0.0 — 见 [LICENSE](LICENSE)。
+
+## 1.8.0 新功能
+
+* **兼容性配置**：`full`（默认）、`commonmark`、`github`、`obsidian`——在设置中选择或使用 `--profile <名称>`（别名 `gfm`、`common-mark`、`cm`、`strict`）。
+* **Mermaid**：原生绘制 `sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4（`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`）和 `zenuml`；未知类型仍回退为带诊断的源码卡片。
+* **编辑器**：斜杠命令（`/`——标题、列表、可选尺寸的表格、代码、链接、引用）、HTML/CF_HTML 粘贴转为 Markdown（过滤危险链接）、锚点/文件/emoji/TeX 命令自动补全。
+* **DOCX 与自动保存**：`--export docx` 导出与带 ZIP 限制的 OOXML 导入；草稿自动保存与最多 20 个历史快照。
+* **文件搜索**（`Ctrl+Shift+F`）、**链接检查** `--check-links`（离线，退出码 0/1/2）、**可重绑快捷键**（含对话框和重置）。
+* **质量与安全**：模糊测试、soak 与 120 KB 基准；575 项检查，0 条编译警告；修复标题编号、剪贴板重试、gantt 溢出和 pie 的 NaN/Infinity。

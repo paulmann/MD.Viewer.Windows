@@ -119,3 +119,10 @@ mdview.exe --ui-dump        # control geometry and layout statistics
 ```
 
 Diagnostics never print document content.
+
+## 1.8.0 notes
+
+* Unknown `--profile` value — the command line refuses it (`unknown profile`); Settings falls back to `full`.
+* A draft was restored on open — an autosave snapshot newer than the file exists; save the document or discard the draft.
+* `--check-links` works offline on local files only; it reports unsafe schemes, UNC/device paths and missing anchors without opening anything.
+* DOCX import refuses packages over 512 entries or 32 MB unpacked and any path traversal.

@@ -58,3 +58,10 @@ mdview.exe --version
 mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
+
+## Hinweise 1.8.0
+
+* Unbekannter `--profile`-Wert — die Kommandozeile lehnt ihn ab (`unknown profile`); in den Einstellungen gilt `full`.
+* Beim Öffnen wurde ein Entwurf wiederhergestellt — ein Autosave-Schnappschuss ist neuer als die Datei; speichern oder Entwurf verwerfen.
+* `--check-links` arbeitet offline nur für lokale Dateien; es meldet unsichere Schemata, UNC-/Gerätepfade und fehlende Anker, ohne etwas zu öffnen.
+* Der DOCX-Import lehnt Pakete über 512 Einträge oder 32 MB entpackt sowie jeden Pfad-Traversal ab.

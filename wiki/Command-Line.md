@@ -87,3 +87,11 @@ reporting a bug. Existing outputs are refused without `--force`.
 | `--scroll <px>` | scroll the rendered view |
 | `--prefs-shot <file>`, `--about-shot <file>` | capture a dialog |
 | `--save-icon <file>` | write the generated application icon |
+
+## New in 1.8.0
+
+| Switch | Meaning |
+| --- | --- |
+| `--profile <full\|commonmark\|github\|obsidian>` | Markdown compatibility profile (`gfm`, `common-mark`, `cm`, `strict` are accepted aliases) |
+| `--check-links` | Offline link report for a local Markdown file; exit code `0` ok, `1` broken links, `2` usage/read error |
+| `--export docx` | Minimal OOXML DOCX export |

@@ -2,7 +2,7 @@
 
 ## Install
 
-Run `MD.Viewer-1.7.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
+Run `MD.Viewer-1.8.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
 entry to *Installed apps*, offers shortcuts (Start menu, desktop, Quick Launch, Favorites) and
 registers `.md`. Silent switches and the install/uninstall checklist:
 [docs/INSTALLER.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/docs/INSTALLER.md).
@@ -123,3 +123,12 @@ limited; binary files ask before opening. See [Troubleshooting](Troubleshooting)
 width, remember the last mode, outline sidebar. The reader controls live in the **View** menu and
 are stored in the same file (`ReadingFontSize`, `ReadingLineHeight`, `ReadingFont`, `PaletteJson`,
 `FocusMode`, `ColumnWidth`, `CollapseCode`). Settings survive both upgrade and uninstall.
+
+## New in 1.8.0
+
+* **Markdown profile** — Settings → Markdown profile or `--profile full|commonmark|github|obsidian`.
+* **Slash menu** — type `/` at line start or after a space in the editor; pick a command with Up/Down and accept with Enter.
+* **Paste HTML** — copying rich text and pressing `Ctrl+V` in the editor converts it to Markdown with safe URLs only.
+* **DOCX** — `mdview notes.md --export docx`; the importer validates zip limits and rejects junk packages.
+* **Autosave and keys** — drafts are saved every 15 s and restored on open; **Settings → Key bindings** rebinds commands with conflict checks.
+* **Find in files and links** — `Ctrl+Shift+F` searches a folder; `--check-links notes.md` reports anchors, local files and unsafe targets.

@@ -38,3 +38,8 @@ CommonMark कोर के साथ GFM और MD.Scribe एक्सटें
 खुलते हैं। अन्य स्थानीय फ़ाइलें/फ़ोल्डर से बाहर पथ पुष्टि माँगते हैं; निष्पादन योग्य कभी नहीं चलते;
 डिवाइस नेमस्पेस (`\\.\`, `\\?\`) वर्जित; SMB/UNC पथ और http/https स्रोत माँग पर काम करते हैं; स्थानीय
 दस्तावेज़ का निरपेक्ष UNC चित्र अब भी अवरुद्ध है।
+
+## प्रोफ़ाइल और नए आरेख (1.8.0)
+
+* **प्रोफ़ाइल** — `full` (डिफ़ॉल्ट), `commonmark`, `github`, `obsidian`। CommonMark तालिकाएँ, स्ट्राइक, टास्क सूची, फुटनोट, परिभाषा सूची, marks, emoji, गणित, Mermaid, एट्रिब्यूट, front matter, टाइपोग्राफ़ी और एकल न्यूलाइन बंद करता है; GitHub में GFM, front matter और Mermaid रहते हैं; Obsidian में वॉल्ट सिंटैक्स रहता है।
+* **Mermaid** — `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) और `zenuml` नेटिव रूप से पार्स और चित्रित होते हैं; गलत मान और अज्ञात प्रकार सुरक्षित रूप से स्रोत कार्ड पर लौटते हैं।

@@ -18,3 +18,7 @@ und ~210 Symbole. Nichts wird geladen; die aufrechte Schrift ist Cambria Math.
 `math coverage` prüft 110 Formeln (~900 Befehle) auf ein Layout ohne Fallback-Knoten; die Tiefe deckt
 `fix-04 recursion limits` ab. Bildschirm, Druck und PNG teilen das Layout; HTML-Export behält den
 TeX-Quelltext in `span.math-inline` / `span.math-display`.
+
+## Editor-Vervollständigung (1.8.0)
+
+Ein Backslash mit Befehlspräfix im Editor öffnet die Vorschlagsliste; Enter/Tab fügt den Befehl ein, Esc schließt die Liste.

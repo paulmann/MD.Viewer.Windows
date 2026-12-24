@@ -3,6 +3,18 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.8.0 — 2026-12-24
+
+* **Mermaid**: nativ `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 und `zenuml` mit Validierung und Tests.
+* **Profile**: `full`, `commonmark`, `github`, `obsidian` (`--profile`, Aliasse `gfm`, `common-mark`, `cm`, `strict`).
+* **Editor**: Slash-Befehle, HTML/CF_HTML-Einfügen als Markdown, Vervollständigung für Anker/Dateien/Emoji/TeX.
+* **Dokumente**: DOCX-Export/-Import, Entwurfs-Autospeichern mit 20 Schnappschüssen, Dateisuche (`Ctrl+Shift+F`), Linkprüfung (`--check-links`), umbelegbare Tastenkürzel.
+* **Qualität**: Fuzzing, Soak, 120-KB-Benchmark; 575 Prüfungen, 0 Warnungen; behoben: Überschriftennummerierung, Clipboard-Wiederholungen, Gantt-Überlauf, Pie-NaN/Infinity und Block-Spaltenlimit.
+
+## 1.7.0 — 2026-12-24
+
+* Leseerlebnis: Auswahl/Kontextmenü in der gerenderten Ansicht; Editor: Format-Menü, Auto-Paare, Zeilenoperationen; Formeln: Physik/Chemie/Einheiten, Gleichungsnummern, Farben, Makros; native `erDiagram`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `xychart`, `block`; DOT/D2/PlantUML-Adapter; sicheres HTML-Subset; Eingabeformate CSV/TSV, ipynb, RST, AsciiDoc, LaTeX, Rmd/qmd; Export EPUB 3/PDF/SVG; 460 Prüfungen.
+
 ## 1.6.3 — 2026-12-23
 
 * **Fixes aus dem Sicherheitsreview (MDV-001…009)**: UNC-Links werden vor jeder SMB-Anfrage geprüft

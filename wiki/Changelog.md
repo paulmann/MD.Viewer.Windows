@@ -4,7 +4,15 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
-## Unreleased
+## 1.8.0 — 2026-12-24
+
+* **Mermaid**: native `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 and `zenuml` with validation and tests.
+* **Profiles**: `full`, `commonmark`, `github`, `obsidian` (`--profile`, aliases `gfm`, `common-mark`, `cm`, `strict`).
+* **Editor**: slash commands, HTML/CF_HTML paste to Markdown, completion for anchors/files/emoji/TeX.
+* **Documents**: DOCX export/import, draft autosave with 20 snapshots, Find in Files (`Ctrl+Shift+F`), Link Checker (`--check-links`), rebindable keymap.
+* **Quality**: fuzzing, soak, 120 KB benchmark; 575 checks, zero warnings; fixed heading numbering, clipboard retries, gantt overflow, pie NaN/Infinity and block column limits.
+
+## 1.7.0 — 2026-12-24
 
 * **Reading experience**: rendered-view selection, copy and a context menu (copy, copy link, copy
   code, copy code with line numbers, expand/collapse); editor Format menu, auto-pairs, smart typing,

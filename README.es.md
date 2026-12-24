@@ -5,7 +5,7 @@ maquetación propio y pintado con GDI+. **Sin motor de navegador, sin instalaci�
 sin telemetría**: un único `mdview.exe` autocontenido.
 
 📥 **[Descargar la última versión](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-instalador 35,1 MB · exe portátil 50 MB
+instalador 35,2 MB · exe portátil 50.4 MB
 
 ## Funciones
 
@@ -78,7 +78,7 @@ paquetes NuGet (`dotnet list package` vacío). `AllowUnsafeBlocks` está elimina
 `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 339 comprobaciones
+pwsh -File build/build.ps1 -Task test      # 575 comprobaciones
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -93,3 +93,12 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 ## Licencia
 
 PolyForm Noncommercial License 1.0.0 — ver [LICENSE](LICENSE).
+
+## Novedades de la 1.8.0
+
+* **Perfiles de compatibilidad**: `full` (predeterminado), `commonmark`, `github` y `obsidian` — en Ajustes o con `--profile <nombre>` (alias `gfm`, `common-mark`, `cm`, `strict`).
+* **Mermaid**: dibujo nativo de `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) y `zenuml`; los tipos desconocidos siguen mostrando una tarjeta de código con diagnóstico.
+* **Editor**: comandos de barra (`/` — título, lista, tabla con selector de tamaño, código, enlace, cita), pegado de HTML/CF_HTML como Markdown con URLs seguras y autocompletado de anclas, archivos, emoji y comandos TeX.
+* **DOCX y autoguardado**: exportación `--export docx` e importación OOXML con límites ZIP; autoguardado de borradores y hasta 20 instantáneas de historial.
+* **Búsqueda en archivos** (`Ctrl+Shift+F`), **comprobador de enlaces** `--check-links` (sin conexión, códigos 0/1/2) y **atajos reasignables** con diálogo y restablecimiento.
+* **Calidad y seguridad**: fuzzing, soak y benchmark de 120 KB; 575 comprobaciones, 0 advertencias del compilador; corregidos numeración de títulos, reintentos del portapapeles, desbordamiento de gantt y NaN/Infinity en pie.

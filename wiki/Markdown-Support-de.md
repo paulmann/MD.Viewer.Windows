@@ -38,3 +38,8 @@ Im Dokumentordner öffnen `.md/.mdown/.txt` im Viewer, `png/jpg/jpeg/gif/webp/pd
 Systemzuordnung. Andere lokale Dateien/Pfade außerhalb fragen nach; Executables starten nie;
 Geräte-Namespaces (`\\.\`, `\\?\`) sind gesperrt; SMB/UNC- und http/https-Quellen funktionieren auf
 Anfrage; absolute UNC-Bilder in lokalen Dokumenten bleiben gesperrt.
+
+## Profile und neue Diagramme (1.8.0)
+
+* **Profile** — `full` (Standard), `commonmark`, `github`, `obsidian`. CommonMark deaktiviert Tabellen, Strike, Aufgabenlisten, Fußnoten, Definitionslisten, Marks, Emoji, Mathe, Mermaid, Attribute, Front Matter, Typografie und einzelne Zeilenumbrüche; GitHub behält GFM sowie Front Matter und Mermaid; Obsidian behält die Vault-Syntax.
+* **Mermaid** — `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) und `zenuml` werden nativ geparst und gezeichnet; fehlerhafte Werte und unbekannte Typen fallen sicher auf die Quellkarte zurück.

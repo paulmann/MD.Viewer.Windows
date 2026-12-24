@@ -5,7 +5,7 @@ GDI+ पेंटिंग। **कोई ब्राउज़र इंजन 
 सेल्फ-कंटेन्ड `mdview.exe`।
 
 📥 **[नवीनतम रिलीज़ डाउनलोड करें](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-इंस्टॉलर 35.1 MB · पोर्टेबल exe 50 MB
+इंस्टॉलर 35.2 MB · पोर्टेबल exe 50.4 MB
 
 ## सुविधाएँ
 
@@ -75,7 +75,7 @@ GDI+ पेंटिंग। **कोई ब्राउज़र इंजन 
 (`dotnet list package` खाली) आवश्यक। `AllowUnsafeBlocks` हटा दिया गया है; P/Invoke `DllImport` से है।
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 339 जाँचें
+pwsh -File build/build.ps1 -Task test      # 575 जाँचें
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -90,3 +90,12 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 ## लाइसेंस
 
 PolyForm Noncommercial License 1.0.0 — [LICENSE](LICENSE) देखें।
+
+## 1.8.0 में नया
+
+* **संगतता प्रोफ़ाइल**: `full` (डिफ़ॉल्ट), `commonmark`, `github` और `obsidian` — सेटिंग्स में या `--profile <नाम>` से (उपनाम `gfm`, `common-mark`, `cm`, `strict`)।
+* **Mermaid**: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) और `zenuml` का नेटिव रेंडरिंग; अज्ञात प्रकार अभी भी निदान के साथ स्रोत कार्ड दिखाते हैं।
+* **एडिटर**: स्लैश कमांड (`/` — शीर्षक, सूची, आकार चयन सहित तालिका, कोड, लिंक, उद्धरण), HTML/CF_HTML पेस्ट का सुरक्षित-URL फ़िल्टर के साथ Markdown में रूपांतरण, एंकर/फ़ाइल/emoji/TeX कमांड का ऑटो-पूर्णता।
+* **DOCX और ऑटोसेव**: `--export docx` निर्यात और ZIP सीमाओं सहित OOXML आयात; ड्राफ़्ट ऑटोसेव और 20 तक इतिहास स्नैपशॉट।
+* **फ़ाइलों में खोज** (`Ctrl+Shift+F`), **लिंक जाँच** `--check-links` (ऑफ़लाइन, एक्ज़िट कोड 0/1/2) और **पुनर्बद्ध करने योग्य शॉर्टकट** (संवाद और रीसेट सहित)।
+* **गुणवत्ता और सुरक्षा**: फ़ज़िंग, soak और 120 KB बेंचमार्क; 575 जाँचें, 0 कंपाइलर चेतावनियाँ; शीर्षक क्रमांकन, क्लिपबोर्ड पुनःप्रयास, gantt ओवरफ़्लो और pie NaN/Infinity ठीक किए गए।

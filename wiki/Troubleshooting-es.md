@@ -59,3 +59,10 @@ mdview.exe --version
 mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
+
+## Notas de la 1.8.0
+
+* Valor de `--profile` desconocido — la línea de comandos lo rechaza (`unknown profile`); en Ajustes se vuelve a `full`.
+* Se restauró un borrador al abrir — existe una instantánea de autoguardado más reciente que el archivo; guarda el documento o descarta el borrador.
+* `--check-links` funciona sin conexión solo con archivos locales; informa de esquemas inseguros, rutas UNC/dispositivo y anclas faltantes sin abrir nada.
+* La importación DOCX rechaza paquetes de más de 512 entradas o 32 MB descomprimidos y cualquier recorrido de rutas.

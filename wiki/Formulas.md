@@ -103,3 +103,7 @@ cannot reach a document as raw TeX. Depth-limit regressions live in the parser d
 The screen, the printer and the PNG export share the same typeset layout. The plain HTML exporter
 keeps the TeX source in `<span class="math-inline">` / `<span class="math-display">`, while the
 rendered HTML export, PDF, EPUB and SVG embed the typeset formulas as images.
+
+## Editor completion (1.8.0)
+
+Typing a backslash followed by a command prefix in the editor opens the completion list; Enter/Tab inserts the command, Esc closes the list.

@@ -15,3 +15,7 @@
 
 `math coverage` 用 110 个公式（约 900 个命令）检查布局，不允许回退节点；`fix-04 recursion limits`
 覆盖深度限制。屏幕、打印和 PNG 共用同一布局；HTML 导出保留 TeX 源文本于 `span.math-inline` / `span.math-display`。
+
+## 编辑器自动补全（1.8.0）
+
+在编辑器中输入反斜杠加命令前缀会打开补全列表；Enter/Tab 插入命令，Esc 关闭列表。
