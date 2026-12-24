@@ -70,6 +70,9 @@ public sealed class LaunchOptions
 
     public string? ExportPath { get; set; }
 
+    /// <summary>W12: run the offline link checker on FilePath and exit.</summary>
+    public bool CheckLinks { get; set; }
+
     /// <summary>Output scale for HTML/PNG/PDF/EPUB/SVG exports (0.5…4).</summary>
     public float? ExportScale { get; set; }
 
@@ -425,6 +428,10 @@ public sealed class LaunchOptions
                     options.ReadOnlySource = true;
                     break;
 
+                case "--check-links":
+                    options.CheckLinks = true;
+                    break;
+
                 case "--profile":
                 {
                     string? profile = NextValue();
@@ -652,6 +659,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --watch                        reload the file when it changes on disk");
         sb.AppendLine("  --lang <auto|en|ru|de|es|zh|hi> interface language (default: settings)");
         sb.AppendLine("  --profile <full|commonmark|github|obsidian> Markdown compatibility profile");
+        sb.AppendLine("  --check-links                  offline link check (0 ok, 1 broken, 2 error)");
         sb.AppendLine("  --no-session                   ignore the saved session");
         sb.AppendLine("  --portable                     settings next to mdview.exe (marker: mdview.portable)");
         sb.AppendLine("  --reset-settings               restore defaults and exit");

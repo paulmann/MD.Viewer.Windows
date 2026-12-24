@@ -72,6 +72,18 @@ internal static partial class Program
             return 0;
         }
 
+        if (options.CheckLinks)
+        {
+            using var checkBridge = new ConsoleBridge();
+            int checkCode = LinkCheckCommand.Run(options.FilePath, out string linkReport);
+            if (linkReport.Length > 0)
+            {
+                if (checkCode == 2) Console.Error.WriteLine(linkReport);
+                else Console.WriteLine(linkReport);
+            }
+
+            return checkCode;
+        }
         if (options.ExportFormat is { } format)
         {
             using var bridge = new ConsoleBridge();
