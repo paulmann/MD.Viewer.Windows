@@ -55,7 +55,7 @@ public static class SecurityTests
             Harness.True(LinkPolicy.TryResolveLocal("file://server/share/secret.md", @"C:\docs", out string fileUri, out string? reason3), "file uri unc: " + reason3);
             Harness.Equal(@"\\server\share\secret.md", fileUri, "file uri unc path");
             Harness.False(LinkPolicy.TryResolveLocal(@"\\.\pipe\evil", @"C:\docs", out _, out string? device), "device namespace refused");
-            Harness.Equal("device path", device, "device reason");
+            Harness.Equal("device path", device ?? string.Empty, "device reason");
         });
 
         Harness.Test("file: links to local drives still work", () =>

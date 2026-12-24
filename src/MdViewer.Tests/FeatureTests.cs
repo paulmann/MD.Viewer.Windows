@@ -356,10 +356,10 @@ public static class FeatureTests
             history.Push(new NavEntry(1, Line: 2));
             history.Push(new NavEntry(1, Line: 3));
             Harness.True(history.TryBack(out NavEntry? back), "back");
-            Harness.Equal(2, back!.Line, "line 2");
+            Harness.Equal(2, back!.Line ?? -1, "line 2");
             Harness.True(history.Push(new NavEntry(1, Line: 9)), "new branch");
             Harness.False(history.CanGoForward, "forward dropped");
-            Harness.Equal(9, history.Current!.Line, "current");
+            Harness.Equal(9, history.Current!.Line ?? -1, "current");
         });
 
         Harness.Test("back and forward walk opened files", () =>
@@ -372,9 +372,9 @@ public static class FeatureTests
                 form.OpenFile(first);
                 form.OpenFile(second);
                 Harness.True(form.GoBack(), "back");
-                Harness.Equal(first, form.ActivePath, "active is first");
+                Harness.Equal(first, form.ActivePath ?? string.Empty, "active is first");
                 Harness.True(form.GoForward(), "forward");
-                Harness.Equal(second, form.ActivePath, "active is second");
+                Harness.Equal(second, form.ActivePath ?? string.Empty, "active is second");
             }
             finally
             {

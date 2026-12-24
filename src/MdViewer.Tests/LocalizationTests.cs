@@ -119,7 +119,7 @@ public static class LocalizationTests
                 Harness.Equal(0, options.Errors.Count, code + " accepted");
                 if (code != "auto")
                 {
-                    Harness.Equal(code, options.Language, code + " stored");
+                    Harness.Equal(code, options.Language ?? string.Empty, code + " stored");
                 }
             }
 

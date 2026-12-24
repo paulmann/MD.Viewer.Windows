@@ -58,7 +58,7 @@ public sealed class Session
     public string Subtitle => Path is null ? string.Empty : DocumentSource.Location(Path);
 }
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     private readonly AppSettings _settings;
     private readonly List<Session> _sessions = [];
@@ -808,45 +808,6 @@ public sealed class MainForm : Form
     private MarkdownDocument Parse(string text, string? path) =>
         new MarkdownParser().Parse(text, ParseOptions(), path);
 
-    private void UpdateCompletionContext()
-    {
-        if (_active is null)
-        {
-            _editor.CompletionContext = CompletionContext.Empty;
-            return;
-        }
-
-        var anchors = new List<string>();
-        if (_active.Document is not null)
-        {
-            foreach (HeadingInfo heading in _active.Document.Outline)
-            {
-                anchors.Add(heading.Id);
-            }
-        }
-
-        var files = new List<string>();
-        if (_active.Path is { Length: > 0 } path && !MdViewer.Core.Text.DocumentSource.IsWebUrl(path))
-        {
-            try
-            {
-                string? folder = Path.GetDirectoryName(path);
-                if (folder is not null)
-                {
-                    foreach (string file in Directory.EnumerateFiles(folder).Take(200))
-                    {
-                        files.Add(Path.GetFileName(file));
-                    }
-                }
-            }
-            catch
-            {
-                // completion files are best effort
-            }
-        }
-
-        _editor.CompletionContext = new CompletionContext { Anchors = anchors, Files = files };
-    }
     private void ActivateSession(int index)
     {
         if (index < 0 || index >= _sessions.Count)
@@ -2218,61 +2179,8 @@ public sealed class MainForm : Form
     // --------------------------------------------------------- find & replace
 
     /// <summary>W15: executes a key-map command by id; unknown ids are ignored.</summary>
-    public bool ExecuteCommand(string commandId)
-    {
-        switch (commandId)
-        {
-            case "open":
-                OpenFileDialog();
-                return true;
-            case "save":
-                SaveActive(false);
-                return true;
-            case "find":
-                ShowFind();
-                return true;
-            case "replace":
-                ShowReplace();
-                return true;
-            case "findInFiles":
-                ShowFindInFiles();
-                return true;
-            case "commandPalette":
-                ShowCommandPalette();
-                return true;
-            case "print":
-                PrintDocument();
-                return true;
-            case "reload":
-                ReloadActive();
-                return true;
-            default:
-                return false;
-        }
-    }
 
-    private void ShowKeyBindings()
-    {
-        using var dialog = new KeyBindingsDialog(_keyMap, _theme);
-        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.ResultMap is null)
-        {
-            return;
-        }
 
-        _keyMap = dialog.ResultMap;
-        _settings.KeyBindingsJson = _keyMap.ToJson();
-        _settings.Save();
-        Toast(L.T("keys.saved"));
-    }
-
-    private void ShowFindInFiles()
-    {
-        string? folder = _active?.Path is { Length: > 0 } path && !MdViewer.Core.Text.DocumentSource.IsWebUrl(path)
-            ? Path.GetDirectoryName(path)
-            : null;
-        using var dialog = new FindInFilesDialog(folder);
-        dialog.ShowDialog(this);
-    }
 
     private void ShowReplace()
     {

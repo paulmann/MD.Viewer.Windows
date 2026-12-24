@@ -37,7 +37,7 @@ public static class NetworkTests
             Harness.False(DocumentSource.IsWebUrl("http:///no-host.md"), "empty host");
             Harness.False(DocumentSource.IsWebUrl("https://example.com/" + new string('a', DocumentSource.MaxUrlLength)), "too long");
             Harness.False(DocumentSource.TryNormalize("https://user:pass@example.com/a.md", out _, out string? reason), "normalize rejects userinfo");
-            Harness.Equal("invalid URL", reason, "userinfo reason");
+            Harness.Equal("invalid URL", reason ?? string.Empty, "userinfo reason");
             Harness.True(DocumentSource.IsWebUrl("https://example.com/docs/readme.md"), "normal URL accepted");
         });
 
@@ -305,7 +305,7 @@ public static class NetworkTests
             Harness.False(DocumentSource.TryNormalize("ftp://example.com/a.md", out _, out string? scheme), "ftp refused");
             Harness.Contains(scheme ?? string.Empty, "unsupported", "scheme reason");
             Harness.False(DocumentSource.TryNormalize(@"\\.\pipe\evil.md", out _, out string? device), "device refused");
-            Harness.Equal("device path", device, "device reason");
+            Harness.Equal("device path", device ?? string.Empty, "device reason");
             Harness.False(DocumentSource.TryNormalize("", out _, out _), "empty refused");
         });
 

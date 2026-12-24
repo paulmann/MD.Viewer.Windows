@@ -26,7 +26,7 @@ public static class AccessibilityTests
             {
                 AccessibleObject accessible = view.AccessibilityObject;
                 Harness.Equal(AccessibleRole.Document, accessible.Role, "role");
-                Harness.Equal("Rendered document", accessible.Name, "name");
+                Harness.Equal("Rendered document", accessible.Name ?? string.Empty, "name");
                 Harness.Contains(accessible.Value ?? string.Empty, "Readable text.", "value exposes the text");
                 Harness.True((accessible.State & AccessibleStates.ReadOnly) != 0, "read-only state");
             }
@@ -43,7 +43,7 @@ public static class AccessibilityTests
             editor.ApplyTheme(ThemeCatalog.Light, new FontBook(1f));
             editor.Text = "# Draft\n\nBody";
             Harness.Equal(AccessibleRole.Text, editor.AccessibilityObject.Role, "role");
-            Harness.Equal(editor.Text, editor.AccessibilityObject.Value, "value");
+            Harness.Equal(editor.Text, editor.AccessibilityObject.Value ?? string.Empty, "value");
             editor.IsReadOnly = true;
             Harness.True((editor.AccessibilityObject.State & AccessibleStates.ReadOnly) != 0, "read-only state reflected");
             editor.Dispose();
