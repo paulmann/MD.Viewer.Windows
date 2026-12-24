@@ -78,6 +78,9 @@ public sealed class LaunchOptions
 
     public bool ReadOnlySource { get; set; }
 
+    /// <summary>Markdown compatibility profile: full, commonmark, github or obsidian.</summary>
+    public string? Profile { get; set; }
+
     public string? Language { get; set; }
 
     public bool NoSession { get; set; }
@@ -422,6 +425,21 @@ public sealed class LaunchOptions
                     options.ReadOnlySource = true;
                     break;
 
+                case "--profile":
+                {
+                    string? profile = NextValue();
+                    if (profile is not null && MdViewer.Core.Markdown.MarkdownProfiles.IsKnown(profile))
+                    {
+                        options.Profile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(profile);
+                    }
+                    else
+                    {
+                        options.Errors.Add($"bad profile '{profile}' (full | commonmark | github | obsidian)");
+                    }
+
+                    break;
+                }
+
                 case "--lang":
                 {
                     string? language = NextValue();
@@ -633,6 +651,7 @@ public sealed class LaunchOptions
         sb.AppendLine("OTHER");
         sb.AppendLine("  --watch                        reload the file when it changes on disk");
         sb.AppendLine("  --lang <auto|en|ru|de|es|zh|hi> interface language (default: settings)");
+        sb.AppendLine("  --profile <full|commonmark|github|obsidian> Markdown compatibility profile");
         sb.AppendLine("  --no-session                   ignore the saved session");
         sb.AppendLine("  --portable                     settings next to mdview.exe (marker: mdview.portable)");
         sb.AppendLine("  --reset-settings               restore defaults and exit");

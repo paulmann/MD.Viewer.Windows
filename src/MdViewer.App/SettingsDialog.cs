@@ -33,7 +33,7 @@ public sealed class SettingsDialog : Form
     }
 
     private const float WindowWidth = 520f;
-    private const float WindowHeight = 560f;
+    private const float WindowHeight = 636f;
     private const float ChoiceRowHeight = 30f;
     private const float OptionHeight = 26f;
 
@@ -55,6 +55,7 @@ public sealed class SettingsDialog : Form
         RememberLastMode = settings.RememberMode;
         ShowOutline = settings.Outline;
         Language = L.NormalizeLanguage(settings.Language);
+        MarkdownProfile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(settings.MarkdownProfile);
         WidthMode = Normalize(widthMode);
 
         Text = L.T("prefs.title");
@@ -118,6 +119,25 @@ public sealed class SettingsDialog : Form
 
     public string Language { get; private set; }
 
+    public string MarkdownProfile { get; private set; } = MdViewer.Core.Markdown.MarkdownProfiles.Full;
+
+    public IReadOnlyList<string> ProfileOptions => MdViewer.Core.Markdown.MarkdownProfiles.Names;
+
+    /// <summary>Test hook: picks a Markdown profile the same way a click cycles the choice row.</summary>
+    public void ChooseProfile(string code)
+    {
+        MarkdownProfile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(code);
+        Row? row = _rows.FirstOrDefault(r => r.Id == "profile");
+        if (row is not null)
+        {
+            row.Text = ProfileText();
+        }
+
+        Invalidate();
+    }
+
+    private string ProfileText() => L.T("profile." + MarkdownProfile);
+
     private float Dpi => DeviceDpi / 96f;
 
     private float S(float value) => value * _theme.Scale * Dpi;
@@ -145,6 +165,7 @@ public sealed class SettingsDialog : Form
         _rows.Add(new Row { Id = "w-50", Kind = RowKind.Radio, Text = L.T("width.50"), Checked = WidthMode == "50" });
         _rows.Add(new Row { Id = "remember", Kind = RowKind.Check, Text = L.T("prefs.rememberMode"), Checked = RememberLastMode });
         _rows.Add(new Row { Id = "outline", Kind = RowKind.Check, Text = L.T("prefs.outline"), Checked = ShowOutline });
+        _rows.Add(new Row { Id = "profile", Kind = RowKind.Choice, Text = ProfileText() });
         _rows.Add(new Row { Id = "language", Kind = RowKind.Choice, Text = LanguageText() });
         _rows.Add(new Row { Id = "ok", Kind = RowKind.Button, Text = L.T("prefs.ok"), IsPrimary = true });
         _rows.Add(new Row { Id = "cancel", Kind = RowKind.Button, Text = L.T("prefs.cancel") });
@@ -165,6 +186,7 @@ public sealed class SettingsDialog : Form
         y += S(10f);
         y = DrawCard(g, margin, y, L.T("prefs.width"), ["w-full", "w-75", "w-50"], S(112f));
         y = DrawCard(g, margin, y, L.T("prefs.view"), ["remember", "outline"], S(80f));
+        y = DrawCard(g, margin, y, L.T("prefs.profile"), ["profile"], S(66f));
         y = DrawCard(g, margin, y, L.T("prefs.language"), ["language"], S(66f));
 
         LayoutButtons(g, margin);
@@ -221,7 +243,8 @@ public sealed class SettingsDialog : Form
         }
 
         Font font = Ui(12.2f);
-        string label = FitText(L.LanguageName(Language), font, row.Bounds.Width - S(44f));
+        string choiceText = row.Id == "profile" ? ProfileText() : L.LanguageName(Language);
+        string label = FitText(choiceText, font, row.Bounds.Width - S(44f));
         float y = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
         using (var textBrush = new SolidBrush(Colors.Text))
         {
@@ -517,6 +540,14 @@ public sealed class SettingsDialog : Form
             case "outline":
                 ShowOutline = !ShowOutline;
                 break;
+            case "profile":
+            {
+                string[] names = MdViewer.Core.Markdown.MarkdownProfiles.Names;
+                int index = Array.IndexOf(names, MarkdownProfile);
+                MarkdownProfile = names[(index + 1) % names.Length];
+                row.Text = ProfileText();
+                break;
+            }
             case "language":
                 SetLanguageOpen(true);
                 return;

@@ -67,6 +67,9 @@ public sealed class AppSettings
 
     public string Language { get; set; } = "auto";
 
+    /// <summary>Markdown compatibility profile: full, commonmark, github or obsidian.</summary>
+    public string MarkdownProfile { get; set; } = "full";
+
     /// <summary>Empty means the system .md association; otherwise an executable path.</summary>
     public string ExternalEditor { get; set; } = string.Empty;
 
@@ -235,6 +238,7 @@ public sealed class AppSettings
     {
         Theme = "auto";
         Language = "auto";
+        MarkdownProfile = "full";
         Mode = "render";
         Zoom = 1f;
         WidthMode = "full";

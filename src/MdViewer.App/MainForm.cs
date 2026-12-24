@@ -72,6 +72,7 @@ public sealed class MainForm : Form
     private int _nextSessionId;
     private bool _navigatingHistory;
     private Session? _pendingReload;
+    private readonly string? _profileOverride;
 
     private readonly Panel _toolbar;
     private readonly ToolButton _btnOutline;
@@ -147,6 +148,7 @@ public sealed class MainForm : Form
         _readingLineHeight = options.ReadingLineHeight ?? settings.ReadingLineHeight;
         _readingFont = options.ReadingFont ?? settings.ReadingFont;
         _paletteJson = options.PaletteJson ?? settings.PaletteJson;
+        _profileOverride = options.Profile;
         _focusMode = options.FocusMode ?? settings.FocusMode;
 
         _themeMode = options.Theme ?? ParseTheme(settings.Theme);
@@ -725,12 +727,15 @@ public sealed class MainForm : Form
         session.LiveStatistics = null;
     }
 
-    private MarkdownOptions ParseOptions() => new()
+    private MarkdownOptions ParseOptions()
     {
-        DoubleLineBreaks = _settings.LineBreaks,
-        SmartPunctuation = _settings.SmartPunctuation,
-        HeadingNumbering = _numbering,
-    };
+        MarkdownOptions profile = MarkdownProfiles.For(_profileOverride ?? _settings.MarkdownProfile);
+        bool legacy = profile.Profile is MarkdownProfiles.Full or MarkdownProfiles.Obsidian;
+        return profile.With(
+            doubleLineBreaks: legacy ? _settings.LineBreaks : profile.DoubleLineBreaks,
+            smartPunctuation: legacy ? _settings.SmartPunctuation : profile.SmartPunctuation,
+            headingNumbering: _numbering);
+    }
 
     private MarkdownDocument Parse(string text, string? path) =>
         new MarkdownParser().Parse(text, ParseOptions(), path);
@@ -2361,10 +2366,26 @@ public sealed class MainForm : Form
         }
 
         string previousLanguage = _settings.Language;
+        string previousProfile = _settings.MarkdownProfile;
         _settings.OpenInNewWindow = dialog.OpenInNewWindow;
         _settings.RememberMode = dialog.RememberLastMode;
         _settings.Language = L.NormalizeLanguage(dialog.Language);
+        _settings.MarkdownProfile = dialog.MarkdownProfile;
         _settings.Save();
+
+        if (!string.Equals(previousProfile, _settings.MarkdownProfile, StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (Session session in _sessions)
+            {
+                session.Document = Parse(session.Text, session.Path);
+            }
+
+            if (_active?.Document is not null)
+            {
+                _renderer.SetDocument(_active.Document);
+                _view.RebindLayout();
+            }
+        }
 
         if (dialog.ShowOutline != _outlineVisible)
         {

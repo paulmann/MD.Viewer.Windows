@@ -364,7 +364,10 @@ internal static partial class Program
         }
 
         text = MdViewer.Core.Formats.InputFormats.Convert(text, web ? null : source);
-        MarkdownDocument document = new MarkdownParser().Parse(text, MarkdownOptions.Default, source);
+        MarkdownOptions parseOptions = options.Profile is { Length: > 0 } profile
+            ? MarkdownProfiles.For(profile)
+            : MarkdownOptions.Default;
+        MarkdownDocument document = new MarkdownParser().Parse(text, parseOptions, source);
 
         string extension = format switch
         {

@@ -5,6 +5,9 @@ public sealed class MarkdownOptions
 {
     public static MarkdownOptions Default { get; } = new();
 
+    /// <summary>Compatibility profile name: full, commonmark, github or obsidian.</summary>
+    public string Profile { get; init; } = MarkdownProfiles.Full;
+
     public bool Tables { get; init; } = true;
 
     public bool Strikethrough { get; init; } = true;
@@ -52,4 +55,31 @@ public sealed class MarkdownOptions
 
     /// <summary>Skip raw HTML blocks (they are shown as escaped source, never executed).</summary>
     public bool EscapeRawHtml { get; init; } = true;
+
+    /// <summary>Copies the options, overriding the reader-facing switches that live in AppSettings.</summary>
+    public MarkdownOptions With(bool? doubleLineBreaks = null, bool? smartPunctuation = null, bool? headingNumbering = null) => new()
+    {
+        Profile = Profile,
+        Tables = Tables,
+        Strikethrough = Strikethrough,
+        TaskLists = TaskLists,
+        Autolinks = Autolinks,
+        Footnotes = Footnotes,
+        DefinitionLists = DefinitionLists,
+        SubSuperscript = SubSuperscript,
+        Marks = Marks,
+        Emoji = Emoji,
+        Math = Math,
+        MaxBlockDepth = MaxBlockDepth,
+        MaxMathDepth = MaxMathDepth,
+        Mermaid = Mermaid,
+        AttributeSyntax = AttributeSyntax,
+        FrontMatter = FrontMatter,
+        DoubleLineBreaks = doubleLineBreaks ?? DoubleLineBreaks,
+        SmartPunctuation = smartPunctuation ?? SmartPunctuation,
+        PatternChains = PatternChains,
+        GlossaryTables = GlossaryTables,
+        HeadingNumbering = headingNumbering ?? HeadingNumbering,
+        EscapeRawHtml = EscapeRawHtml,
+    };
 }
