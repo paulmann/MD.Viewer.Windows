@@ -33,6 +33,22 @@ public static class FeatureTests
         return path;
     }
 
+    private static string ReadClipboardText()
+    {
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            string value = Clipboard.GetText(TextDataFormat.UnicodeText);
+            if (value.Length > 0)
+            {
+                return value;
+            }
+
+            Thread.Sleep(25);
+        }
+
+        return Clipboard.GetText(TextDataFormat.UnicodeText);
+    }
+
     private static string ReadClipboardHtml()
     {
         for (int attempt = 0; attempt < 20; attempt++)
@@ -252,7 +268,7 @@ public static class FeatureTests
                 using MainForm form = CreateForm();
                 form.OpenFile(path);
                 Harness.True(form.CopyAsMarkdown(), "copied");
-                Harness.Equal(text, Clipboard.GetText(TextDataFormat.UnicodeText), "clipboard text");
+                Harness.Equal(text, ReadClipboardText(), "clipboard text");
             }
             finally
             {
@@ -271,7 +287,7 @@ public static class FeatureTests
                 string html = ReadClipboardHtml();
                 Harness.True(CfHtml.TryParse(html, out _, out string fragment, out string? error), "valid CF_HTML: " + error);
                 Harness.Contains(fragment, "Заголовок", "fragment text");
-                string unicode = Clipboard.GetText(TextDataFormat.UnicodeText);
+                string unicode = ReadClipboardText();
                 Harness.Contains(unicode, "<!DOCTYPE html>", "full document as UnicodeText");
                 Harness.Contains(unicode, "Заголовок", "UnicodeText has the content");
             }
@@ -293,7 +309,7 @@ public static class FeatureTests
                 Harness.True(CfHtml.TryParse(payload, out _, out string fragment, out string? error), "valid CF_HTML: " + error);
                 Harness.Contains(fragment, "<h1", "heading");
                 Harness.NotContains(fragment, "<html", "no html wrapper");
-                Harness.Equal(fragment, Clipboard.GetText(TextDataFormat.UnicodeText), "UnicodeText is the fragment");
+                Harness.Equal(fragment, ReadClipboardText(), "UnicodeText is the fragment");
             }
             finally
             {

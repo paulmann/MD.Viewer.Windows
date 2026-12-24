@@ -70,6 +70,13 @@ public sealed class AppSettings
     /// <summary>Markdown compatibility profile: full, commonmark, github or obsidian.</summary>
     public string MarkdownProfile { get; set; } = "full";
 
+    /// <summary>Draft autosave interval in seconds (5..300, default 15).</summary>
+    public int AutosaveSeconds { get; set; } = 15;
+
+    /// <summary>Clamped autosave interval actually used by the timer.</summary>
+    [JsonIgnore]
+    public int EffectiveAutosaveSeconds => Math.Clamp(AutosaveSeconds, 5, 300);
+
     /// <summary>Empty means the system .md association; otherwise an executable path.</summary>
     public string ExternalEditor { get; set; } = string.Empty;
 
@@ -239,6 +246,7 @@ public sealed class AppSettings
         Theme = "auto";
         Language = "auto";
         MarkdownProfile = "full";
+        AutosaveSeconds = 15;
         Mode = "render";
         Zoom = 1f;
         WidthMode = "full";

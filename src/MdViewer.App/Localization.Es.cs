@@ -82,6 +82,8 @@ public static partial class L
         "slash.table.cols" => "Columnas",
         "slash.ok" => "Insertar",
         "slash.cancel" => "Cancelar",
+        "autosave.saved" => "Borrador guardado",
+        "autosave.restored" => "Borrador restaurado",
         "prefs.language.auto" => "Idioma del sistema",
         "prefs.ok" => "Aceptar",
         "prefs.cancel" => "Cancelar",

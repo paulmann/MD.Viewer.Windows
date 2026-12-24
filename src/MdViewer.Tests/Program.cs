@@ -71,6 +71,7 @@ internal static class Program
         SlashCommandTests.Run();
         HtmlToMarkdownTests.Run();
         DocxTests.Run();
+        AutosaveTests.Run();
 
         return Harness.Summarize();
     }

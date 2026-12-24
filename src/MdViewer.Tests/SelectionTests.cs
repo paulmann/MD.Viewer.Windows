@@ -107,7 +107,14 @@ public static class SelectionTests
                 int start = view.SelectionMap!.Text.IndexOf("please", StringComparison.Ordinal);
                 view.SelectRange(start, start + 6);
                 Harness.True(view.CopySelection(), "copied");
-                Harness.Equal("please", Clipboard.GetText(TextDataFormat.UnicodeText), "clipboard text");
+                string copied = "";
+                for (int attempt = 0; attempt < 40 && copied.Length == 0; attempt++)
+                {
+                    copied = Clipboard.GetText(TextDataFormat.UnicodeText);
+                    if (copied.Length == 0) Thread.Sleep(25);
+                }
+
+                Harness.Equal("please", copied, "clipboard text");
                 view.ClearSelection();
                 Harness.False(view.HasSelection, "cleared");
                 Harness.Equal(string.Empty, view.SelectedText, "empty selection text");

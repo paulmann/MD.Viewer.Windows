@@ -82,6 +82,8 @@ public static partial class L
         "slash.table.cols" => "Spalten",
         "slash.ok" => "Einfügen",
         "slash.cancel" => "Abbrechen",
+        "autosave.saved" => "Entwurf gespeichert",
+        "autosave.restored" => "Entwurf wiederhergestellt",
         "prefs.language.auto" => "Systemsprache",
         "prefs.ok" => "OK",
         "prefs.cancel" => "Abbrechen",

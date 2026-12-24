@@ -73,6 +73,17 @@ public sealed class MainForm : Form
     private bool _navigatingHistory;
     private Session? _pendingReload;
     private readonly string? _profileOverride;
+    private readonly AutosaveStore _autosave = new();
+    private readonly System.Windows.Forms.Timer _autosaveTimer;
+    private bool _autosaveRestored;
+
+    public bool AutosaveRestored => _autosaveRestored;
+
+    public int AutosaveIntervalSeconds => Math.Max(0, _autosaveTimer.Interval / 1000);
+
+    public AutosaveStore Autosave => _autosave;
+
+    public MarkdownEditor Editor => _editor;
 
     private readonly Panel _toolbar;
     private readonly ToolButton _btnOutline;
@@ -256,6 +267,14 @@ public sealed class MainForm : Form
         _externalImages.AllowRequested += (_, _) => AllowExternalImagesForActiveDocument();
 
         _status = new StatusBarView { Dock = DockStyle.None };
+
+        _autosaveTimer = new System.Windows.Forms.Timer { Interval = Math.Clamp(settings.AutosaveSeconds, 5, 300) * 1000 };
+        _autosaveTimer.Tick += (_, _) => AutosaveNow();
+        _autosaveTimer.Start();
+        Disposed += (_, _) =>
+        {
+            try { _autosaveTimer.Stop(); _autosaveTimer.Dispose(); } catch { /* form is gone */ }
+        };
 
         _previewTimer = new System.Windows.Forms.Timer { Interval = 220 };
         _previewTimer.Tick += (_, _) =>
@@ -676,6 +695,7 @@ public sealed class MainForm : Form
             }
         }
 
+        RestoreAutosave(session);
         session.Document = Parse(session.Text, address);
         UpdateStatistics(session);
         session.PendingAnchor = anchor;
@@ -725,6 +745,49 @@ public sealed class MainForm : Form
     {
         session.Statistics = session.Document is null ? null : DocumentStatistics.FromDocument(session.Document);
         session.LiveStatistics = null;
+    }
+
+    /// <summary>W06: stores the active document draft (editor text or the session text when dirty).</summary>
+    public bool AutosaveNow()
+    {
+        Session? active = _active;
+        if (active is null || string.IsNullOrEmpty(active.Path))
+        {
+            return false;
+        }
+
+        string text = _mode == ViewMode.Editor ? _editor.Text : active.Text;
+        bool changed = active.Dirty || !string.Equals(text, active.Text, StringComparison.Ordinal);
+        if (text.Length == 0 || !changed)
+        {
+            return false;
+        }
+
+        if (!_autosave.Save(active.Path, text))
+        {
+            return false;
+        }
+
+        Toast(L.T("autosave.saved"));
+        return true;
+    }
+
+    private void RestoreAutosave(Session session)
+    {
+        if (session.Path is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        if (_autosave.TryLoad(path, out string draft)
+            && draft.Length > 0
+            && !string.Equals(draft, session.Text, StringComparison.Ordinal))
+        {
+            session.Text = draft;
+            session.Dirty = true;
+            _autosaveRestored = true;
+            Toast(L.T("autosave.restored"));
+        }
     }
 
     private MarkdownOptions ParseOptions()

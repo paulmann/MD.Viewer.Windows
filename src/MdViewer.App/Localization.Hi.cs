@@ -82,6 +82,8 @@ public static partial class L
         "slash.table.cols" => "स्तंभ",
         "slash.ok" => "डालें",
         "slash.cancel" => "रद्द करें",
+        "autosave.saved" => "ड्राफ़्ट सहेजा गया",
+        "autosave.restored" => "ड्राफ़्ट बहाल हुआ",
         "prefs.language.auto" => "सिस्टम भाषा",
         "prefs.ok" => "ठीक",
         "prefs.cancel" => "रद्द करें",

@@ -82,6 +82,8 @@ public static partial class L
         "slash.table.cols" => "列",
         "slash.ok" => "插入",
         "slash.cancel" => "取消",
+        "autosave.saved" => "草稿已保存",
+        "autosave.restored" => "草稿已恢复",
         "prefs.language.auto" => "系统语言",
         "prefs.ok" => "确定",
         "prefs.cancel" => "取消",
