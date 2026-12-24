@@ -40,8 +40,11 @@ instalador 35,5 MB · exe portátil 50.4 MB
 
 PolyForm Noncommercial 1.0.0 — ver [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## Novedades de la 1.9.0
+## Novedades de la 1.9.1
+
+* **Seguridad (MDV-015, MDV-016)** — el filtro de URL al pegar HTML elimina caracteres de control antes de analizar el esquema, rechaza destinos con barra invertida, UNC o barras mixtas y conserva los enlaces relativos con dos puntos en la consulta o el fragmento; la importación DOCX lee `word/document.xml` con DTD prohibido y sin resolver externo.
+* **Vista previa de impresión** — la impresora elegida en **Configuración de página…** se adopta en el panel y se usa al imprimir; al refrescar la lista de impresoras se aplica la impresora de reserva; los fallos del controlador se capturan sin cerrar el diálogo.
 
 * **Vista previa de impresión** — `Ctrl+P` abre la vista previa integrada en lugar del diálogo de Windows 11 que muestra «This app doesn't support print preview»; las páginas salen del mismo motor de paginación que la impresión.
 * **Ajustes de impresión** — impresora y sus propiedades, «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo.
-* 581 comprobaciones, 0 advertencias del compilador.
+* 584 comprobaciones, 0 advertencias del compilador.

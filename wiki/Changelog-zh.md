@@ -2,6 +2,12 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.9.1 — 2026-12-24
+
+* **安全（MDV-015、MDV-016）**：`HtmlToMarkdown.IsSafeUrl` 在解析协议前移除控制字符（因此 `java<TAB>script:x` 按 `javascript:` 处理），拒绝反斜杠、UNC 和混合斜杠目标，并保留冒号属于路径、查询或片段的相对链接（`search?q=a:b`、`docs/page.md#sec:1`）；`DocxImporter` 以 `DtdProcessing.Prohibit`、无 XML 解析器和受限的实体/文档字符数读取 `word/document.xml`。粘贴 HTML 的链接和图片源现在经过该过滤器（栅格 data URI 仅对图片保留）。
+* **打印预览**：在**页面设置…**中选择的打印机现在会被面板采用并用于打印；刷新打印机列表时若所选打印机消失则应用后备打印机；超出 `InvalidPrinterException`/`Win32Exception` 的驱动故障由共享的 `IsPrinterFailure` 过滤器捕获；`--print` 帮助改为“open the print preview”。
+* 测试：581 → 584 项检查。
+
 ## 1.9.0 — 2026-12-24
 
 * **打印预览**：`Ctrl+P`、菜单和 `--print` 打开 MD Viewer 自带的预览窗口，而不是 Windows 11 对话框（“This app doesn't support print preview”）；页面由与打印相同的 `DocumentPrinter` 绘制。

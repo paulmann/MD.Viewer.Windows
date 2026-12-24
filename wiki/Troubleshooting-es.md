@@ -60,6 +60,11 @@ mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
 
+## Notas de la 1.9.1
+
+* **Enlaces pegados desde HTML** — los destinos con esquemas con caracteres de control o barra invertida (`java<TAB>script:x`, `java\script:x`), rutas UNC y rutas con unidad no se conservan como enlaces; los enlaces relativos con dos puntos en la consulta o el fragmento siguen convirtiéndose. El importador DOCX rechaza cualquier declaración DTD/entidad.
+* **Vista previa de impresión** — cambiar la impresora en **Configuración de página…** actualiza el panel y es la impresora que recibe el trabajo; una impresora eliminada se sustituye por el dispositivo en esa posición; los errores del controlador muestran un mensaje en lugar de cerrar el diálogo.
+
 ## Notas de la 1.9.0
 
 * **«This app doesn't support print preview»** — `Ctrl+P`, **Archivo → Imprimir…** y `--print` abren ahora la ventana de vista previa propia de MD Viewer; el diálogo del sistema de Windows 11 ya no se usa. Elige los ajustes en la vista previa y pulsa **Imprimir** (o `Enter`); `Esc` la cierra.

@@ -218,7 +218,7 @@ public static class HtmlToMarkdown
                 {
                     string src = ExtractAttribute(attributes, "src");
                     string alt = ExtractAttribute(attributes, "alt");
-                    string url = InlineParser.SanitizeUrl(src);
+                    string url = SafeTarget(src, allowDataImage: true);
                     if (url.Length > 0)
                     {
                         output.Append("![").Append(alt).Append("](").Append(url).Append(')');
@@ -280,8 +280,27 @@ public static class HtmlToMarkdown
             return false;
         }
 
-        string value = url.Trim();
-        if (value.StartsWith("//", StringComparison.Ordinal))
+        // MDV-015: browsers strip control characters before parsing a scheme, so
+        // "java\tscript:x" and "java\nscript:x" must be judged as "javascript:x".
+        var cleaned = new StringBuilder(url.Length);
+        foreach (char c in url)
+        {
+            if (c > '\u001F' && c != '\u007F')
+            {
+                cleaned.Append(c);
+            }
+        }
+
+        string value = cleaned.ToString().Trim();
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        // Backslash targets are UNC shares or mixed-slash protocol-relative forms.
+        if (value.StartsWith('\\')
+            || value.StartsWith("//", StringComparison.Ordinal)
+            || value.StartsWith("/\\", StringComparison.Ordinal))
         {
             return false;
         }
@@ -292,14 +311,30 @@ public static class HtmlToMarkdown
         }
 
         int colon = value.IndexOf(':');
-        int slash = value.IndexOfAny(['/', '\\', '?', '#']);
-        if (colon > 0 && (slash < 0 || colon < slash))
+        if (colon <= 0)
         {
-            string scheme = value[..colon].ToLowerInvariant();
-            return scheme is "http" or "https" or "mailto" or "ftp";
+            return true;
         }
 
-        return true;
+        // A colon that follows the first path, query or fragment delimiter belongs
+        // to the relative target ("search?q=a:b", "docs/page.md#sec:1").
+        string prefix = value[..colon];
+        if (prefix.IndexOfAny(['/', '?', '#']) >= 0)
+        {
+            return true;
+        }
+
+        // MDV-015: a backslash or whitespace in the prefix means a disguised scheme
+        // ("java\script:x", "java script:x"); only the four known schemes may pass.
+        foreach (char c in prefix)
+        {
+            if (c == '\\' || char.IsWhiteSpace(c))
+            {
+                return false;
+            }
+        }
+
+        return prefix.ToLowerInvariant() is "http" or "https" or "mailto" or "ftp";
     }
 
     private static void CloseLink(StringBuilder output, int start, string href)
@@ -311,7 +346,7 @@ public static class HtmlToMarkdown
 
         string label = output.ToString(start, output.Length - start).Trim();
         output.Length = start;
-        string url = InlineParser.SanitizeUrl(href);
+        string url = SafeTarget(href, allowDataImage: false);
         if (label.Length == 0)
         {
             return;
@@ -324,6 +359,28 @@ public static class HtmlToMarkdown
         }
 
         output.Append('[').Append(label).Append("](").Append(url).Append(')');
+    }
+
+    // MDV-015: pasted HTML goes through the same URL policy as IsSafeUrl, so UNC
+    // shares, mixed-slash forms ("/\server") and protocol-relative targets never
+    // reach the Markdown buffer. Images may still carry the raster data URIs that
+    // InlineParser.SanitizeUrl already allows for them.
+    private static string SafeTarget(string href, bool allowDataImage)
+    {
+        string url = InlineParser.SanitizeUrl(href);
+        if (url.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (IsSafeUrl(url))
+        {
+            return url;
+        }
+
+        return allowDataImage && url.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+            ? url
+            : string.Empty;
     }
 
     private static void AppendText(StringBuilder output, string text)

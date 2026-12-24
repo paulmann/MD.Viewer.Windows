@@ -2,6 +2,12 @@
 
 पूरा इतिहास [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) में है।
 
+## 1.9.1 — 2026-12-24
+
+* **सुरक्षा (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` स्कीम पार्स करने से पहले नियंत्रण वर्ण हटाता है (इसलिए `java<TAB>script:x` को `javascript:` माना जाता है), बैकस्लैश/UNC/मिश्रित-स्लैश लक्ष्य अस्वीकार करता है और वे सापेक्ष लिंक रखता है जिनका कोलन पथ, क्वेरी या फ़्रैगमेंट का हिस्सा है (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` `word/document.xml` को `DtdProcessing.Prohibit`, बिना XML रिज़ॉल्वर और सीमित इकाई/दस्तावेज़ वर्णों के साथ पढ़ता है। पेस्ट किए गए HTML के लिंक और छवि स्रोत अब इस फ़िल्टर से गुजरते हैं (रास्टर data URI केवल छवियों के लिए अनुमत)।
+* **प्रिंट पूर्वावलोकन**: **पृष्ठ सेटअप…** में चुना गया प्रिंटर पैनल द्वारा अपनाया जाता है और प्रिंट के लिए उपयोग होता है; सूची ताज़ा करने पर यदि चुना प्रिंटर गायब हो तो फ़ॉलबैक प्रिंटर लागू होता है; `InvalidPrinterException`/`Win32Exception` से आगे की ड्राइवर विफलताएँ साझा `IsPrinterFailure` फ़िल्टर पकड़ता है; `--print` सहायता अब “open the print preview” है।
+* परीक्षण: 581 → 584 जाँचें।
+
 ## 1.9.0 — 2026-12-24
 
 * **प्रिंट पूर्वावलोकन**: `Ctrl+P`, मेनू और `--print` Windows 11 डायलॉग (“This app doesn't support print preview”) के बजाय MD Viewer की अपनी पूर्वावलोकन विंडो खोलते हैं; पृष्ठ वही `DocumentPrinter` बनाता है जो प्रिंट करता है।

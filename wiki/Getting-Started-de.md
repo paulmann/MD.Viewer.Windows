@@ -2,7 +2,7 @@
 
 ## Installation
 
-`MD.Viewer-1.9.0-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
+`MD.Viewer-1.9.1-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
 „Installierte Apps“, Verknüpfungen und `.md`-Zuordnung an (Details: `docs/INSTALLER.md`).
 **Portabel:** `mdview.exe` beliebig ablegen — die .NET-Runtime ist eingebettet. `--portable` oder die
 Markerdatei `mdview.portable` neben der EXE hält `settings.json` dort.
@@ -41,9 +41,11 @@ kopieren · `Alt+←/→` Verlauf · `Ctrl+F` suchen · `Ctrl+W/T/Tab` Tabs · `
 `%APPDATA%\MD.Viewer\settings.json` (oder neben der EXE im portablen Modus); atomare Speicherung,
 Dateien über 1 MB werden ignoriert.
 
-## Neu in 1.9.0
+## Neu in 1.9.1
 
+* **Sicherheit (MDV-015, MDV-016)** — Der URL-Filter beim HTML-Einfügen entfernt Steuerzeichen vor der Schema-Prüfung, lehnt Backslash-, UNC- und Misch-Slash-Ziele ab und behält relative Links mit Doppelpunkt in Query oder Fragment; der DOCX-Import liest `word/document.xml` mit verbotener DTD-Verarbeitung und ohne externen Resolver.
+* **Druckvorschau** — Der in **Seiteneinrichtung…** gewählte Drucker wird von der Leiste übernommen und zum Drucken verwendet; nach dem Aktualisieren der Druckerliste wird der Ersatzdrucker angewendet; Treiberfehler werden abgefangen, statt den Dialog zu verlassen.
 * **Druckvorschau** — `Ctrl+P` öffnet das eigene Vorschaufenster von MD Viewer statt des Windows-11-Dialogs mit „This app doesn't support print preview“; **Datei → Drucken…** und `--print` öffnen dasselbe Fenster.
 * **Druckeinstellungen** — Druckerauswahl und -eigenschaften, „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Qualität, Papierquelle, Farbe, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei.
 * **Navigation und Zoom** — Seitenschaltflächen, „Ganze Seite“ / „Seitenbreite“, Scrollen; `Enter` druckt, `Esc` schließt.
-* **Prüfungen** — 575 → 581.
+* **Prüfungen** — 575 → 584.

@@ -120,6 +120,11 @@ mdview.exe --ui-dump        # control geometry and layout statistics
 
 Diagnostics never print document content.
 
+## 1.9.1 notes
+
+* **Pasted HTML links** — control-character or backslash schemes (`java<TAB>script:x`, `java\script:x`), UNC targets and drive paths are not kept as link targets; relative links with a colon in the query or fragment still convert. The DOCX importer rejects any DTD/entity declaration.
+* **Print preview** — changing the printer inside **Page setup…** updates the sidebar and is the printer the job goes to; a removed printer falls back to the device now at that position; driver errors show a message instead of closing the dialog.
+
 ## 1.9.0 notes
 
 * **“This app doesn't support print preview”** — `Ctrl+P`, **File → Print…** and `--print` now open MD Viewer's own preview window; the Windows 11 system dialog is no longer used. Choose settings in the preview and press **Print** (or `Enter`); `Esc` closes it.

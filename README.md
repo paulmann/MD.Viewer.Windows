@@ -6,7 +6,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-581%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-584%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -20,7 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
-- [What's new in 1.9.0](#whats-new-in-190)
+- [What's new in 1.9.1](#whats-new-in-191)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -80,8 +80,15 @@ light and dark mode without a single web asset.
 
 ---
 
-## What's new in 1.9.0
+## What's new in 1.9.1
 
+* **Security (MDV-015, MDV-016)** — the HTML paste URL filter strips control characters before
+  parsing a scheme, rejects backslash/UNC/mixed-slash targets and keeps relative links with colons
+  in the query or fragment; DOCX import reads `word/document.xml` with DTD processing prohibited
+  and no external resolver.
+* **Print preview** — the printer chosen in **Page setup…** is now adopted by the settings pane and
+  used for printing; a refreshed printer list applies the fallback device; printer driver failures
+  fall back instead of escaping the dialog.
 * **Print preview** — `Ctrl+P`, **File → Print…** and `--print` open MD Viewer's own preview window
   instead of the Windows 11 system dialog that reports “This app doesn't support print preview”.
   Pages are rendered by the same pagination engine that prints them.
@@ -89,7 +96,7 @@ light and dark mode without a single web asset.
   page setup, orientation, paper size, print quality, paper source, colour mode, duplex, copies,
   collation, page range, print to file, whole-page / page-width zoom and page navigation.
 * **Printing fixes** — a page that ended early at a block boundary no longer paints the next page's
-  first blocks in its bottom margin; 581 checks, zero compiler warnings.
+  first blocks in its bottom margin; 584 checks, zero compiler warnings.
 
 ---
 ## Requirements
@@ -108,7 +115,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.9.0-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.9.1-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -314,7 +321,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 581 checks
+pwsh -File build/build.ps1 -Task test      # build + 584 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 

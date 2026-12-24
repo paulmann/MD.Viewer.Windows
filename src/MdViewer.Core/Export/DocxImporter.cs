@@ -17,6 +17,17 @@ public static class DocxImporter
 
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+    // MDV-016: document.xml is untrusted input. Prohibit DTDs explicitly instead of
+    // relying on the platform default, bound entity expansion and the document size,
+    // and never resolve external resources.
+    private static readonly XmlReaderSettings DocumentXmlSettings = new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersFromEntities = 1_000_000,
+        MaxCharactersInDocument = MaxUncompressedBytes,
+    };
+
     public static string FromDocx(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
@@ -39,8 +50,9 @@ public static class DocxImporter
 
             XDocument document;
             using (Stream entryStream = entry.Open())
+            using (XmlReader reader = XmlReader.Create(entryStream, DocumentXmlSettings))
             {
-                document = XDocument.Load(entryStream, LoadOptions.PreserveWhitespace);
+                document = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
             }
 
             XElement body = document.Root?.Element(W + "body")

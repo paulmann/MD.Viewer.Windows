@@ -80,7 +80,7 @@ paquetes NuGet (`dotnet list package` vacío). `AllowUnsafeBlocks` está elimina
 `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 581 comprobaciones
+pwsh -File build/build.ps1 -Task test      # 584 comprobaciones
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -96,8 +96,10 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
 PolyForm Noncommercial License 1.0.0 — ver [LICENSE](LICENSE).
 
-## Novedades de la 1.9.0
+## Novedades de la 1.9.1
 
+* **Seguridad (MDV-015, MDV-016)**: el filtro de URL al pegar HTML elimina caracteres de control antes de analizar el esquema, rechaza destinos con barra invertida, UNC o barras mixtas y conserva los enlaces relativos con dos puntos en la consulta o el fragmento; la importación DOCX lee `word/document.xml` con DTD prohibido y sin resolver externo.
+* **Vista previa de impresión**: la impresora elegida en **Configuración de página…** ahora se adopta en el panel y se usa al imprimir; al refrescar la lista de impresoras se aplica la impresora de reserva; los fallos del controlador se capturan sin cerrar el diálogo.
 * **Vista previa de impresión**: `Ctrl+P`, **Archivo → Imprimir…** y `--print` abren la ventana de vista previa propia de MD Viewer en lugar del diálogo del sistema de Windows 11 («This app doesn't support print preview»). Las páginas se dibujan con la misma paginación que la impresión.
 * **Ajustes de impresión**: impresora con actualización de la lista, propiedades de la impresora y «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad de impresión, origen del papel, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo, página completa / ancho de página y navegación entre páginas.
-* **Corrección de impresión**: una página que termina antes en un límite de bloque ya no pinta los primeros bloques de la siguiente en su margen inferior; 581 comprobaciones, 0 advertencias del compilador.
+* **Corrección de impresión**: una página que termina antes en un límite de bloque ya no pinta los primeros bloques de la siguiente en su margen inferior; 584 comprobaciones, 0 advertencias del compilador.

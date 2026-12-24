@@ -3,6 +3,12 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.9.1 — 2026-12-24
+
+* **Sicherheit (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` entfernt Steuerzeichen vor der Schema-Prüfung (so gilt `java<TAB>script:x` als `javascript:`), lehnt Backslash-, UNC- und Misch-Slash-Ziele ab und behält relative Links, deren Doppelpunkt zu Pfad, Query oder Fragment gehört (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` liest `word/document.xml` mit `DtdProcessing.Prohibit`, ohne XML-Resolver und mit begrenzten Entitäts- und Dokumentzeichen. Links und Bildquellen aus eingefügtem HTML laufen jetzt durch diesen Filter (Raster-Data-URIs bleiben nur für Bilder erlaubt).
+* **Druckvorschau**: Der in **Seiteneinrichtung…** gewählte Drucker wird von der Leiste übernommen und zum Drucken verwendet; nach dem Aktualisieren der Druckerliste wird der Ersatzdrucker angewendet, wenn der gewählte Drucker verschwunden ist; Treiberfehler über `InvalidPrinterException`/`Win32Exception` hinaus fängt ein gemeinsamer `IsPrinterFailure`-Filter ab; die `--print`-Hilfe lautet jetzt „open the print preview“.
+* Tests: 581 → 584 Prüfungen.
+
 ## 1.9.0 — 2026-12-24
 
 * **Druckvorschau**: `Ctrl+P`, Menü und `--print` öffnen das eigene Vorschaufenster von MD Viewer statt des Windows-11-Dialogs („This app doesn't support print preview“); Seiten zeichnet derselbe `DocumentPrinter` wie beim Drucken.

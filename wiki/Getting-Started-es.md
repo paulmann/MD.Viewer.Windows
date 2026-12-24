@@ -2,7 +2,7 @@
 
 ## Instalación
 
-`MD.Viewer-1.9.0-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
+`MD.Viewer-1.9.1-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
 y la asociación `.md` (detalles en `docs/INSTALLER.md`). **Portátil:** `mdview.exe` en cualquier sitio;
 el runtime .NET va dentro. `--portable` o el marcador `mdview.portable` junto al exe guardan
 `settings.json` allí.
@@ -42,9 +42,11 @@ se rechazan y los binarios piden confirmación. Ver [Solución de problemas](Tro
 `%APPDATA%\MD.Viewer\settings.json` (o junto al exe en modo portátil); escritura atómica; archivos
 mayores de 1 MB se ignoran.
 
-## Novedades de la 1.9.0
+## Novedades de la 1.9.1
 
+* **Seguridad (MDV-015, MDV-016)** — el filtro de URL al pegar HTML elimina caracteres de control antes de analizar el esquema, rechaza destinos con barra invertida, UNC o barras mixtas y conserva los enlaces relativos con dos puntos en la consulta o el fragmento; la importación DOCX lee `word/document.xml` con DTD prohibido y sin resolver externo.
+* **Vista previa de impresión** — la impresora elegida en **Configuración de página…** se adopta en el panel y se usa al imprimir; al refrescar la lista de impresoras se aplica la impresora de reserva; los fallos del controlador se capturan sin cerrar el diálogo.
 * **Vista previa de impresión** — `Ctrl+P` abre la ventana de vista previa propia de MD Viewer en lugar del diálogo de Windows 11 con «This app doesn't support print preview»; **Archivo → Imprimir…** y `--print` abren la misma ventana.
 * **Ajustes de impresión** — impresora y sus propiedades, «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo.
 * **Navegación y zoom** — botones de página, «Página completa» / «Ancho de página», desplazamiento; `Enter` imprime, `Esc` cierra.
-* **Pruebas** — 575 → 581.
+* **Pruebas** — 575 → 584.

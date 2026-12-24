@@ -236,6 +236,27 @@ public static class PrintTests
             }
         });
 
+        Harness.Test("page setup keeps the chosen printer and --print help describes the preview", () =>
+        {
+            string help = LaunchOptions.HelpText();
+            Harness.Contains(help, "open the print preview", "help describes the preview");
+            Harness.NotContains(help, "print preview and print", "help does not promise automatic printing");
+
+            using var preview = new PrintPreviewWindow("adopt.md", new MarkdownParser().Parse("# Adopt\n\nText."), ThemeCatalog.Light);
+            if (preview.Printers.Count > 0)
+            {
+                string target = preview.Printers.Count > 1 ? preview.Printers[1] : preview.Printers[0];
+                Harness.True(preview.AdoptPrinter(target), "printer adopted");
+                Harness.Equal(target, preview.SelectedPrinter, "selection follows the adopted printer");
+                Harness.True(preview.AdoptPrinter(preview.Printers[0]), "first printer adopted back");
+                Harness.Equal(preview.Printers[0], preview.SelectedPrinter, "selection restored");
+            }
+            else
+            {
+                Harness.True(preview.AdoptPrinter("no such printer") == false, "adoption without printers fails cleanly");
+            }
+        });
+
         Harness.Test("print preview labels exist in all six languages", () =>
         {
             string[] keys =

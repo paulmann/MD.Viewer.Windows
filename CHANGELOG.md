@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.1] — 2026-12-24
+
+### Security
+
+- **HTML paste URL filter (MDV-015)**: `HtmlToMarkdown.IsSafeUrl` strips control characters before parsing the scheme (so `java<TAB>script:x` and `java<LF>script:x` are judged as `javascript:`), rejects backslash, UNC and mixed-slash targets (`java\script:x`, `\\server\share`, `C:\…`), and only lets `http`, `https`, `mailto` and `ftp` through; relative targets whose colon belongs to the path, query or fragment (`search?q=a:b`, `docs/page.md#sec:1`) still pass. The paste pipeline (`Convert` links and image sources) now routes every target through this filter — raster `data:image/…` sources stay allowed for images only — so UNC, mixed-slash and protocol-relative targets never reach the Markdown buffer.
+- **DOCX import (MDV-016)**: `DocxImporter` reads `word/document.xml` through explicit `XmlReaderSettings` (`DtdProcessing.Prohibit`, no XML resolver, bounded entity and document characters), so DTDs, external entities and entity-expansion payloads are rejected regardless of platform defaults.
+
+### Fixed
+
+- **Print preview**: the printer chosen in **Page setup…** is now adopted by the settings pane and used for printing; previously `PrintNow` forced the printer selected in the sidebar, sending the job to a different device than the one the preview was laid out for.
+- **Print preview**: refreshing the printer list applies the fallback device when the previously selected printer disappeared, keeping the selection, capabilities and preview geometry in sync.
+- **Print preview**: printer driver failures beyond `InvalidPrinterException`/`Win32Exception` (for example the transient `DivideByZeroException` from `PageSettings.HardMarginX`) are handled by a shared `IsPrinterFailure` filter instead of escaping the dialog.
+- **CLI**: the `--print` help line now reads “open the print preview” — it opens the preview and does not print automatically.
+
+### Changed
+
+- Tests: 581 → 584 checks (HTML paste URL filter, DOCX DTD/entity rejection, page-setup printer adoption and `--print` help).
+
 ## [1.9.0] — 2026-12-24
 
 ### Added

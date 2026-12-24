@@ -86,6 +86,24 @@ public static class DocxTests
             Harness.Equal("docx", options.ExportFormat ?? "", "format");
             Harness.Contains(LaunchOptions.HelpText(), "docx", "help mentions docx");
         });
+
+        Harness.Test("docx importer rejects DTDs and external entities (MDV-016)", () =>
+        {
+            const string root = "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>";
+            const string tail = "</w:t></w:r></w:p></w:body></w:document>";
+
+            byte[] external = BuildZip([("word/document.xml",
+                "<?xml version=\"1.0\"?><!DOCTYPE w:document [<!ENTITY xxe SYSTEM \"file:///c:/windows/win.ini\">]>" + root + "&xxe;" + tail)]);
+            Harness.True(ThrowsFormat(() => DocxImporter.FromDocx(external)), "external DTD rejected");
+
+            byte[] internalEntity = BuildZip([("word/document.xml",
+                "<!DOCTYPE w:document [<!ENTITY laugh \"lol\">]>" + root + "&laugh;" + tail)]);
+            Harness.True(ThrowsFormat(() => DocxImporter.FromDocx(internalEntity)), "internal entity rejected");
+
+            byte[] plain = BuildZip([("word/document.xml", root + "Hello" + tail)]);
+            string markdown = DocxImporter.FromDocx(plain);
+            Harness.Contains(markdown, "Hello", "plain XML without DTD still imports");
+        });
     }
 
     private static bool ThrowsFormat(Action action)

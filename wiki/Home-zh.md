@@ -37,8 +37,11 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 
 PolyForm Noncommercial 1.0.0 — 见 [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE)。
 
-## 1.9.0 新功能
+## 1.9.1 新功能
+
+* **安全（MDV-015、MDV-016）** — 粘贴 HTML 时的 URL 过滤器在解析协议前移除控制字符，拒绝反斜杠、UNC 和混合斜杠目标，同时保留查询或片段中含冒号的相对链接；DOCX 导入读取 `word/document.xml` 时禁止 DTD 并禁用外部解析器。
+* **打印预览** — 在**页面设置…**中选择的打印机现在会被面板采用并用于打印；刷新打印机列表时会应用后备打印机；驱动故障会被捕获而不会让对话框崩溃。
 
 * **打印预览** — `Ctrl+P` 打开内置预览，不再显示 Windows 11 对话框的“This app doesn't support print preview”；页面使用与打印相同的分页引擎生成。
 * **打印设置** — 打印机及属性、“添加打印机…”、页面设置、方向、纸张大小、质量、纸盒、颜色模式、双面、份数、逐份打印、页码范围、打印到文件。
-* 581 项检查，0 条编译警告。
+* 584 项检查，0 条编译警告。

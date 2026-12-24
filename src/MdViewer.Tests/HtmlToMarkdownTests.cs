@@ -89,5 +89,53 @@ public static class HtmlToMarkdownTests
             Harness.False(editor.PasteHtml("<p>text</p>"), "read-only");
             Harness.Equal("", editor.Text, "text untouched");
         });
+
+        Harness.Test("safe URL filter rejects disguised schemes and UNC targets (MDV-015)", () =>
+        {
+            Harness.False(HtmlToMarkdown.IsSafeUrl("java\\script:x"), "backslash scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("java\tscript:alert(1)"), "tab-hidden scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("java\nscript:alert(1)"), "lf-hidden scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("java\rscript:alert(1)"), "cr-hidden scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("java script:alert(1)"), "space in scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("\\\\server\\share\\file.md"), "UNC backslash target");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("/\\server/share"), "mixed-slash target");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("C:\\Windows\\win.ini"), "drive-letter path");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("//evil.test/x"), "protocol-relative target");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("javascript:alert(1)"), "javascript scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl("data:text/html,<script>"), "data scheme");
+            Harness.False(HtmlToMarkdown.IsSafeUrl(""), "empty");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("https://example.com/a:b"), "https with colon in path");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("mailto:user@example.com"), "mailto");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("ftp://host/file"), "ftp");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("relative/path.md"), "relative path");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("search?q=a:b"), "colon in query");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("docs/page.md#sec:1"), "colon in fragment");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("#anchor"), "fragment");
+            Harness.True(HtmlToMarkdown.IsSafeUrl("pic.png"), "image name");
+
+            string markdown = HtmlToMarkdown.Convert("<p><a href=\"java\\script:x\">bad</a></p>");
+            Harness.NotContains(markdown, "java\\script:x", "disguised scheme not pasted");
+            Harness.Contains(markdown, "bad", "link label kept");
+
+            // The paste pipeline must enforce the same policy, not only SanitizeUrl.
+            string uncLinks = HtmlToMarkdown.Convert(
+                "<p><a href=\"\\\\server\\share\\doc.md\">share</a> <a href=\"//evil.test/x\">proto</a> " +
+                "<a href=\"/\\server/share\">mixed</a> <a href=\"https://ok.example/y\">good</a></p>");
+            Harness.NotContains(uncLinks, "\\\\server\\share", "UNC link dropped");
+            Harness.NotContains(uncLinks, "evil.test", "protocol-relative link dropped");
+            Harness.NotContains(uncLinks, "/\\server", "mixed-slash link dropped");
+            Harness.Contains(uncLinks, "https://ok.example/y", "safe link kept");
+            Harness.Contains(uncLinks, "share", "link labels kept");
+
+            string images = HtmlToMarkdown.Convert(
+                "<p><img src=\"\\\\server\\share\\pic.png\" alt=\"unc\"> " +
+                "<img src=\"//evil.test/i.png\" alt=\"proto\"> " +
+                "<img src=\"docs/pic.png\" alt=\"rel\"> " +
+                "<img src=\"data:image/png;base64,AAAA\" alt=\"dot\"></p>");
+            Harness.NotContains(images, "server", "UNC image dropped");
+            Harness.NotContains(images, "evil.test", "protocol-relative image dropped");
+            Harness.Contains(images, "![rel](docs/pic.png)", "relative image kept");
+            Harness.Contains(images, "![dot](data:image/png;base64,AAAA)", "data-URI image kept");
+        });
     }
 }

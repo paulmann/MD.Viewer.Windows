@@ -6,7 +6,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-581 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+584 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -44,7 +44,7 @@ framework dependency.
 | `editor` | 4 | Insert/replace/selection, find hits, caret coordinates |
 | `extras` | 19 | Emphasis corners, reference links, definition lists, typography, line breaks, glossary, images |
 | `glossary hover` | 3 | Term hit-testing on the real document view |
-| `print` | 8 | Pagination terminates and splits a long document; preview navigation, range validation, page rendering, page-boundary clipping, orientation, paper, colour, duplex, collation, print-to-file and six-language labels |
+| `print` | 9 | Pagination terminates and splits a long document; preview navigation, range validation, page rendering, page-boundary clipping, orientation, paper, colour, duplex, collation, print-to-file, page-setup printer adoption, `--print` help and six-language labels |
 | `cf_html` | 4 | CF_HTML header offsets (full and fragment), byte offsets with Cyrillic, escaping |
 | `encodings` | 9 | BOM detection, strict UTF-8, Windows-1251 fallback, forced reload, roundtrip save |
 | `copy` | 4 | Clipboard content for Markdown/HTML/fragment, refusal without a document |

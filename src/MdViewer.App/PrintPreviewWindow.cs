@@ -419,6 +419,17 @@ public sealed class PrintPreviewWindow : Form
 
     private Palette Colors => _theme.Colors;
 
+    // A driver can fail in more ways than InvalidPrinterException/Win32Exception: a
+    // transient zero resolution surfaces as DivideByZeroException, and some drivers
+    // throw ArgumentException/InvalidOperationException for unsupported options.
+    private static bool IsPrinterFailure(Exception ex) =>
+        ex is InvalidPrinterException
+            or Win32Exception
+            or ArithmeticException
+            or ArgumentException
+            or InvalidOperationException
+            or NotSupportedException;
+
     private Font Ui(float size, FontStyle style = FontStyle.Regular) => _fonts.UiFont(size * _theme.Scale, style);
 
     private float SidebarWidth => MathF.Min(S(340f), MathF.Max(S(280f), ClientSize.Width * 0.32f));
@@ -444,7 +455,7 @@ public sealed class PrintPreviewWindow : Form
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // No spooler or no access: the preview still works on the A4 fallback page.
         }
@@ -460,7 +471,7 @@ public sealed class PrintPreviewWindow : Form
         {
             current = _printDocument.PrinterSettings.PrinterName;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             current = string.Empty;
         }
@@ -475,7 +486,11 @@ public sealed class PrintPreviewWindow : Form
         TryApplyPrinter(_printers[index]);
     }
 
-    private void RefreshPrinters()
+    /// <summary>
+    /// Re-reads installed printers. Returns false when the selected printer
+    /// disappeared and the fallback device could not be applied (the error stays set).
+    /// </summary>
+    private bool RefreshPrinters()
     {
         string current = SelectedPrinterName();
         var fresh = new List<string>();
@@ -489,25 +504,42 @@ public sealed class PrintPreviewWindow : Form
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
-            return;
+            return true;
         }
 
         if (fresh.Count == 0)
         {
-            return;
+            return true;
         }
 
         _printers.Clear();
         _printers.AddRange(fresh);
         int index = _printers.FindIndex(name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase));
-        if (index < 0)
+        if (index >= 0)
         {
-            index = Math.Clamp(_selectedPrinterIndex, 0, _printers.Count - 1);
+            _selectedPrinterIndex = index;
+            return true;
         }
 
-        _selectedPrinterIndex = index;
+        // The previously selected printer is gone: apply the device now at that
+        // position so the pane, the preview geometry and the print target stay in step.
+        int fallback = Math.Clamp(_selectedPrinterIndex, 0, _printers.Count - 1);
+        if (TryApplyPrinter(_printers[fallback]))
+        {
+            _selectedPrinterIndex = fallback;
+            _error = string.Empty;
+            RefreshPrinterCapabilities(resetPageSettings: true);
+            UpdateGeometry(resetPage: false);
+            return true;
+        }
+
+        // Do not show a device that could not be applied: no selection makes Print
+        // refuse with "no printer" until the user picks one from the refreshed list.
+        _selectedPrinterIndex = -1;
+        SetError(string.Format(CultureInfo.CurrentCulture, L.T("print.printerUnavailable"), _printers[fallback]));
+        return false;
     }
 
     private bool TryApplyPrinter(string name)
@@ -517,7 +549,7 @@ public sealed class PrintPreviewWindow : Form
             _printDocument.PrinterSettings.PrinterName = name;
             return true;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             return false;
         }
@@ -532,7 +564,7 @@ public sealed class PrintPreviewWindow : Form
             {
                 _printDocument.DefaultPageSettings = new PageSettings(settings);
             }
-            catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception or ArgumentException)
+            catch (Exception ex) when (IsPrinterFailure(ex))
             {
                 // keep the previous page settings
             }
@@ -546,7 +578,7 @@ public sealed class PrintPreviewWindow : Form
                 _paperSizes.Add(size);
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // no printer capabilities available
         }
@@ -557,7 +589,7 @@ public sealed class PrintPreviewWindow : Form
             {
                 _paperSizes.Add(_printDocument.DefaultPageSettings.PaperSize);
             }
-            catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+            catch (Exception ex) when (IsPrinterFailure(ex))
             {
                 // the A4 fallback geometry is used for preview
             }
@@ -571,7 +603,7 @@ public sealed class PrintPreviewWindow : Form
                 _paperSources.Add(source);
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // tray choice stays hidden
         }
@@ -584,7 +616,7 @@ public sealed class PrintPreviewWindow : Form
                 _resolutions.Add(resolution);
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // quality choice stays hidden
         }
@@ -593,7 +625,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _canDuplex = settings.CanDuplex;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _canDuplex = false;
         }
@@ -607,7 +639,7 @@ public sealed class PrintPreviewWindow : Form
                 _ => 0,
             };
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _duplexIndex = 0;
         }
@@ -616,7 +648,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _collate = settings.Collate;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _collate = false;
         }
@@ -625,7 +657,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _printerDefaultColor = new PageSettings(settings).Color;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _printerDefaultColor = true;
         }
@@ -635,7 +667,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _orientationIndex = _printDocument.DefaultPageSettings.Landscape ? 1 : 0;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _orientationIndex = 0;
         }
@@ -667,7 +699,7 @@ public sealed class PrintPreviewWindow : Form
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // fall through
         }
@@ -688,7 +720,7 @@ public sealed class PrintPreviewWindow : Form
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // fall through
         }
@@ -711,7 +743,7 @@ public sealed class PrintPreviewWindow : Form
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // fall through
         }
@@ -782,7 +814,7 @@ public sealed class PrintPreviewWindow : Form
             _error = string.Empty;
             return true;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception or ArgumentException)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _error = ex.Message;
             return false;
@@ -895,7 +927,7 @@ public sealed class PrintPreviewWindow : Form
                 _ => _printerDefaultColor,
             };
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception or ArgumentException)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // the driver may not expose colour; printing still works with its default
         }
@@ -917,7 +949,7 @@ public sealed class PrintPreviewWindow : Form
                 _ => Duplex.Simplex,
             };
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception or ArgumentException)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // ignore a driver that rejects the duplex mode
         }
@@ -929,7 +961,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _printDocument.PrinterSettings.Collate = _collate;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // ignore
         }
@@ -946,7 +978,7 @@ public sealed class PrintPreviewWindow : Form
                 settings.PrintFileName = _printFilePath;
             }
         }
-        catch (Exception ex) when (ex is ArgumentNullException or InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             _error = ex.Message;
         }
@@ -1031,7 +1063,7 @@ public sealed class PrintPreviewWindow : Form
         {
             _orientationIndex = _printDocument.DefaultPageSettings.Landscape ? 1 : 0;
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             // keep the last known orientation
         }
@@ -1056,10 +1088,95 @@ public sealed class PrintPreviewWindow : Form
 
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
-            ResyncFromPageSettings();
-            _error = string.Empty;
-            UpdateGeometry(resetPage: false);
+            ApplyPageSetupChanges();
         }
+    }
+
+    /// <summary>
+    /// Page setup carries its own printer chooser (AllowPrinter): when it selects a
+    /// different device, the sidebar selection and its capabilities must follow it,
+    /// otherwise PrintNow would send the job back to the previously selected printer.
+    /// </summary>
+    private void ApplyPageSetupChanges()
+    {
+        AdoptPrinterFromSettings();
+        ResyncFromPageSettings();
+        _error = string.Empty;
+        UpdateGeometry(resetPage: false);
+    }
+
+    private void AdoptPrinterFromSettings()
+    {
+        string name;
+        try
+        {
+            name = _printDocument.PrinterSettings.PrinterName;
+        }
+        catch (Exception ex) when (IsPrinterFailure(ex))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        int index = _printers.FindIndex(candidate => string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            _printers.Add(name);
+            index = _printers.Count - 1;
+        }
+
+        if (index == _selectedPrinterIndex)
+        {
+            return;
+        }
+
+        _selectedPrinterIndex = index;
+        RefreshPrinterCapabilities(resetPageSettings: false);
+    }
+
+    /// <summary>Test hook: applies a printer the way Page setup does after OK.</summary>
+    public bool AdoptPrinter(string printerName)
+    {
+        if (string.IsNullOrWhiteSpace(printerName))
+        {
+            return false;
+        }
+
+        try
+        {
+            // The PrinterName setter stores the string without validating it, so a
+            // phantom name would pollute the list and still look adopted.
+            bool installed = false;
+            foreach (string name in PrinterSettings.InstalledPrinters)
+            {
+                if (string.Equals(name, printerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    installed = true;
+                    break;
+                }
+            }
+
+            if (!installed)
+            {
+                return false;
+            }
+
+            _printDocument.PrinterSettings.PrinterName = printerName;
+            // DefaultPageSettings caches a PageSettings copy and does not follow a
+            // PrinterName change; reset it so the preview matches the adopted device.
+            _printDocument.DefaultPageSettings = new PageSettings(_printDocument.PrinterSettings);
+        }
+        catch (Exception ex) when (IsPrinterFailure(ex))
+        {
+            return false;
+        }
+
+        ApplyPageSetupChanges();
+        return string.Equals(SelectedPrinter, printerName, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ShowPrinterProperties()
@@ -1173,7 +1290,7 @@ public sealed class PrintPreviewWindow : Form
 
             ApplyColorMode();
         }
-        catch (Exception ex) when (ex is InvalidPrinterException or Win32Exception or ArgumentException or ArgumentNullException)
+        catch (Exception ex) when (IsPrinterFailure(ex))
         {
             SetError(string.Format(CultureInfo.CurrentCulture, L.T("print.failed"), ex.Message));
             return;
@@ -1316,9 +1433,10 @@ public sealed class PrintPreviewWindow : Form
 
     private void OpenChoice(string id)
     {
+        bool refreshFailed = false;
         if (id == "printer")
         {
-            RefreshPrinters();
+            refreshFailed = !RefreshPrinters();
         }
 
         LayoutChrome();
@@ -1337,7 +1455,11 @@ public sealed class PrintPreviewWindow : Form
         _choiceHover = row.Selected;
         _choiceScroll = 0;
         EnsureChoiceVisible(row, _choiceHover);
-        _error = string.Empty;
+        if (!refreshFailed)
+        {
+            _error = string.Empty;
+        }
+
         Invalidate();
     }
 

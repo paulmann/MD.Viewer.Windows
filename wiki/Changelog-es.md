@@ -3,6 +3,12 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.9.1 — 2026-12-24
+
+* **Seguridad (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` elimina caracteres de control antes de analizar el esquema (así `java<TAB>script:x` se juzga como `javascript:`), rechaza destinos con barra invertida, UNC o barras mixtas y conserva los enlaces relativos cuyo dos puntos pertenece a la ruta, la consulta o el fragmento (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` lee `word/document.xml` con `DtdProcessing.Prohibit`, sin resolver XML y con límites de entidades y caracteres. Los enlaces y fuentes de imagen del HTML pegado pasan ahora por este filtro (las data-URI raster solo se permiten para imágenes).
+* **Vista previa de impresión**: la impresora elegida en **Configuración de página…** se adopta en el panel y se usa al imprimir; al refrescar la lista se aplica la impresora de reserva si la seleccionada desapareció; los fallos del controlador más allá de `InvalidPrinterException`/`Win32Exception` los captura el filtro compartido `IsPrinterFailure`; la ayuda de `--print` dice ahora «open the print preview».
+* Pruebas: 581 → 584 comprobaciones.
+
 ## 1.9.0 — 2026-12-24
 
 * **Vista previa de impresión**: `Ctrl+P`, el menú y `--print` abren la ventana de vista previa propia de MD Viewer en lugar del diálogo de Windows 11 («This app doesn't support print preview»); las páginas las dibuja el mismo `DocumentPrinter` que imprime.

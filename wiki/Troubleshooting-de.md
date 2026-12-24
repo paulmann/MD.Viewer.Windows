@@ -59,6 +59,11 @@ mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
 
+## Hinweise 1.9.1
+
+* **Eingefügte HTML-Links** — Ziele mit Steuerzeichen oder Backslash-Schemata (`java<TAB>script:x`, `java\script:x`), UNC-Ziele und Laufwerkpfade werden nicht als Linkziel übernommen; relative Links mit Doppelpunkt in Query oder Fragment werden weiter umgewandelt. Der DOCX-Import lehnt jede DTD-/Entitätsdeklaration ab.
+* **Druckvorschau** — Ein Druckerwechsel in **Seiteneinrichtung…** aktualisiert die Leiste und an diesen Drucker geht der Auftrag; ein entferntes Gerät wird durch das Gerät an derselben Position ersetzt; Treiberfehler zeigen eine Meldung, statt den Dialog zu schließen.
+
 ## Hinweise 1.9.0
 
 * **„This app doesn't support print preview“** — `Ctrl+P`, **Datei → Drucken…** und `--print` öffnen jetzt das eigene Vorschaufenster von MD Viewer; der Systemdialog von Windows 11 wird nicht mehr verwendet. Einstellungen im Vorschaufenster wählen und **Drucken** (oder `Enter`) drücken; `Esc` schließt es.

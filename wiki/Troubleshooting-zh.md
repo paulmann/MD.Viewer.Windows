@@ -54,6 +54,11 @@ mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
 
+## 1.9.1 说明
+
+* **从 HTML 粘贴的链接** — 含控制字符或反斜杠协议（`java<TAB>script:x`、`java\script:x`）、UNC 路径和盘符路径不会保留为链接目标；查询或片段中含冒号的相对链接仍会转换。DOCX 导入器拒绝任何 DTD/实体声明。
+* **打印预览** — 在**页面设置…**中更改打印机会同步侧栏，作业也会发送到该打印机；已移除的打印机会由该位置上的设备替代；驱动错误显示消息而不是关闭对话框。
+
 ## 1.9.0 说明
 
 * **“This app doesn't support print preview”** — `Ctrl+P`、**文件 → 打印…** 和 `--print` 现在打开 MD Viewer 自带的预览窗口，不再使用 Windows 11 系统对话框。在预览中选择设置并按 **打印**（或 `Enter`）；`Esc` 关闭。

@@ -79,7 +79,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 581 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 584 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -95,8 +95,10 @@ English (README.md) · [Русский](README.ru.md) · Deutsch · [Español](R
 
 PolyForm Noncommercial License 1.0.0 — siehe [LICENSE](LICENSE).
 
-## Neu in 1.9.0
+## Neu in 1.9.1
 
+* **Sicherheit (MDV-015, MDV-016)**: Der URL-Filter beim HTML-Einfügen entfernt Steuerzeichen vor der Schema-Prüfung, lehnt Backslash-, UNC- und Misch-Slash-Ziele ab und behält relative Links mit Doppelpunkt in Query oder Fragment; der DOCX-Import liest `word/document.xml` mit verbotener DTD-Verarbeitung und ohne externen Resolver.
+* **Druckvorschau**: Der in **Seiteneinrichtung…** gewählte Drucker wird jetzt von der Leiste übernommen und zum Drucken verwendet; nach dem Aktualisieren der Druckerliste wird der Ersatzdrucker angewendet; Treiberfehler werden abgefangen, statt den Dialog zu verlassen.
 * **Druckvorschau**: `Ctrl+P`, **Datei → Drucken…** und `--print` öffnen MD Viewers eigenes Vorschaufenster statt des Windows-11-Systemdialogs („This app doesn't support print preview“). Die Seiten rendert dieselbe Paginierung wie beim Drucken.
 * **Druckeinstellungen**: Druckerauswahl mit Aktualisierung, Druckereigenschaften und „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Druckqualität, Papierquelle, Farbmodus, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei, Ganzseite / Seitenbreite und Seitennavigation.
-* **Druckkorrektur**: Eine Seite, die an einer Blockgrenze früh endet, malt nicht mehr die ersten Blöcke der Folgeseite in den unteren Rand; 581 Prüfungen, 0 Compiler-Warnungen.
+* **Druckkorrektur**: Eine Seite, die an einer Blockgrenze früh endet, malt nicht mehr die ersten Blöcke der Folgeseite in den unteren Rand; 584 Prüfungen, 0 Compiler-Warnungen.

@@ -660,7 +660,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --force                        overwrite an existing output file");
         sb.AppendLine("  --allow-remote-images          let headless exports load external http(s) images");
         sb.AppendLine("                                 (private/loopback hosts stay blocked even then)");
-        sb.AppendLine("  --print                        open the print preview and print");
+        sb.AppendLine("  --print                        open the print preview");
         sb.AppendLine();
         sb.AppendLine("OTHER");
         sb.AppendLine("  --watch                        reload the file when it changes on disk");
