@@ -5,7 +5,7 @@ GDI+-Rendering. **Keine Browser-Engine, keine .NET-Installation, kein CDN, keine
 eigenständige `mdview.exe`.
 
 📥 **[Neueste Version herunterladen](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-Installer 35,2 MB · portable EXE 50.4 MB
+Installer 35,5 MB · portable EXE 50.4 MB
 
 | | |
 | --- | --- |
@@ -40,10 +40,8 @@ Installer 35,2 MB · portable EXE 50.4 MB
 
 PolyForm Noncommercial 1.0.0 — siehe [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## Neu in 1.8.0
+## Neu in 1.9.0
 
-* **Kompatibilitätsprofile** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, Aliasse `gfm`, `common-mark`, `cm`, `strict`).
-* **Mermaid** — neun weitere native Typen: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 und `zenuml`.
-* **Editor** — Slash-Befehle, HTML-Zwischenablage als Markdown, Autovervollständigung für Anker, Dateien, Emoji und TeX.
-* **Dokumente** — DOCX-Export/-Import, Entwurfs-Autospeichern mit Verlauf, Dateisuche (`Ctrl+Shift+F`), Offline-Linkprüfung (`--check-links`) und umbelegbare Tastenkürzel.
-* 575 Prüfungen, 0 Compiler-Warnungen.
+* **Druckvorschau** — `Ctrl+P` öffnet die eingebaute Vorschau statt des Windows-11-Dialogs mit „This app doesn't support print preview“; die Seiten stammen aus derselben Paginierung wie beim Drucken.
+* **Druckeinstellungen** — Druckerauswahl und -eigenschaften, „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Qualität, Papierquelle, Farbmodus, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei.
+* 581 Prüfungen, 0 Compiler-Warnungen.

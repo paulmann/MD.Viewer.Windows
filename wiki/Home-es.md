@@ -5,7 +5,7 @@ GDI+ propios. **Sin motor de navegador, sin instalación de .NET, sin CDN ni tel
 `mdview.exe` autocontenido.
 
 📥 **[Descargar la última versión](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-instalador 35,2 MB · exe portátil 50.4 MB
+instalador 35,5 MB · exe portátil 50.4 MB
 
 | | |
 | --- | --- |
@@ -40,10 +40,8 @@ instalador 35,2 MB · exe portátil 50.4 MB
 
 PolyForm Noncommercial 1.0.0 — ver [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## Novedades de la 1.8.0
+## Novedades de la 1.9.0
 
-* **Perfiles de compatibilidad** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, alias `gfm`, `common-mark`, `cm`, `strict`).
-* **Mermaid** — nueve tipos nativos más: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 y `zenuml`.
-* **Editor** — comandos de barra, pegado de HTML como Markdown, autocompletado de anclas, archivos, emoji y TeX.
-* **Documentos** — exportación/importación DOCX, autoguardado de borradores con historial, búsqueda en archivos (`Ctrl+Shift+F`), comprobador de enlaces offline (`--check-links`) y atajos reasignables.
-* 575 comprobaciones, 0 advertencias del compilador.
+* **Vista previa de impresión** — `Ctrl+P` abre la vista previa integrada en lugar del diálogo de Windows 11 que muestra «This app doesn't support print preview»; las páginas salen del mismo motor de paginación que la impresión.
+* **Ajustes de impresión** — impresora y sus propiedades, «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo.
+* 581 comprobaciones, 0 advertencias del compilador.

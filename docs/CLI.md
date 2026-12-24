@@ -52,7 +52,7 @@ http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a t
 | `--out <file>` | Export target; defaults to the source name with a new extension (a URL's file name in the current directory) |
 | `--force` | Overwrite an existing output file (without it `--export` exits with code 3) |
 | `--allow-remote-images` | Let headless `--export png`/`pdf` load external http(s) images (off by default; the interactive window asks per document) |
-| `--print` | Open the print dialog with the document rendered |
+| `--print` | Open the print preview with the document rendered |
 | `--screenshot <file>` | Show the window, capture the client area, exit (development) |
 | `--screenshot-delay <ms>` | Wait before capturing (default 700) |
 | `--position <x,y>` | Open the window at this screen position (used when a tab is dragged to another screen) |
@@ -63,6 +63,7 @@ http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a t
 | `--scroll <px>` | Scroll the rendered view before a screenshot (development) |
 | `--prefs-shot <file>` | Capture the Settings dialog and exit (development) |
 | `--about-shot <file>` | Capture the About dialog and exit (development) |
+| `--print-preview-shot <file>` | Capture the print preview dialog and exit (development) |
 | `--save-icon <file>` | Write the generated application icon and exit (development) |
 
 ## Other
@@ -80,7 +81,7 @@ http/https URL; `Ctrl+L` opens a URL from the window and a dropped URL opens a t
 
 `--export` refuses to overwrite the source file (exit code 2) and refuses to overwrite any existing
 target without `--force` (exit code 3); the same guard applies to `--screenshot`, `--save-icon`,
-`--about-shot` and `--prefs-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
+`--about-shot`, `--prefs-shot` and `--print-preview-shot`. Text input is decoded automatically: BOM (UTF-8 / UTF-16 LE /
 UTF-16 BE), an HTTP `Content-Type charset` hint for URL sources (BOM wins), strict UTF-8, then
 Windows-1251. `--export md` writes the decoded source text as UTF-8. URL fetches use the system
 proxy, send no cookies, stop at 64 MB, validate every redirect (http/https + host only, no

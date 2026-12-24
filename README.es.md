@@ -5,7 +5,7 @@ maquetación propio y pintado con GDI+. **Sin motor de navegador, sin instalaci�
 sin telemetría**: un único `mdview.exe` autocontenido.
 
 📥 **[Descargar la última versión](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-instalador 35,2 MB · exe portátil 50.4 MB
+instalador 35,5 MB · exe portátil 50.4 MB
 
 ## Funciones
 
@@ -14,8 +14,10 @@ instalador 35,2 MB · exe portátil 50.4 MB
 * **Copiar**: «Copiar como Markdown» (`Ctrl+Shift+C`), «Copiar como HTML» (`Ctrl+Shift+H`) con
   `CF_HTML` real (`Version:0.9`, desplazamientos UTF-8, marcadores de fragmento) y `UnicodeText`, y
   «Copiar fragmento HTML» solo del cuerpo. Exportación a HTML autónomo, texto, PNG, PDF directo
-  (escritor mínimo propio, sin diálogo de impresión) e impresión; **paleta de comandos** (`Ctrl+K`)
-  para comandos, títulos y archivos recientes.
+  (escritor mínimo propio, sin diálogo de impresión) e impresión con vista previa propia y ajustes
+  de impresión (impresora, configuración de página, orientación, tamaño de papel, calidad, bandeja,
+  color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo); **paleta de comandos**
+  (`Ctrl+K`) para comandos, títulos y archivos recientes.
 * **Idiomas**: inglés, ruso, alemán, español, chino e hindi en Ajustes → Idioma o `--lang`
   (`auto` sigue Windows).
 * **Codificaciones**: detección por BOM (UTF-8/UTF-16LE/BE), UTF-8 estricto y Windows-1251;
@@ -78,7 +80,7 @@ paquetes NuGet (`dotnet list package` vacío). `AllowUnsafeBlocks` está elimina
 `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 575 comprobaciones
+pwsh -File build/build.ps1 -Task test      # 581 comprobaciones
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -94,11 +96,8 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
 PolyForm Noncommercial License 1.0.0 — ver [LICENSE](LICENSE).
 
-## Novedades de la 1.8.0
+## Novedades de la 1.9.0
 
-* **Perfiles de compatibilidad**: `full` (predeterminado), `commonmark`, `github` y `obsidian` — en Ajustes o con `--profile <nombre>` (alias `gfm`, `common-mark`, `cm`, `strict`).
-* **Mermaid**: dibujo nativo de `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) y `zenuml`; los tipos desconocidos siguen mostrando una tarjeta de código con diagnóstico.
-* **Editor**: comandos de barra (`/` — título, lista, tabla con selector de tamaño, código, enlace, cita), pegado de HTML/CF_HTML como Markdown con URLs seguras y autocompletado de anclas, archivos, emoji y comandos TeX.
-* **DOCX y autoguardado**: exportación `--export docx` e importación OOXML con límites ZIP; autoguardado de borradores y hasta 20 instantáneas de historial.
-* **Búsqueda en archivos** (`Ctrl+Shift+F`), **comprobador de enlaces** `--check-links` (sin conexión, códigos 0/1/2) y **atajos reasignables** con diálogo y restablecimiento.
-* **Calidad y seguridad**: fuzzing, soak y benchmark de 120 KB; 575 comprobaciones, 0 advertencias del compilador; corregidos numeración de títulos, reintentos del portapapeles, desbordamiento de gantt y NaN/Infinity en pie.
+* **Vista previa de impresión**: `Ctrl+P`, **Archivo → Imprimir…** y `--print` abren la ventana de vista previa propia de MD Viewer en lugar del diálogo del sistema de Windows 11 («This app doesn't support print preview»). Las páginas se dibujan con la misma paginación que la impresión.
+* **Ajustes de impresión**: impresora con actualización de la lista, propiedades de la impresora y «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad de impresión, origen del papel, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo, página completa / ancho de página y navegación entre páginas.
+* **Corrección de impresión**: una página que termina antes en un límite de bloque ya no pinta los primeros bloques de la siguiente en su margen inferior; 581 comprobaciones, 0 advertencias del compilador.

@@ -6,11 +6,11 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-575%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-581%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
-📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.2 MB · portable exe 50.4 MB
+📥 **[Download for Windows](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** — installer 35.5 MB · portable exe 50.4 MB
 
 **Read this in:** English · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md)
 
@@ -20,7 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
-- [What's new in 1.8.0](#whats-new-in-180)
+- [What's new in 1.9.0](#whats-new-in-190)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -62,7 +62,7 @@ light and dark mode without a single web asset.
 | **Formulas** | TeX typeset by our own engine — fractions, roots, scripts, matrices, cases, big operators with limits, stretched fences; KaTeX/MathJax vocabulary plus mhchem (`\ce`), siunitx units (`\si`, `\qty`), colours, `\tag`/`\label`/`\eqref` numbering and `\newcommand` macros |
 | **Diagrams** | Mermaid drawn natively: flowchart, sequence, pie, class, state, gantt, journey, ER, gitGraph, mindmap, timeline, quadrant, xy chart, block; Graphviz DOT, D2 and PlantUML (sequence/class) subsets are translated into the same renderer |
 | **Input formats** | CSV/TSV, Jupyter `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd converted to Markdown on open |
-| **Export** | Standalone HTML (formulas and diagrams embedded), plain text, PNG, direct PDF (A4/Letter, own minimal writer, no print dialog), EPUB 3, SVG, Markdown copy — and Print (`Ctrl+P`, page ranges) |
+| **Export** | Standalone HTML (formulas and diagrams embedded), plain text, PNG, direct PDF (A4/Letter, own minimal writer, no print dialog), EPUB 3, SVG, Markdown copy — and Print (`Ctrl+P` with a built-in page preview, printer choice and properties, page setup, orientation, paper size, quality, tray, colour, duplex, copies, collation, page range and print to file) |
 | **Command palette** | `Ctrl+K`: commands, recent files and the headings of the open document |
 | **Copy** | Copy as Markdown (`Ctrl+Shift+C`) and as HTML (`Ctrl+Shift+H`, real CF_HTML for Word/Outlook), plus an HTML fragment without the page wrapper |
 | **Encodings** | Auto-detects UTF-8 (with or without BOM), UTF-16 LE/BE and Windows-1251; reload as another encoding; saves back in the source encoding and BOM |
@@ -76,29 +76,20 @@ light and dark mode without a single web asset.
 
 ![Rendered view, dark theme](docs/img/rendered-dark.png)
 
+![Print preview and print settings](docs/img/print-preview.png)
+
 ---
 
-## What's new in 1.8.0
+## What's new in 1.9.0
 
-* **Compatibility profiles** — `full` (default), `commonmark`, `github` and `obsidian` select which
-  Markdown extensions are parsed; pick one in Settings or with `--profile <name>` (aliases `gfm`,
-  `common-mark`, `cm`, `strict`).
-* **Mermaid** — nine more families drawn natively: `sankey-beta`, `radar-beta`, `treemap-beta`,
-  `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/
-  `Component`/`Dynamic`/`Deployment`) and `zenuml`; unknown types still fall back to a source card
-  with a diagnostic.
-* **Editor** — slash commands (`/`: heading, list, table with size chooser, code, link, quote),
-  HTML/CF_HTML clipboard paste converted to Markdown with safe URLs, and autocomplete for anchors,
-  files, emoji and TeX commands.
-* **DOCX and autosave** — `--export docx` plus an OOXML importer with zip limits; crash-safe draft
-  autosave with up to 20 history snapshots.
-* **Find in Files and Link Checker** — `Ctrl+Shift+F` folder search (case, word, regex, masks, hit
-  cap) and offline `--check-links` with exit codes `0`/`1`/`2`.
-* **Keymap** — rebindable shortcuts with conflict refusal, reset, JSON persistence and the Key
-  Bindings dialog.
-* **Quality and security** — deterministic fuzzing, soak and a 120 KB benchmark; 575 checks, zero
-  compiler warnings; fixes for heading numbering, clipboard retries, gantt overflow, pie
-  NaN/Infinity and bounded block columns.
+* **Print preview** — `Ctrl+P`, **File → Print…** and `--print` open MD Viewer's own preview window
+  instead of the Windows 11 system dialog that reports “This app doesn't support print preview”.
+  Pages are rendered by the same pagination engine that prints them.
+* **Print settings** — printer choice with refresh, printer properties and an add-a-printer link,
+  page setup, orientation, paper size, print quality, paper source, colour mode, duplex, copies,
+  collation, page range, print to file, whole-page / page-width zoom and page navigation.
+* **Printing fixes** — a page that ended early at a block boundary no longer paints the next page's
+  first blocks in its bottom margin; 581 checks, zero compiler warnings.
 
 ---
 ## Requirements
@@ -117,7 +108,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.8.0-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.9.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).
@@ -136,7 +127,7 @@ menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and sile
 # export a standalone HTML next to the source
 .\mdview.exe notes.md --export html
 
-# print the rendered document (dialog, choose "Microsoft Print to PDF")
+# print the rendered document (preview opens first; choose "Microsoft Print to PDF" there)
 .\mdview.exe notes.md --print
 ```
 
@@ -265,7 +256,7 @@ mdview [file.md] [options]
 | `--export html\|text\|png\|pdf\|md\|epub\|svg\|docx`, `--out <file>` | Headless export (no window); refuses to overwrite the source and existing targets without `--force` |
 | `--export-scale <0.5…4>`, `--paper a4\|letter` | Raster scale for HTML/PNG/SVG/EPUB and PDF page size |
 | `--force` | Overwrite an existing output file (export, screenshots, icon/dialog captures) |
-| `--print` | Open the print dialog |
+| `--print` | Open the print preview |
 | `--lang auto\|en\|ru\|de\|es\|zh\|hi` | Interface language (also in Settings → Language; `auto` follows Windows) |
 | `--no-session` | Ignore the saved session |
 | `--portable` | Keep settings next to `mdview.exe` (`mdview.portable` marker enables this automatically) |
@@ -287,7 +278,7 @@ Ctrl+F find · F3 find again · Ctrl+Shift+F find in files · Esc close find
 Ctrl+Shift+C copy Markdown · Ctrl+Shift+H copy HTML · Ctrl+K command palette · Alt+Left / Alt+Right history
 Ctrl+W close tab · Ctrl+T new tab · Ctrl+Tab next tab
 Ctrl+plus / Ctrl+minus / Ctrl+0 zoom · Ctrl+Shift+L theme · Ctrl+, settings
-Ctrl+\ outline · Ctrl+Shift+P editor preview · Ctrl+P print · F1 shortcuts
+Ctrl+\ outline · Ctrl+Shift+P editor preview · Ctrl+P print preview · F1 shortcuts
 ```
 
 ---
@@ -323,7 +314,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 575 checks
+pwsh -File build/build.ps1 -Task test      # build + 581 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 

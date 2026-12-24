@@ -5,7 +5,7 @@ GDI+ painting. **No browser engine, no .NET installation, no CDN, no telemetry**
 self-contained `mdview.exe`.
 
 📥 **[Download the latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-installer 35.2 MB · portable exe 50.4 MB
+installer 35.5 MB · portable exe 50.4 MB
 
 | | |
 | --- | --- |
@@ -19,7 +19,7 @@ installer 35.2 MB · portable exe 50.4 MB
 | **Code blocks** | Highlighting for ~20 language families, copy button, line numbers, diff colours (`diff`/`patch`), collapse of blocks over 24 lines, copy with line numbers |
 | **Markdown** | CommonMark/GFM core, safe HTML subset (`<details>/<summary>`, `<kbd>`, `<mark>`, `<sub>`, `<sup>`, `<br>`), tables with an editor, glossary tooltips, footnotes, definition lists, `[TOC]`, YAML front matter, ~350 HTML5 entities |
 | **Inputs** | CSV/TSV, Jupyter `.ipynb`, reStructuredText, AsciiDoc, LaTeX, Rmd/qmd converted on open; local files, SMB/UNC paths and http(s) URLs |
-| **Copy / Export** | Copy as Markdown (`Ctrl+Shift+C`), Copy as HTML/CF_HTML (`Ctrl+Shift+H`), Copy HTML fragment; export HTML (formulas and diagrams embedded), plain text, PNG, PDF (A4/Letter), EPUB 3, SVG; print (`Ctrl+P`); command palette (`Ctrl+K`) |
+| **Copy / Export** | Copy as Markdown (`Ctrl+Shift+C`), Copy as HTML/CF_HTML (`Ctrl+Shift+H`), Copy HTML fragment; export HTML (formulas and diagrams embedded), plain text, PNG, PDF (A4/Letter), EPUB 3, SVG; print (`Ctrl+P` with built-in preview and print settings); command palette (`Ctrl+K`) |
 | **Encodings** | BOM (UTF-8/UTF-16LE/BE), strict UTF-8 and Windows-1251 auto-detection; “Reopen as…” menu; saving preserves encoding and BOM |
 | **Navigation** | Recent files (10), back/forward history (`Alt+←/→`), reload all (`Shift+F5`), outline, search, anchors |
 | **Tools** | Document statistics, open in external editor, copy file path/name, portable mode (`--portable` / `mdview.portable`) |
@@ -59,10 +59,8 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## New in 1.8.0
+## New in 1.9.0
 
-* **Compatibility profiles** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, aliases `gfm`, `common-mark`, `cm`, `strict`).
-* **Mermaid** — nine more native types: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 and `zenuml`.
-* **Editor** — slash commands, HTML-clipboard paste to Markdown, autocomplete for anchors, files, emoji and TeX.
-* **Documents** — DOCX export/import, draft autosave with history snapshots, Find in Files (`Ctrl+Shift+F`), offline link checker (`--check-links`) and a rebindable keymap.
-* 575 checks, zero compiler warnings.
+* **Print preview** — `Ctrl+P` opens the built-in preview instead of the Windows 11 dialog that reports “This app doesn't support print preview”; pages come from the same pagination engine as printing.
+* **Print settings** — printer choice and properties, add-a-printer link, page setup, orientation, paper size, quality, tray, colour mode, duplex, copies, collation, page range, print to file.
+* 581 checks, zero compiler warnings.

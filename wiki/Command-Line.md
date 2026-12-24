@@ -47,7 +47,7 @@ success, `2` bad arguments/missing input/output equal to source, `3` output alre
 | `--out <file>` | export target; defaults to the source name with a new extension |
 | `--force` | overwrite an existing output file (export, screenshots, dialog/icon captures) |
 | `--allow-remote-images` | let headless `--export png`/`pdf` load external http(s) images |
-| `--print` | open the print dialog |
+| `--print` | open the print preview |
 
 `--export` refuses to overwrite the source file (code `2`) and refuses an existing target without
 `--force` (code `3`); the source may be an http/https URL (default output name taken from the URL
@@ -85,7 +85,7 @@ reporting a bug. Existing outputs are refused without `--force`.
 | `--menu-dump` | open the File menu, print the button and menu rectangles in screen coordinates |
 | `--theme-clicks <n>`, `--width-clicks <n>` | press the theme / width button n times (capped at 1000) |
 | `--scroll <px>` | scroll the rendered view |
-| `--prefs-shot <file>`, `--about-shot <file>` | capture a dialog |
+| `--prefs-shot <file>`, `--about-shot <file>`, `--print-preview-shot <file>` | capture a dialog |
 | `--save-icon <file>` | write the generated application icon |
 
 ## New in 1.8.0
@@ -95,3 +95,10 @@ reporting a bug. Existing outputs are refused without `--force`.
 | `--profile <full\|commonmark\|github\|obsidian>` | Markdown compatibility profile (`gfm`, `common-mark`, `cm`, `strict` are accepted aliases) |
 | `--check-links` | Offline link report for a local Markdown file; exit code `0` ok, `1` broken links, `2` usage/read error |
 | `--export docx` | Minimal OOXML DOCX export |
+
+## New in 1.9.0
+
+| Switch | Meaning |
+| --- | --- |
+| `--print` | open the built-in print preview window |
+| `--print-preview-shot <file>` | development: capture the print preview window and exit |

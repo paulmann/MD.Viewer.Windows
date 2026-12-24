@@ -60,6 +60,11 @@ mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
 
+## Notas de la 1.9.0
+
+* **«This app doesn't support print preview»** — `Ctrl+P`, **Archivo → Imprimir…** y `--print` abren ahora la ventana de vista previa propia de MD Viewer; el diálogo del sistema de Windows 11 ya no se usa. Elige los ajustes en la vista previa y pulsa **Imprimir** (o `Enter`); `Esc` la cierra.
+* Las filas de calidad, bandeja y dúplex solo aparecen si el controlador de la impresora seleccionada informa de esas capacidades. Configuración de página y propiedades de la impresora abren los diálogos del controlador; imprimir en archivo escribe la salida del controlador de la impresora seleccionada.
+
 ## Notas de la 1.8.0
 
 * Valor de `--profile` desconocido — la línea de comandos lo rechaza (`unknown profile`); en Ajustes se vuelve a `full`.

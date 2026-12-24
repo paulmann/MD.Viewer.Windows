@@ -54,6 +54,11 @@ mdview.exe --diagnostics
 mdview.exe --ui-dump
 ```
 
+## 1.9.0 说明
+
+* **“This app doesn't support print preview”** — `Ctrl+P`、**文件 → 打印…** 和 `--print` 现在打开 MD Viewer 自带的预览窗口，不再使用 Windows 11 系统对话框。在预览中选择设置并按 **打印**（或 `Enter`）；`Esc` 关闭。
+* 质量、纸盒和双面行仅在所选打印机驱动报告相应能力时显示。页面设置和打印机属性会打开驱动自己的对话框；打印到文件写入所选打印机驱动的输出。
+
 ## 1.8.0 说明
 
 * 未知的 `--profile` 值 — 命令行会拒绝（`unknown profile`）；设置中回退为 `full`。

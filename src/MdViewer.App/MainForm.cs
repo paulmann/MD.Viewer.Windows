@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Printing;
 using System.Text;
 using System.Windows.Forms;
 using MdViewer.App.Controls;
@@ -2939,28 +2938,10 @@ public sealed partial class MainForm : Form
         }
 
         bool allowRemoteImages = AllowExternalImagesForOutput();
-        using var dialog = new PrintDialog { AllowSomePages = true, UseEXDialog = true };
-        var document = new PrintDocument { DocumentName = _active.Title };
-        var printer = new DocumentPrinter(_active.Document, _theme, allowRemoteImages);
-        document.PrintPage += printer.PrintPage;
-        dialog.Document = document;
-
-        if (dialog.ShowDialog(this) == DialogResult.OK)
+        using var preview = new PrintPreviewWindow(_active.Title, _active.Document, _theme, allowRemoteImages);
+        if (preview.ShowDialog(this) == DialogResult.OK && preview.Printed)
         {
-            try
-            {
-                if (dialog.PrinterSettings.PrintRange == PrintRange.SomePages)
-                {
-                    printer.PageFrom = Math.Max(1, dialog.PrinterSettings.FromPage);
-                    printer.PageTo = Math.Max(printer.PageFrom, dialog.PrinterSettings.ToPage);
-                }
-
-                document.Print();
-            }
-            catch (Exception ex)
-            {
-                Toast(ex.Message);
-            }
+            Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("print.sent"), preview.PrintedTo));
         }
     }
 

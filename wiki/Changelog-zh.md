@@ -2,6 +2,13 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.9.0 — 2026-12-24
+
+* **打印预览**：`Ctrl+P`、菜单和 `--print` 打开 MD Viewer 自带的预览窗口，而不是 Windows 11 对话框（“This app doesn't support print preview”）；页面由与打印相同的 `DocumentPrinter` 绘制。
+* **打印设置**：打印机选择与刷新、打印机属性、“添加打印机…”链接、页面设置、方向、纸张大小、质量、纸盒、颜色模式、双面、份数、逐份打印、页码范围、打印到文件、页面导航、“整页”/“页宽”缩放、直接打印；`--print-preview-shot` 用于开发截图。
+* **修复**：在块边界提前结束的页面不再在底部绘制下一页开头（按 `PageSpan` 裁剪）；如果打印机驱动在读取页面属性时抛出异常，预览几何回退到 A4。
+* 测试：575 → 581 项检查。
+
 ## 1.8.0 — 2026-12-24
 
 * **Mermaid**：原生 `sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4 和 `zenuml`，带校验与测试。

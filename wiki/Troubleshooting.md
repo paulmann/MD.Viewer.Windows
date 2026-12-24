@@ -120,6 +120,11 @@ mdview.exe --ui-dump        # control geometry and layout statistics
 
 Diagnostics never print document content.
 
+## 1.9.0 notes
+
+* **“This app doesn't support print preview”** — `Ctrl+P`, **File → Print…** and `--print` now open MD Viewer's own preview window; the Windows 11 system dialog is no longer used. Choose settings in the preview and press **Print** (or `Enter`); `Esc` closes it.
+* Quality, tray and duplex rows appear only when the selected printer's driver reports those capabilities. Page setup and printer properties open the driver's own dialogs; print-to-file writes the driver's output for the selected printer.
+
 ## 1.8.0 notes
 
 * Unknown `--profile` value — the command line refuses it (`unknown profile`); Settings falls back to `full`.

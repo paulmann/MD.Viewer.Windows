@@ -226,6 +226,43 @@ internal static partial class Program
             return 0;
         }
 
+        if (options.PreviewShot is { Length: > 0 } previewShotPath)
+        {
+            if (!EnsureWritableOrReport(previewShotPath, options.Force))
+            {
+                return 3;
+            }
+
+            Theme previewTheme = ThemeCatalog.Resolve((options.Theme?.ToString() ?? settings.Theme).ToLowerInvariant()).WithScale(options.Zoom ?? settings.Zoom);
+            MarkdownDocument previewDocument = form.ActiveDocument ?? new MarkdownParser().Parse("# Print preview\n\nNothing to preview.");
+            string previewTitle = form.ActivePath is { Length: > 0 } activePath
+                ? Path.GetFileName(activePath)
+                : "print-preview.md";
+            var preview = new PrintPreviewWindow(previewTitle, previewDocument, previewTheme);
+            if (options.ScrollPixels is float previewScroll)
+            {
+                preview.ScrollSettings(previewScroll);
+            }
+
+            var previewTimer = new System.Windows.Forms.Timer { Interval = 600 };
+            previewTimer.Tick += (_, _) =>
+            {
+                previewTimer.Stop();
+                try
+                {
+                    WindowCapture.Save(preview, previewShotPath, clientOnly: true);
+                    Console.WriteLine("print preview: " + previewShotPath);
+                }
+                finally
+                {
+                    preview.Close();
+                }
+            };
+            preview.Shown += (_, _) => previewTimer.Start();
+            Application.Run(preview);
+            return 0;
+        }
+
         if (options.ThemeClicks is int clicks)
         {
             form.Shown += (_, _) =>

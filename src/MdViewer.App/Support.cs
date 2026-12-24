@@ -165,12 +165,100 @@ internal sealed class UrlPromptDialog : Form
     }
 }
 
-/// <summary>Paginates the rendered document for <see cref="PrintDocument"/>.</summary>
-public sealed class DocumentPrinter
+/// <summary>Paper and margin geometry of one page, in 1/100 inch units.</summary>
+public readonly record struct PrintPageGeometry(
+    Rectangle PageBounds,
+    Rectangle MarginBounds,
+    float HardMarginX,
+    float HardMarginY)
+{
+    // A4 at 100 units per inch: used when no valid printer is available, so the
+    // preview still has a sensible page to show.
+    public const int FallbackWidth = 827;
+    public const int FallbackHeight = 1169;
+    public const int FallbackMargin = 100;
+
+    public static PrintPageGeometry Fallback { get; } = new(
+        new Rectangle(0, 0, FallbackWidth, FallbackHeight),
+        new Rectangle(
+            FallbackMargin,
+            FallbackMargin,
+            FallbackWidth - FallbackMargin * 2,
+            FallbackHeight - FallbackMargin * 2),
+        0f,
+        0f);
+
+    /// <summary>
+    /// Resolves the page and margin rectangles the same way the WinForms print
+    /// controller does, falling back to A4 when the printer settings are unusable.
+    /// </summary>
+    public static PrintPageGeometry Resolve(PageSettings? settings)
+    {
+        if (settings is null)
+        {
+            return Fallback;
+        }
+
+        try
+        {
+            Rectangle page = settings.Bounds;
+            if (page.Width < 48 || page.Height < 48)
+            {
+                return Fallback;
+            }
+
+            Margins margins = settings.Margins;
+            int left = Math.Clamp(margins.Left, 0, page.Width - 48);
+            int top = Math.Clamp(margins.Top, 0, page.Height - 48);
+            int right = Math.Clamp(margins.Right, 0, page.Width - left - 48);
+            int bottom = Math.Clamp(margins.Bottom, 0, page.Height - top - 48);
+            var marginBounds = new Rectangle(
+                left,
+                top,
+                page.Width - left - right,
+                page.Height - top - bottom);
+            float hardX = HardMargin(settings, useX: true, page.Width);
+            float hardY = HardMargin(settings, useX: false, page.Height);
+            return new PrintPageGeometry(page, marginBounds, hardX, hardY);
+        }
+        catch (Exception ex) when (IsUnusablePrinter(ex))
+        {
+            return Fallback;
+        }
+    }
+
+    // A driver can report zero resolution for a moment (the spooler is still
+    // starting or the device was removed), which makes HardMarginX/Y divide by
+    // zero. Such a driver has no usable hard margin, not a broken preview.
+    private static float HardMargin(PageSettings settings, bool useX, int limit)
+    {
+        try
+        {
+            float value = useX ? settings.HardMarginX : settings.HardMarginY;
+            return float.IsFinite(value) ? Math.Clamp(value, 0f, limit) : 0f;
+        }
+        catch (Exception ex) when (IsUnusablePrinter(ex))
+        {
+            return 0f;
+        }
+    }
+
+    private static bool IsUnusablePrinter(Exception ex) =>
+        ex is InvalidPrinterException
+            or System.ComponentModel.Win32Exception
+            or ArithmeticException
+            or ArgumentException
+            or InvalidOperationException
+            or NotSupportedException;
+}
+
+/// <summary>Paginates the rendered document for <see cref="PrintDocument"/> and the print preview.</summary>
+public sealed class DocumentPrinter : IDisposable
 {
     private readonly MarkdownRenderer _renderer;
     private readonly string _title;
     private List<PageSpan>? _pages;
+    private Size _pagesSize;
     private int _pageIndex;
 
     public DocumentPrinter(MarkdownDocument document, Theme theme, bool allowRemoteImages = false)
@@ -192,48 +280,64 @@ public sealed class DocumentPrinter
     /// <summary>Last printed page, 1-based; <see cref="int.MaxValue"/> prints to the end.</summary>
     public int PageTo { get; set; } = int.MaxValue;
 
-    /// <summary>Total pages after the first layout pass (0 until the first page is printed).</summary>
+    /// <summary>Total pages after the first layout pass (0 until the document has been prepared).</summary>
     public int TotalPages => _pages?.Count ?? 0;
 
-    public void PrintPage(object? sender, PrintPageEventArgs e)
+    /// <summary>
+    /// Lays the document out for the given margins (1/100 inch) and returns the
+    /// page count. Re-paginates whenever the page geometry changes.
+    /// </summary>
+    public int Prepare(Rectangle marginBounds)
     {
-        Graphics g = e.Graphics!;
-        Rectangle margin = e.MarginBounds;
-        float contentWidth = margin.Width;
-
-        DocumentLayout? layout = _renderer.EnsureLayout(contentWidth);
+        int width = Math.Max(48, marginBounds.Width);
+        int height = Math.Max(48, marginBounds.Height);
+        DocumentLayout? layout = _renderer.EnsureLayout(width);
         if (layout is null)
         {
-            e.HasMorePages = false;
+            _pages = null;
+            return 0;
+        }
+
+        if (_pages is null || _pagesSize.Width != width || _pagesSize.Height != height)
+        {
+            _pages = PagePaginator.Paginate(layout, height);
+            _pagesSize = new Size(width, height);
+        }
+
+        return _pages.Count;
+    }
+
+    /// <summary>
+    /// Paints one 0-based page into a graphics whose units are 1/100 inch. The
+    /// print event and the preview both go through here, so they cannot drift.
+    /// </summary>
+    public void RenderPage(Graphics g, Rectangle marginBounds, int pageIndex)
+    {
+        int count = Prepare(marginBounds);
+        if (_pages is null || pageIndex < 0 || pageIndex >= count)
+        {
             return;
         }
 
-        _pages ??= PagePaginator.Paginate(layout, margin.Height);
-        while (_pageIndex < _pages.Count && (_pageIndex + 1 < PageFrom || _pageIndex + 1 > PageTo))
-        {
-            _pageIndex++;
-        }
-
-        if (_pageIndex >= _pages.Count)
-        {
-            e.HasMorePages = false;
-            return;
-        }
-
-        PageSpan page = _pages[_pageIndex];
+        Rectangle margin = marginBounds;
+        float contentWidth = margin.Width;
+        PageSpan page = _pages[pageIndex];
+        float pageHeight = MathF.Max(1f, page.End - page.Start);
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         GraphicsState state = g.Save();
         g.TranslateTransform(margin.Left, margin.Top);
-        g.SetClip(new RectangleF(0f, 0f, contentWidth, margin.Height), System.Drawing.Drawing2D.CombineMode.Intersect);
+        // A page whose span ends early (a block moved to the next page) must not
+        // paint the next page's first blocks in the remaining bottom space.
+        g.SetClip(new RectangleF(0f, 0f, contentWidth, pageHeight), System.Drawing.Drawing2D.CombineMode.Intersect);
         g.TranslateTransform(0f, -page.Start);
         _renderer.PaintContent(g, 0f);
         g.Restore(state);
 
         Font footerFont = _renderer.Fonts.UiFont(8.5f);
         using var brush = new SolidBrush(ThemeCatalog.Light.Colors.TextFaint);
-        string footer = (_pageIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + " / " + _pages.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string footer = (pageIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + " / " + count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         float footerWidth = _renderer.Fonts.Measure(footer, footerFont);
         g.DrawString(footer, footerFont, brush, margin.Left + (margin.Width - footerWidth) / 2f, margin.Bottom + 10f);
 
@@ -242,10 +346,35 @@ public sealed class DocumentPrinter
             string header = _title.Length > 90 ? _title[..87] + "…" : _title;
             g.DrawString(header, footerFont, brush, margin.Left, margin.Top - footerFont.Height - 8f);
         }
+    }
+
+    public void PrintPage(object? sender, PrintPageEventArgs e)
+    {
+        Graphics g = e.Graphics!;
+        Rectangle margin = e.MarginBounds;
+        int count = Prepare(margin);
+        if (count == 0)
+        {
+            e.HasMorePages = false;
+            return;
+        }
+
+        while (_pageIndex < count && (_pageIndex + 1 < PageFrom || _pageIndex + 1 > PageTo))
+        {
+            _pageIndex++;
+        }
+
+        if (_pageIndex >= count)
+        {
+            e.HasMorePages = false;
+            return;
+        }
+
+        RenderPage(g, margin, _pageIndex);
 
         _pageIndex++;
         bool more = false;
-        while (_pageIndex < _pages.Count)
+        while (_pageIndex < count)
         {
             if (_pageIndex + 1 >= PageFrom && _pageIndex + 1 <= PageTo)
             {
@@ -258,6 +387,8 @@ public sealed class DocumentPrinter
 
         e.HasMorePages = more;
     }
+
+    public void Dispose() => _renderer.Dispose();
 }
 
 

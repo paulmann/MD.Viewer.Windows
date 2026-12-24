@@ -2,7 +2,7 @@
 
 ## Installation
 
-`MD.Viewer-1.6.3-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
+`MD.Viewer-1.9.0-setup.exe` installiert nach `C:\Program Files\Deynekin\MD.Viewer`, legt Eintrag in
 „Installierte Apps“, Verknüpfungen und `.md`-Zuordnung an (Details: `docs/INSTALLER.md`).
 **Portabel:** `mdview.exe` beliebig ablegen — die .NET-Runtime ist eingebettet. `--portable` oder die
 Markerdatei `mdview.portable` neben der EXE hält `settings.json` dort.
@@ -41,11 +41,9 @@ kopieren · `Alt+←/→` Verlauf · `Ctrl+F` suchen · `Ctrl+W/T/Tab` Tabs · `
 `%APPDATA%\MD.Viewer\settings.json` (oder neben der EXE im portablen Modus); atomare Speicherung,
 Dateien über 1 MB werden ignoriert.
 
-## Neu in 1.8.0
+## Neu in 1.9.0
 
-* **Markdown-Profil** — Einstellungen → Markdown-Profil oder `--profile full|commonmark|github|obsidian`.
-* **Slash-Menü** — `/` am Zeilenanfang oder nach einem Leerzeichen im Editor tippen; mit Pfeiltasten wählen, Enter fügt ein.
-* **HTML einfügen** — kopierter Rich-Text wird mit `Ctrl+V` im Editor in Markdown umgewandelt, nur sichere URLs bleiben.
-* **DOCX** — `mdview notes.md --export docx`; der Importeur prüft ZIP-Limits und lehnt Müllpakete ab.
-* **Autospeichern und Tasten** — Entwürfe werden alle 15 s gespeichert und beim Öffnen wiederhergestellt; **Einstellungen → Tastenkürzel** belegt Befehle mit Konfliktprüfung neu.
-* **Dateisuche und Links** — `Ctrl+Shift+F` durchsucht einen Ordner; `--check-links notes.md` meldet Anker, lokale Dateien und unsichere Ziele.
+* **Druckvorschau** — `Ctrl+P` öffnet das eigene Vorschaufenster von MD Viewer statt des Windows-11-Dialogs mit „This app doesn't support print preview“; **Datei → Drucken…** und `--print` öffnen dasselbe Fenster.
+* **Druckeinstellungen** — Druckerauswahl und -eigenschaften, „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Qualität, Papierquelle, Farbe, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei.
+* **Navigation und Zoom** — Seitenschaltflächen, „Ganze Seite“ / „Seitenbreite“, Scrollen; `Enter` druckt, `Esc` schließt.
+* **Prüfungen** — 575 → 581.

@@ -117,6 +117,9 @@ public sealed class LaunchOptions
     /// <summary>Development: capture the Settings dialog and exit.</summary>
     public string? PrefsShot { get; set; }
 
+    /// <summary>Development: capture the print preview dialog and exit.</summary>
+    public string? PreviewShot { get; set; }
+
     /// <summary>Development: write the application .ico and exit.</summary>
     public string? SaveIcon { get; set; }
 
@@ -543,6 +546,10 @@ public sealed class LaunchOptions
                     options.PrefsShot = NextValue();
                     break;
 
+                case "--print-preview-shot":
+                    options.PreviewShot = NextValue();
+                    break;
+
                 case "--screenshot":
                     options.ScreenshotPath = NextValue();
                     break;
@@ -653,7 +660,7 @@ public sealed class LaunchOptions
         sb.AppendLine("  --force                        overwrite an existing output file");
         sb.AppendLine("  --allow-remote-images          let headless exports load external http(s) images");
         sb.AppendLine("                                 (private/loopback hosts stay blocked even then)");
-        sb.AppendLine("  --print                        open the print dialog");
+        sb.AppendLine("  --print                        open the print preview and print");
         sb.AppendLine();
         sb.AppendLine("OTHER");
         sb.AppendLine("  --watch                        reload the file when it changes on disk");

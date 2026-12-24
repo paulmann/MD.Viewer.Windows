@@ -3,6 +3,13 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.9.0 — 2026-12-24
+
+* **Vista previa de impresión**: `Ctrl+P`, el menú y `--print` abren la ventana de vista previa propia de MD Viewer en lugar del diálogo de Windows 11 («This app doesn't support print preview»); las páginas las dibuja el mismo `DocumentPrinter` que imprime.
+* **Ajustes de impresión**: selección y actualización de impresoras, propiedades de la impresora, enlace «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo, navegación por páginas, zoom «Página completa»/«Ancho de página», impresión directa; `--print-preview-shot` captura la ventana para desarrollo.
+* **Corregido**: una página que termina antes en un límite de bloque ya no pinta abajo el inicio de la siguiente (`PageSpan`); la geometría de la vista previa vuelve a A4 si el controlador de la impresora lanza una excepción al leer las propiedades de página.
+* Pruebas: 575 → 581 comprobaciones.
+
 ## 1.8.0 — 2026-12-24
 
 * **Mermaid**: nativos `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 y `zenuml` con validación y pruebas.

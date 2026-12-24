@@ -3,7 +3,7 @@
 Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解析器、布局引擎和 GDI+ 绘制。
 **无需浏览器内核、无需安装 .NET、无 CDN、无遥测**——单一自包含 `mdview.exe`。
 
-📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.2 MB · 便携 exe 50.4 MB
+📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.5 MB · 便携 exe 50.4 MB
 
 | | |
 | --- | --- |
@@ -37,10 +37,8 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 
 PolyForm Noncommercial 1.0.0 — 见 [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE)。
 
-## 1.8.0 新功能
+## 1.9.0 新功能
 
-* **兼容性配置** — `full`、`commonmark`、`github`、`obsidian`（`--profile`，别名 `gfm`、`common-mark`、`cm`、`strict`）。
-* **Mermaid** — 新增九种原生类型：`sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4 和 `zenuml`。
-* **编辑器** — 斜杠命令、HTML 剪贴板粘贴转为 Markdown、锚点/文件/emoji/TeX 自动补全。
-* **文档** — DOCX 导出/导入、草稿自动保存与历史快照、文件搜索（`Ctrl+Shift+F`）、离线链接检查（`--check-links`）和可重绑快捷键。
-* 575 项检查，0 条编译警告。
+* **打印预览** — `Ctrl+P` 打开内置预览，不再显示 Windows 11 对话框的“This app doesn't support print preview”；页面使用与打印相同的分页引擎生成。
+* **打印设置** — 打印机及属性、“添加打印机…”、页面设置、方向、纸张大小、质量、纸盒、颜色模式、双面、份数、逐份打印、页码范围、打印到文件。
+* 581 项检查，0 条编译警告。

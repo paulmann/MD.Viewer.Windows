@@ -61,7 +61,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `MarkdownRenderer` | Owns fonts, images and the current layout; paints content and renders bitmaps (with a 32 000 px / 64 MP render limit); `ToggleCodeExpanded`, `SetReadingFont`, layout signature incl. settings and expanded code cards |
 | `ImageCache` | Loads local/SMB/data/http(s) images with 64 MB file, 10 MB data URI, 100 MP and 32 000 px side limits and `validateImageData: true`; PNG/JPEG/GIF/WebP signature allowlist, bounded LRU cache (32 entries / 96 MB) with downscaling above 16 MP, SHA-256 data-URI keys, 10 s per-layout remote budget; a local document's absolute UNC image stays blocked |
 | `PdfExporter` | Direct PDF 1.4 writer: pages painted by the layout engine and embedded as JPEG images; `PdfPaperOptions` (A4/Letter), page header/footer, heading bookmarks |
-| `PagePaginator`, `DocumentPrinter` | Block-level pagination shared by PDF export and the print dialog (page ranges) |
+| `PagePaginator`, `DocumentPrinter` | Block-level pagination and page rendering shared by the print preview and printing (page ranges, headers/footers, page-boundary clipping) |
 | `RenderedHtmlExporter` | HTML export with formulas and diagrams rendered to PNG data URIs |
 | `EpubExporter` | EPUB 3 package: `mimetype`, `container.xml`, OPF, nav from the outline, XHTML, shared CSS |
 | `SvgExporter` | Single SVG document wrapping the rendered page (embedded PNG) |
@@ -77,6 +77,7 @@ changes it for the screen, the printer and the exporter at the same time.
 | `DocumentView` | Scrolling sheet, link hit-testing, copy/collapse buttons, selection & context menu, search overlays, smooth scroll, focus mode, Tab link focus, accessible object |
 | `MarkdownEditor` | Custom text editor: wrap, highlighting, selection, undo, list continuation, formatting toolbar/operators, find & replace, auto-pairs, table editing, accessible object |
 | `TableEditorDialog` | Modal grid editor for Markdown tables |
+| `PrintPreviewWindow` | Themed print preview and print options: paginated pages drawn by `DocumentPrinter`, printer choice / properties / add-printer link, page setup, orientation, paper size, quality, tray, colour mode, duplex, copies, collation, page range, print to file, whole-page / page-width zoom, direct printing |
 | `ReplaceDialog`, `FindBar` | Find & Replace dialog (`Ctrl+H`) and quick find overlay |
 | `AppSettings` (reader fields) | Text size, line height, reading font, palette JSON, focus mode, column width, collapse code |
 | `Chrome.cs` / `Icons.cs` | Toolbar buttons, mode switcher, tabs, outline, find bar, status bar, vector icons |

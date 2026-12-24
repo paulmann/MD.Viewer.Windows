@@ -5,7 +5,7 @@ Layout, GDI+-Rendering. **Keine Browser-Engine, keine .NET-Installation, kein CD
 eine eigenständige `mdview.exe`.
 
 📥 **[Neueste Version herunterladen](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-Installer 35,2 MB · portable EXE 50.4 MB
+Installer 35,5 MB · portable EXE 50.4 MB
 
 ## Funktionen
 
@@ -14,8 +14,10 @@ Installer 35,2 MB · portable EXE 50.4 MB
 * **Kopieren**: „Als Markdown kopieren“ (`Ctrl+Shift+C`), „Als HTML kopieren“ (`Ctrl+Shift+H`) als
   echtes `CF_HTML` (`Version:0.9`, UTF-8-Byte-Offsets, Fragment-Marker) plus `UnicodeText`, und
   „HTML-Fragment kopieren“ nur für den Body. Export als eigenständiges HTML, Text, PNG, direktes
-  PDF (eigener minimaler Writer, ohne Druckdialog) und Druck; **Befehlspalette** (`Ctrl+K`) für
-  Befehle, Überschriften und zuletzt verwendete Dateien.
+  PDF (eigener minimaler Writer, ohne Druckdialog) und Druck mit eigener Vorschau und
+  Druckeinstellungen (Drucker, Seiteneinrichtung, Ausrichtung, Papierformat, Qualität,
+  Papierquelle, Farbe, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei);
+  **Befehlspalette** (`Ctrl+K`) für Befehle, Überschriften und zuletzt verwendete Dateien.
 * **Sprachen**: Englisch, Russisch, Deutsch, Spanisch, Chinesisch und Hindi über Einstellungen →
   Sprache oder `--lang` (`auto` = wie Windows).
 * **Kodierungen**: BOM (UTF-8/UTF-16LE/BE), striktes UTF-8 und Windows-1251-Fallback; **Datei →
@@ -77,7 +79,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 575 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 581 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -93,11 +95,8 @@ English (README.md) · [Русский](README.ru.md) · Deutsch · [Español](R
 
 PolyForm Noncommercial License 1.0.0 — siehe [LICENSE](LICENSE).
 
-## Neu in 1.8.0
+## Neu in 1.9.0
 
-* **Kompatibilitätsprofile**: `full` (Standard), `commonmark`, `github` und `obsidian` — in den Einstellungen oder über `--profile <Name>` (Aliasse `gfm`, `common-mark`, `cm`, `strict`).
-* **Mermaid**: native Darstellung von `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 (`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`) und `zenuml`; unbekannte Typen fallen weiterhin auf eine Quellkarte mit Diagnose zurück.
-* **Editor**: Slash-Befehle (`/` — Überschrift, Liste, Tabelle mit Größenauswahl, Code, Link, Zitat), HTML-/CF_HTML-Einfügen als Markdown mit sicheren URLs, Autovervollständigung für Anker, Dateien, Emoji und TeX-Befehle.
-* **DOCX und Autospeichern**: Export über `--export docx` und OOXML-Import mit ZIP-Limits; Autospeichern von Entwürfen und bis zu 20 Verlaufs-Schnappschüssen.
-* **Dateisuche** (`Ctrl+Shift+F`), **Linkprüfung** `--check-links` (offline, Exit-Codes 0/1/2) und **umbelegbare Tastenkürzel** mit Dialog und Zurücksetzen.
-* **Qualität und Sicherheit**: Fuzzing, Soak-Test und 120-KB-Benchmark; 575 Prüfungen, 0 Compiler-Warnungen; behoben: Überschriftennummerierung, Clipboard-Wiederholungen, Gantt-Überlauf, NaN/Infinity in Pie.
+* **Druckvorschau**: `Ctrl+P`, **Datei → Drucken…** und `--print` öffnen MD Viewers eigenes Vorschaufenster statt des Windows-11-Systemdialogs („This app doesn't support print preview“). Die Seiten rendert dieselbe Paginierung wie beim Drucken.
+* **Druckeinstellungen**: Druckerauswahl mit Aktualisierung, Druckereigenschaften und „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Druckqualität, Papierquelle, Farbmodus, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei, Ganzseite / Seitenbreite und Seitennavigation.
+* **Druckkorrektur**: Eine Seite, die an einer Blockgrenze früh endet, malt nicht mehr die ersten Blöcke der Folgeseite in den unteren Rand; 581 Prüfungen, 0 Compiler-Warnungen.

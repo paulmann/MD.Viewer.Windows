@@ -27,7 +27,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--export <html\|text\|png\|pdf\|md>` | विंडो के बिना निर्यात (`pdf` लेआउट इंजन से PDF 1.4 लिखता है) |
 | `--out <file>` | लक्ष्य पथ |
 | `--force` | मौजूदा लक्ष्य बदलें (निर्यात, स्क्रीनशॉट, आइकन/डायलॉग कैप्चर) |
-| `--print` | प्रिंट डायलॉग |
+| `--print` | प्रिंट पूर्वावलोकन |
 
 `--export` में `out == source` कोड 2 और मौजूदा लक्ष्य बिना `--force` कोड 3 देता है। एन्कोडिंग: BOM
 (UTF-8/UTF-16), सख्त UTF-8, फिर Windows-1251। वही पार्सर/एक्सपोर्टर, URL सैनिटाइज़र और raw HTML नहीं चलता।
@@ -47,7 +47,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 
 डेवलपमेंट: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
-`--about-shot <file>`, `--save-icon <file>`; मौजूदा फ़ाइल के लिए `--force` आवश्यक।
+`--about-shot <file>`, `--print-preview-shot <file>`, `--save-icon <file>`; मौजूदा फ़ाइल के लिए `--force` आवश्यक।
 
 ## 1.8.0 में नए स्विच
 
@@ -56,3 +56,10 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--profile <full\|commonmark\|github\|obsidian>` | Markdown संगतता प्रोफ़ाइल (उपनाम `gfm`, `common-mark`, `cm`, `strict` स्वीकार्य) |
 | `--check-links` | स्थानीय Markdown फ़ाइल की ऑफ़लाइन लिंक रिपोर्ट; कोड `0` ठीक, `1` टूटे लिंक, `2` तर्क/पठन त्रुटि |
 | `--export docx` | न्यूनतम OOXML DOCX निर्यात |
+
+## 1.9.0 में नए स्विच
+
+| स्विच | अर्थ |
+| --- | --- |
+| `--print` | अंतर्निहित प्रिंट पूर्वावलोकन खोलें |
+| `--print-preview-shot <file>` | विकास: प्रिंट पूर्वावलोकन विंडो कैप्चर करें और बाहर निकलें |

@@ -2,7 +2,7 @@
 
 *English · [Русский](INSTALLER.ru.md) · [Deutsch](INSTALLER.de.md) · [Español](INSTALLER.es.md) · [中文](INSTALLER.zh.md) · [हिन्दी](INSTALLER.hi.md)*
 
-`MD.Viewer-1.8.0-setup.exe` — one file, **35.2 MB**, published as a release asset
+`MD.Viewer-1.9.0-setup.exe` — one file, **35.5 MB**, published as a release asset
 (**[latest release](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)**) and built with
 Inno Setup 6.7.4. It installs the same self-contained `mdview.exe` (no .NET needed) and adds
 everything Windows expects from a desktop application.
@@ -13,7 +13,7 @@ everything Windows expects from a desktop application.
 | --- | --- |
 | Install path | `C:\Program Files\Deynekin\MD.Viewer` (machine-wide, admin) |
 | Payload | `mdview.exe`, README in all six interface languages (en/ru/de/es/zh/hi), CHANGELOG, LICENSE, `docs\`, `samples\` |
-| Installed apps entry | “MD Viewer 1.8.0”, publisher, icon, size, support URL, quiet uninstall |
+| Installed apps entry | “MD Viewer 1.9.0”, publisher, icon, size, support URL, quiet uninstall |
 | Uninstaller | `unins000.exe`, removes files, shortcuts, registry entries it created |
 | Association | `.md`, `.markdown`, `.mdown` → `MDViewer.Markdown` + “Open with” + Default apps |
 
@@ -89,11 +89,11 @@ uninstall → install; the same settings come back.
 
 ```powershell
 # quiet install with everything but the desktop icon
-.\MD.Viewer-1.8.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
+.\MD.Viewer-1.9.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
     /TASKS="startmenu,quicklaunch,associate"
 
 # custom directory (still needs admin for Program Files)
-.\MD.Viewer-1.8.0-setup.exe /VERYSILENT /DIR="D:\Apps\MD.Viewer"
+.\MD.Viewer-1.9.0-setup.exe /VERYSILENT /DIR="D:\Apps\MD.Viewer"
 
 # uninstall quietly
 & "C:\Program Files\Deynekin\MD.Viewer\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
@@ -123,7 +123,7 @@ and lets Inno compress it:
 | Payload | Setup size |
 | --- | ---: |
 | Portable exe (internally compressed, 50.4 MB) | 45.2 MB |
-| Raw single file (110 MB on disk) | **35.2 MB** |
+| Raw single file (110 MB on disk) | **35.5 MB** |
 
 That is why the installer does not simply wrap the portable download: LZMA2 beats the internal
 compression by ~10 MB. `installer-art.ps1` draws the wizard bitmaps from `assets/mdview.ico`, so the
@@ -140,11 +140,11 @@ signing certificate and `signtool.exe` are provided in the release environment; 
 
 Install → check → uninstall → check, on Windows 11 (build 26300), elevated:
 
-* files land in `C:\Program Files\Deynekin\MD.Viewer`, `mdview.exe --version` reports 1.8.0;
+* files land in `C:\Program Files\Deynekin\MD.Viewer`, `mdview.exe --version` reports 1.9.0;
 * all six shortcuts appear with the right names, including `Favorites\MD Viewer.lnk`;
 * `HKLM\Software\Classes\.md` = `MDViewer.Markdown`, the ProgID command points at the installed exe,
   `App Paths\mdview.exe` works from Win+R;
-* Installed apps shows “MD Viewer 1.8.0” with icon, publisher, size and both uninstall strings;
+* Installed apps shows “MD Viewer 1.9.0” with icon, publisher, size and both uninstall strings;
 * after uninstall: no folder, no ARP entry, no `MDViewer` keys, no shortcuts, `.md` value cleared.
 
 Not covered by automation: the wizard pages themselves (Inno runs its UI in a temporary

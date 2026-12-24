@@ -27,7 +27,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--export <html\|text\|png\|pdf\|md>` | 无窗口导出（`pdf` 由布局引擎生成 PDF 1.4） |
 | `--out <file>` | 输出路径 |
 | `--force` | 覆盖已存在的输出（导出、截图、图标/对话框截图） |
-| `--print` | 打印对话框 |
+| `--print` | 打印预览 |
 
 `--export` 拒绝 `out == source`（代码 2），已有目标未加 `--force` 时返回代码 3。编码自动检测：BOM
 （UTF-8/UTF-16）→ 严格 UTF-8 → Windows-1251。与 GUI 共用解析器/导出器、URL 清理，且从不执行原始 HTML。
@@ -47,7 +47,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 
 开发参数：`--screenshot <file>` / `--screenshot-delay <ms>`、`--ui-dump`、`--menu-dump`、
 `--theme-clicks <n>`、`--width-clicks <n>`（≤1000）、`--scroll <px>`、`--prefs-shot <file>`、
-`--about-shot <file>`、`--save-icon <file>`；已存在文件需 `--force`。
+`--about-shot <file>`、`--print-preview-shot <file>`、`--save-icon <file>`；已存在文件需 `--force`。
 
 ## 1.8.0 新增选项
 
@@ -56,3 +56,10 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--profile <full\|commonmark\|github\|obsidian>` | Markdown 兼容性配置（接受别名 `gfm`、`common-mark`、`cm`、`strict`） |
 | `--check-links` | 本地 Markdown 文件的离线链接报告；退出码 `0` 正常、`1` 有坏链、`2` 参数/读取错误 |
 | `--export docx` | 最小 OOXML DOCX 导出 |
+
+## 1.9.0 新增选项
+
+| 选项 | 含义 |
+| --- | --- |
+| `--print` | 打开内置打印预览窗口 |
+| `--print-preview-shot <file>` | 开发用：截取打印预览窗口并退出 |

@@ -2,7 +2,7 @@
 
 ## Instalación
 
-`MD.Viewer-1.6.3-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
+`MD.Viewer-1.9.0-setup.exe` instala en `C:\Program Files\Deynekin\MD.Viewer`, registra accesos directos
 y la asociación `.md` (detalles en `docs/INSTALLER.md`). **Portátil:** `mdview.exe` en cualquier sitio;
 el runtime .NET va dentro. `--portable` o el marcador `mdview.portable` junto al exe guardan
 `settings.json` allí.
@@ -42,11 +42,9 @@ se rechazan y los binarios piden confirmación. Ver [Solución de problemas](Tro
 `%APPDATA%\MD.Viewer\settings.json` (o junto al exe en modo portátil); escritura atómica; archivos
 mayores de 1 MB se ignoran.
 
-## Novedades de la 1.8.0
+## Novedades de la 1.9.0
 
-* **Perfil de Markdown** — Ajustes → Perfil de Markdown o `--profile full|commonmark|github|obsidian`.
-* **Menú de barra** — escribe `/` al inicio de línea o tras un espacio en el editor; elige con flechas y acepta con Enter.
-* **Pegar HTML** — el texto enriquecido pegado con `Ctrl+V` en el editor se convierte a Markdown, solo con URLs seguras.
-* **DOCX** — `mdview notes.md --export docx`; el importador valida límites ZIP y rechaza paquetes basura.
-* **Autoguardado y teclas** — los borradores se guardan cada 15 s y se restauran al abrir; **Ajustes → Atajos** reasigna comandos con comprobación de conflictos.
-* **Búsqueda y enlaces** — `Ctrl+Shift+F` busca en una carpeta; `--check-links notes.md` informa de anclas, archivos locales y destinos inseguros.
+* **Vista previa de impresión** — `Ctrl+P` abre la ventana de vista previa propia de MD Viewer en lugar del diálogo de Windows 11 con «This app doesn't support print preview»; **Archivo → Imprimir…** y `--print` abren la misma ventana.
+* **Ajustes de impresión** — impresora y sus propiedades, «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo.
+* **Navegación y zoom** — botones de página, «Página completa» / «Ancho de página», desplazamiento; `Enter` imprime, `Esc` cierra.
+* **Pruebas** — 575 → 581.

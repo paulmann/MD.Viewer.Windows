@@ -28,7 +28,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--export <html\|text\|png\|pdf\|md>` | экспорт без окна (`pdf` — PDF 1.4 через движок вёрстки) |
 | `--out <file>` | путь результата (по умолчанию рядом с исходником) |
 | `--force` | перезаписать существующий результат (экспорт, скриншоты, снимки диалогов) |
-| `--print` | диалог печати |
+| `--print` | предпросмотр печати |
 
 `--export` запрещает `out == source` (код 2) и существующий файл без `--force` (код 3). Кодировка
 определяется по BOM (UTF-8/UTF-16), строгому UTF-8, затем Windows-1251. Тот же парсер/экспортёр,
@@ -49,7 +49,7 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 
 Разработка: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
-`--about-shot <file>`, `--save-icon <file>`; существующие файлы требуют `--force`.
+`--about-shot <file>`, `--print-preview-shot <file>`, `--save-icon <file>`; существующие файлы требуют `--force`.
 
 ## Новое в 1.8.0
 
@@ -58,3 +58,10 @@ mdview [file.md | http(s)://… | \\server\share\file.md] [more…] [options]
 | `--profile <full\|commonmark\|github\|obsidian>` | Профиль совместимости Markdown (принимаются алиасы `gfm`, `common-mark`, `cm`, `strict`) |
 | `--check-links` | Офлайн-отчёт по ссылкам локального Markdown-файла; код `0` — всё в порядке, `1` — есть битые ссылки, `2` — ошибка аргументов/чтения |
 | `--export docx` | Минимальный экспорт DOCX (OOXML) |
+
+## Новое в 1.9.0
+
+| Ключ | Значение |
+| --- | --- |
+| `--print` | открыть встроенное окно предпросмотра печати |
+| `--print-preview-shot <file>` | разработка: снять окно предпросмотра печати и выйти |

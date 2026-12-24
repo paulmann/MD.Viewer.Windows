@@ -2,7 +2,7 @@
 
 ## Install
 
-Run `MD.Viewer-1.8.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
+Run `MD.Viewer-1.9.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
 entry to *Installed apps*, offers shortcuts (Start menu, desktop, Quick Launch, Favorites) and
 registers `.md`. Silent switches and the install/uninstall checklist:
 [docs/INSTALLER.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/docs/INSTALLER.md).
@@ -70,8 +70,9 @@ text is converted to Markdown on open, and *Save as* proposes a `.md` name.
   select text with the mouse and copy it with `Ctrl+C` or the context menu; the same menu copies a
   link address or a code block.
 * **File → Export** writes standalone HTML (formulas and diagrams embedded as images), plain text,
-  PNG, PDF (A4 or Letter), EPUB 3 or SVG; **Print** (`Ctrl+P`) prints the rendered document with a
-  page range.
+  PNG, PDF (A4 or Letter), EPUB 3 or SVG; **Print** (`Ctrl+P`) opens the built-in print preview
+  (printer, page setup, orientation, paper, quality, tray, colour, duplex, copies, collation, page
+  range, print to file) and prints directly from there.
 * **File → Encoding → Reopen as…** chooses UTF-8, UTF-16 or Windows-1251 manually; the status bar
   shows the actual encoding and saving preserves it (including the BOM).
 * **File → Open URL…** (`Ctrl+L`) opens an http/https document (the CLI and drag-and-drop accept URLs
@@ -124,11 +125,9 @@ width, remember the last mode, outline sidebar. The reader controls live in the 
 are stored in the same file (`ReadingFontSize`, `ReadingLineHeight`, `ReadingFont`, `PaletteJson`,
 `FocusMode`, `ColumnWidth`, `CollapseCode`). Settings survive both upgrade and uninstall.
 
-## New in 1.8.0
+## New in 1.9.0
 
-* **Markdown profile** — Settings → Markdown profile or `--profile full|commonmark|github|obsidian`.
-* **Slash menu** — type `/` at line start or after a space in the editor; pick a command with Up/Down and accept with Enter.
-* **Paste HTML** — copying rich text and pressing `Ctrl+V` in the editor converts it to Markdown with safe URLs only.
-* **DOCX** — `mdview notes.md --export docx`; the importer validates zip limits and rejects junk packages.
-* **Autosave and keys** — drafts are saved every 15 s and restored on open; **Settings → Key bindings** rebinds commands with conflict checks.
-* **Find in files and links** — `Ctrl+Shift+F` searches a folder; `--check-links notes.md` reports anchors, local files and unsafe targets.
+* **Print preview** — `Ctrl+P` opens MD Viewer's own preview window instead of the Windows 11 dialog that reports “This app doesn't support print preview”; **File → Print…** and `--print` open the same window.
+* **Print settings** — printer choice and properties, add a printer, page setup, orientation, paper size, quality, tray, colour, duplex, copies, collation, page range, print to file.
+* **Navigation and zoom** — page buttons, whole page / page width, scroll; `Enter` prints, `Esc` closes.
+* **Checks** — 575 → 581.

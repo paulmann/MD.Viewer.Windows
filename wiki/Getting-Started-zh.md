@@ -2,7 +2,7 @@
 
 ## 安装
 
-运行 `MD.Viewer-1.6.3-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
+运行 `MD.Viewer-1.9.0-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
 **便携**：`mdview.exe` 可放在任意位置，.NET 运行时已内置；`--portable` 或 exe 旁的 `mdview.portable`
 标记文件会把 `settings.json` 放在程序目录。
 
@@ -35,11 +35,9 @@ UNC/SMB 路径与 http/https URL 可按需打开；超过 64 MB 的文档拒绝�
 
 `%APPDATA%\MD.Viewer\settings.json`（便携模式下在 exe 旁）；原子写入；超过 1 MB 的文件被忽略。
 
-## 1.8.0 新功能
+## 1.9.0 新功能
 
-* **Markdown 配置** — 设置 → Markdown 配置，或 `--profile full|commonmark|github|obsidian`。
-* **斜杠菜单** — 在编辑器行首或空格后输入 `/`；上下键选择，Enter 插入。
-* **粘贴 HTML** — 复制富文本后在编辑器中按 `Ctrl+V` 会转为 Markdown，仅保留安全 URL。
-* **DOCX** — `mdview notes.md --export docx`；导入器校验 ZIP 限制并拒绝垃圾包。
-* **自动保存与快捷键** — 草稿每 15 秒保存并在打开时恢复；**设置 → 快捷键** 可重绑命令并检测冲突。
-* **文件搜索与链接** — `Ctrl+Shift+F` 搜索文件夹；`--check-links notes.md` 报告锚点、本地文件和不安全目标。
+* **打印预览** — `Ctrl+P` 打开 MD Viewer 自带的预览窗口，而不是显示“This app doesn't support print preview”的 Windows 11 对话框；**文件 → 打印…** 和 `--print` 打开同一窗口。
+* **打印设置** — 打印机及其属性、“添加打印机…”、页面设置、方向、纸张大小、质量、纸盒、颜色、双面、份数、逐份打印、页码范围、打印到文件。
+* **导航与缩放** — 页面按钮、“整页”/“页宽”、滚动；`Enter` 打印，`Esc` 关闭。
+* **测试** — 575 → 581。

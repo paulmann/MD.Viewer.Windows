@@ -5,7 +5,7 @@ Windows 10/11 के लिए नेटिव Markdown रीडर और ए�
 सेल्फ-कंटेन्ड `mdview.exe`।
 
 📥 **[नवीनतम रिलीज़ डाउनलोड करें](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —
-इंस्टॉलर 35.2 MB · पोर्टेबल exe 50.4 MB
+इंस्टॉलर 35.5 MB · पोर्टेबल exe 50.4 MB
 
 | | |
 | --- | --- |
@@ -39,10 +39,8 @@ README: [English](https://github.com/paulmann/MD.Viewer.Windows/blob/main/README
 
 PolyForm Noncommercial 1.0.0 — [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE) देखें।
 
-## 1.8.0 में नया
+## 1.9.0 में नया
 
-* **संगतता प्रोफ़ाइल** — `full`, `commonmark`, `github`, `obsidian` (`--profile`, उपनाम `gfm`, `common-mark`, `cm`, `strict`)।
-* **Mermaid** — नौ और नेटिव प्रकार: `sankey-beta`, `radar-beta`, `treemap-beta`, `kanban`, `packet-beta`, `requirementDiagram`, `architecture-beta`, C4 और `zenuml`।
-* **एडिटर** — स्लैश कमांड, HTML क्लिपबोर्ड से Markdown, एंकर/फ़ाइल/emoji/TeX ऑटो-पूर्णता।
-* **दस्तावेज़** — DOCX निर्यात/आयात, इतिहास सहित ड्राफ़्ट ऑटोसेव, फ़ाइल खोज (`Ctrl+Shift+F`), ऑफ़लाइन लिंक जाँच (`--check-links`) और पुनर्बद्ध शॉर्टकट।
-* 575 जाँचें, 0 कंपाइलर चेतावनियाँ।
+* **प्रिंट पूर्वावलोकन** — `Ctrl+P` अंतर्निहित पूर्वावलोकन खोलता है, न कि Windows 11 का डायलॉग जो “This app doesn't support print preview” दिखाता है; पृष्ठ प्रिंट जैसे ही पेजिनेशन इंजन से बनते हैं।
+* **प्रिंट सेटिंग्स** — प्रिंटर व उसके गुण, “प्रिंटर जोड़ें…”, पृष्ठ सेटअप, दिशा, कागज़ आकार, गुणवत्ता, ट्रे, रंग मोड, द्वि-तरफ़ा, प्रतियाँ, क्रमबद्धता, पृष्ठ सीमा, फ़ाइल में प्रिंट।
+* 581 जाँचें, 0 कंपाइलर चेतावनियाँ।

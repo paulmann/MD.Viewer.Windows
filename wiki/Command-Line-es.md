@@ -28,7 +28,7 @@ la fuente, `3` destino existente sin `--force`.
 | `--export <html\|text\|png\|pdf\|md>` | exportar sin ventana (`pdf` escribe PDF 1.4 con el motor de maquetación) |
 | `--out <file>` | destino de salida |
 | `--force` | sobrescribir un destino existente (exportación, capturas, icono/diálogos) |
-| `--print` | diálogo de impresión |
+| `--print` | vista previa de impresión |
 
 `--export` rechaza `out == source` (código 2) y destinos existentes sin `--force` (código 3). Codificación:
 BOM (UTF-8/UTF-16), UTF-8 estricto y Windows-1251. Mismo parser/exportador, saneador de URL y sin
@@ -49,7 +49,7 @@ Alias: `-m/--view`, `-l`, `-a`, `--outline`/`--sidebar`, `--max`, `-v`, `-h/-?`.
 
 Desarrollo: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--menu-dump`,
 `--theme-clicks <n>`, `--width-clicks <n>` (≤1000), `--scroll <px>`, `--prefs-shot <file>`,
-`--about-shot <file>`, `--save-icon <file>`; un archivo existente requiere `--force`.
+`--about-shot <file>`, `--print-preview-shot <file>`, `--save-icon <file>`; un archivo existente requiere `--force`.
 
 ## Novedades de la 1.8.0
 
@@ -58,3 +58,10 @@ Desarrollo: `--screenshot <file>` / `--screenshot-delay <ms>`, `--ui-dump`, `--m
 | `--profile <full\|commonmark\|github\|obsidian>` | Perfil de compatibilidad Markdown (se aceptan alias `gfm`, `common-mark`, `cm`, `strict`) |
 | `--check-links` | Informe offline de enlaces de un Markdown local; código `0` correcto, `1` enlaces rotos, `2` error de uso/lectura |
 | `--export docx` | Exportación DOCX OOXML mínima |
+
+## Novedades de la 1.9.0
+
+| Opción | Significado |
+| --- | --- |
+| `--print` | abrir la vista previa de impresión integrada |
+| `--print-preview-shot <file>` | desarrollo: capturar la ventana de vista previa y salir |

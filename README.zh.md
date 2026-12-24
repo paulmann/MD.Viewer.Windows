@@ -3,7 +3,7 @@
 Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解析器、布局引擎与 GDI+ 绘制。
 **无需浏览器内核、无需安装 .NET、无 CDN、无遥测**——单一自包含 `mdview.exe`。
 
-📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.2 MB · 便携 exe 50.4 MB
+📥 **[下载最新版本](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)** —— 安装包 35.5 MB · 便携 exe 50.4 MB
 
 ## 功能
 
@@ -11,8 +11,9 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
   `Ctrl+Shift+P` 打开实时预览）。
 * **复制与导出**：复制为 Markdown（`Ctrl+Shift+C`）、复制为 HTML（`Ctrl+Shift+H`，标准
   `CF_HTML`：`Version:0.9`、UTF-8 字节偏移与片段标记，同时提供 `UnicodeText`）、复制 HTML 片段
-  （仅 body 内容）；导出独立 HTML、纯文本、PNG、直接 PDF（自研最小写入器，无打印对话框）与打印；
-  **命令面板**（`Ctrl+K`）可筛选命令、标题与最近文件。
+  （仅 body 内容）；导出独立 HTML、纯文本、PNG、直接 PDF（自研最小写入器，无打印对话框）与打印
+  （内置页面预览，支持打印机及属性、页面设置、方向、纸张大小、质量、纸盒、颜色、双面、份数、
+  逐份打印、页码范围、打印到文件）；**命令面板**（`Ctrl+K`）可筛选命令、标题与最近文件。
 * **界面语言**：英语、俄语、德语、西班牙语、中文、印地语，可在“设置 → 语言”或 `--lang` 切换
   （`auto` 跟随 Windows）。
 * **编码**：按 BOM（UTF-8/UTF-16LE/BE）、严格 UTF-8、Windows-1251 自动识别；**文件 → 编码 →
@@ -69,7 +70,7 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 （`dotnet list package` 为空）。已移除 `AllowUnsafeBlocks`，P/Invoke 使用 `DllImport`。
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 575 项检查
+pwsh -File build/build.ps1 -Task test      # 581 项检查
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -85,11 +86,8 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
 PolyForm Noncommercial License 1.0.0 — 见 [LICENSE](LICENSE)。
 
-## 1.8.0 新功能
+## 1.9.0 新功能
 
-* **兼容性配置**：`full`（默认）、`commonmark`、`github`、`obsidian`——在设置中选择或使用 `--profile <名称>`（别名 `gfm`、`common-mark`、`cm`、`strict`）。
-* **Mermaid**：原生绘制 `sankey-beta`、`radar-beta`、`treemap-beta`、`kanban`、`packet-beta`、`requirementDiagram`、`architecture-beta`、C4（`C4Context`/`Container`/`Component`/`Dynamic`/`Deployment`）和 `zenuml`；未知类型仍回退为带诊断的源码卡片。
-* **编辑器**：斜杠命令（`/`——标题、列表、可选尺寸的表格、代码、链接、引用）、HTML/CF_HTML 粘贴转为 Markdown（过滤危险链接）、锚点/文件/emoji/TeX 命令自动补全。
-* **DOCX 与自动保存**：`--export docx` 导出与带 ZIP 限制的 OOXML 导入；草稿自动保存与最多 20 个历史快照。
-* **文件搜索**（`Ctrl+Shift+F`）、**链接检查** `--check-links`（离线，退出码 0/1/2）、**可重绑快捷键**（含对话框和重置）。
-* **质量与安全**：模糊测试、soak 与 120 KB 基准；575 项检查，0 条编译警告；修复标题编号、剪贴板重试、gantt 溢出和 pie 的 NaN/Infinity。
+* **打印预览**：`Ctrl+P`、**文件 → 打印…** 与 `--print` 打开 MD Viewer 自己的预览窗口，不再使用会提示“This app doesn't support print preview”的 Windows 11 系统对话框。页面使用与打印相同的分页引擎绘制。
+* **打印设置**：打印机选择与刷新、打印机属性与“添加打印机…”、页面设置、方向、纸张大小、打印质量、纸张来源、颜色模式、双面、份数、逐份打印、页码范围、打印到文件、整页 / 页宽缩放与页码导航。
+* **打印修复**：因块边界提前结束的页面不再把下一页开头的块画到自己的下边距；581 项检查，0 条编译警告。

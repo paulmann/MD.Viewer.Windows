@@ -6,7 +6,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-575 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+581 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -44,7 +44,7 @@ framework dependency.
 | `editor` | 4 | Insert/replace/selection, find hits, caret coordinates |
 | `extras` | 19 | Emphasis corners, reference links, definition lists, typography, line breaks, glossary, images |
 | `glossary hover` | 3 | Term hit-testing on the real document view |
-| `print` | 2 | Pagination terminates and splits a long document |
+| `print` | 8 | Pagination terminates and splits a long document; preview navigation, range validation, page rendering, page-boundary clipping, orientation, paper, colour, duplex, collation, print-to-file and six-language labels |
 | `cf_html` | 4 | CF_HTML header offsets (full and fragment), byte offsets with Cyrillic, escaping |
 | `encodings` | 9 | BOM detection, strict UTF-8, Windows-1251 fallback, forced reload, roundtrip save |
 | `copy` | 4 | Clipboard content for Markdown/HTML/fragment, refusal without a document |
@@ -147,13 +147,16 @@ applying.
 5. `--export html` and open the file in a browser: colours, tables and code cards must match.
 6. `--export pdf` and open the file in a PDF viewer: every page is present and page breaks do not
    cut a code card in half.
-7. `--print` → "Microsoft Print to PDF": page breaks must not cut a code card in half.
+7. `--print` → the built-in preview shows every page, printer choice, page setup, orientation,
+   paper size, quality, tray, colour, duplex, copies, collation, page range and print-to-file;
+   printing to "Microsoft Print to PDF" must not cut a code card in half or repeat content at a
+   page bottom.
 
 ## What is not covered
 
 * No golden-image comparison: bitmap diffs are brittle across Windows versions and DPI settings.
   The UI smoke suite checks geometry and ink, not pixel equality.
-* Printing is verified through `PrintPageEventArgs` on a bitmap, not through a real printer driver.
+* Printing is verified through `PrintPageEventArgs` on a bitmap and the preview window, not through a real printer driver.
 * PDF output is verified structurally (header, catalog, page objects, xref) — not in a specific
   external viewer; CF_HTML is verified by tests, not in Outlook.
 * IME composition and accessibility (screen readers) are not tested.

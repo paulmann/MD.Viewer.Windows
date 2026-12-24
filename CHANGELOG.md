@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-24
+
+### Added
+
+- **Print preview**: `Ctrl+P`, the menu and `--print` open MD Viewer's own themed print preview
+  window instead of the Windows 11 system dialog (which shows “This app doesn't support print
+  preview” for Win32 apps). Pages are rendered by the same `DocumentPrinter` that prints them, with
+  a settings pane carrying printer choice and refresh, printer properties, add-a-printer link, page
+  setup, orientation, paper size, print quality, paper source, colour mode, duplex, copies,
+  collation, page range, print to file, page navigation, whole-page / page-width zoom and direct
+  printing. `--print-preview-shot` captures the window for development.
+
+### Fixed
+
+- Printing no longer paints the first blocks of the next page into the bottom of a page that ended
+  early at a block boundary: the page clip follows the paginated page span.
+- Print preview geometry falls back to A4 (hard margins to 0) when a printer driver throws while
+  reporting its page properties, such as a transient divide-by-zero in `HardMarginX`/`HardMarginY`.
+
+### Changed
+
+- Tests: 575 → 581 checks (print preview pagination, rendering, page-boundary clipping, print
+  settings and six-language labels).
+
 ## [1.8.0] — 2026-12-24
 
 ### Added
