@@ -2249,7 +2249,7 @@ public sealed class MarkdownEditor : Control
 
             if (Clipboard.ContainsData(DataFormats.Html))
             {
-                if (Clipboard.GetData(DataFormats.Html) is string cfHtml && PasteHtml(cfHtml))
+                if (Clipboard.GetDataObject()?.GetData(DataFormats.Html) is string cfHtml && PasteHtml(cfHtml))
                 {
                     return;
                 }

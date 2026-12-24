@@ -13,6 +13,7 @@ public sealed class ReplaceDialog : Form
     private readonly CheckBox _case;
     private readonly CheckBox _word;
     private readonly CheckBox _regex;
+    private SearchOptions _options;
     private readonly Label _status;
 
     public ReplaceDialog(Theme theme, string initialFind, string initialReplace, SearchOptions options, bool canReplace)
@@ -144,6 +145,10 @@ public sealed class ReplaceDialog : Form
         };
 
         Controls.AddRange([findLabel, _find, replaceLabel, _replace, _case, _word, _regex, _status, findNext, replaceOne, replaceAll, close]);
+        _options = options;
+        _case.CheckedChanged += (_, _) => _options = new SearchOptions(_case.Checked, _word.Checked, _regex.Checked);
+        _word.CheckedChanged += (_, _) => _options = new SearchOptions(_case.Checked, _word.Checked, _regex.Checked);
+        _regex.CheckedChanged += (_, _) => _options = new SearchOptions(_case.Checked, _word.Checked, _regex.Checked);
         AcceptButton = findNext;
         CancelButton = close;
         Shown += (_, _) =>
@@ -170,7 +175,7 @@ public sealed class ReplaceDialog : Form
 
     public string Replacement => _replace.Text;
 
-    public SearchOptions Options => new(_case.Checked, _word.Checked, _regex.Checked);
+    public SearchOptions Options => _options;
 
     public void SetStatus(string text) => _status.Text = text;
 
