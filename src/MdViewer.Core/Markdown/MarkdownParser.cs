@@ -102,7 +102,13 @@ public sealed class MarkdownParser
                     counters[level] = 0;
                 }
 
-                heading.Number = string.Join('.', counters.Skip(1).Take(heading.Level).Where((_, i) => i < heading.Level));
+                int first = 1;
+                while (first < heading.Level && counters[first] == 0)
+                {
+                    first++;
+                }
+
+                heading.Number = string.Join('.', counters.Skip(first).Take(heading.Level - first + 1));
             }
 
             outline.Add(new HeadingInfo(heading.Level, heading.Text, heading.Id, heading.Number, blockIndex, heading.LineNumber));

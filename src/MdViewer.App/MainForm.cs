@@ -3300,7 +3300,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Clipboard.SetText(_active!.Text, TextDataFormat.UnicodeText);
+            ClipboardSupport.SetTextWithRetry(_active!.Text);
             Toast(L.T("toast.copiedMarkdown"));
             return true;
         }
@@ -3402,7 +3402,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Clipboard.SetText(PlainTextExporter.ToText(_active!.Document!), TextDataFormat.UnicodeText);
+            ClipboardSupport.SetTextWithRetry(PlainTextExporter.ToText(_active!.Document!));
             Toast(L.T("toast.copied"));
         }
         catch (Exception ex)

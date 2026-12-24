@@ -29,6 +29,10 @@ public static class ClipboardSupport
     public static void SetDocumentHtml(string fullHtml) =>
         Clipboard.SetDataObject(DocumentHtmlDataObject(fullHtml), true, Retries, RetryDelayMs);
 
+    /// <summary>Writes plain UnicodeText, retrying while another process holds the clipboard open.</summary>
+    public static void SetTextWithRetry(string text) =>
+        Clipboard.SetDataObject(text, true, Retries, RetryDelayMs);
+
     public static void SetFragmentHtml(string fragment) =>
         Clipboard.SetDataObject(FragmentHtmlDataObject(fragment), true, Retries, RetryDelayMs);
 }
