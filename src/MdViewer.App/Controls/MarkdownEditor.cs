@@ -2115,6 +2115,14 @@ public sealed class MarkdownEditor : Control
                 }
             }
 
+            if (Clipboard.ContainsData(DataFormats.Html))
+            {
+                if (Clipboard.GetData(DataFormats.Html) is string cfHtml && PasteHtml(cfHtml))
+                {
+                    return;
+                }
+            }
+
             if (!Clipboard.ContainsText())
             {
                 return;
@@ -2126,6 +2134,28 @@ public sealed class MarkdownEditor : Control
         {
             // clipboard unavailable
         }
+    }
+
+    /// <summary>W04: converts a CF_HTML clipboard payload (or plain HTML) to Markdown and inserts it.</summary>
+    public bool PasteHtml(string? cfHtml)
+    {
+        if (IsReadOnly || string.IsNullOrEmpty(cfHtml))
+        {
+            return false;
+        }
+
+        string payload = cfHtml!;
+        string html = CfHtml.TryParse(payload, out _, out string fragment, out _) && fragment.Length > 0
+            ? fragment
+            : payload;
+        string markdown = HtmlToMarkdown.Convert(html);
+        if (markdown.Length == 0)
+        {
+            return false;
+        }
+
+        InsertText(markdown);
+        return true;
     }
 
     protected override void OnDragEnter(DragEventArgs drgevent)

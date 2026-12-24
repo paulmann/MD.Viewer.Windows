@@ -69,6 +69,7 @@ internal static class Program
         MoreDiagramTests.Run();
         ProfileTests.Run();
         SlashCommandTests.Run();
+        HtmlToMarkdownTests.Run();
 
         return Harness.Summarize();
     }
