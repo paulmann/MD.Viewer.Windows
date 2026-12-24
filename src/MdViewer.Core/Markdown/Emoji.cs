@@ -69,6 +69,9 @@ public static class Emoji
 
     public static int Count => Map.Count;
 
+    /// <summary>All emoji names (without colons), e.g. for editor completion.</summary>
+    public static IReadOnlyCollection<string> Names => Map.Keys;
+
     /// <summary>Resolves <paramref name="name"/> (without colons); false for unknown codes.</summary>
     public static bool TryGet(string name, out string value) => Map.TryGetValue(name, out value!);
 

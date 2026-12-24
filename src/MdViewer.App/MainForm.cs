@@ -698,6 +698,7 @@ public sealed class MainForm : Form
         RestoreAutosave(session);
         session.Document = Parse(session.Text, address);
         UpdateStatistics(session);
+        UpdateCompletionContext();
         session.PendingAnchor = anchor;
         _sessions.Add(session);
         _settings.AddRecent(address);
@@ -803,6 +804,45 @@ public sealed class MainForm : Form
     private MarkdownDocument Parse(string text, string? path) =>
         new MarkdownParser().Parse(text, ParseOptions(), path);
 
+    private void UpdateCompletionContext()
+    {
+        if (_active is null)
+        {
+            _editor.CompletionContext = CompletionContext.Empty;
+            return;
+        }
+
+        var anchors = new List<string>();
+        if (_active.Document is not null)
+        {
+            foreach (HeadingInfo heading in _active.Document.Outline)
+            {
+                anchors.Add(heading.Id);
+            }
+        }
+
+        var files = new List<string>();
+        if (_active.Path is { Length: > 0 } path && !MdViewer.Core.Text.DocumentSource.IsWebUrl(path))
+        {
+            try
+            {
+                string? folder = Path.GetDirectoryName(path);
+                if (folder is not null)
+                {
+                    foreach (string file in Directory.EnumerateFiles(folder).Take(200))
+                    {
+                        files.Add(Path.GetFileName(file));
+                    }
+                }
+            }
+            catch
+            {
+                // completion files are best effort
+            }
+        }
+
+        _editor.CompletionContext = new CompletionContext { Anchors = anchors, Files = files };
+    }
     private void ActivateSession(int index)
     {
         if (index < 0 || index >= _sessions.Count)
@@ -820,6 +860,7 @@ public sealed class MainForm : Form
         }
 
         _active = _sessions[index];
+        UpdateCompletionContext();
         _tabs.SelectedIndex = index;
         _tabs.Invalidate();
 

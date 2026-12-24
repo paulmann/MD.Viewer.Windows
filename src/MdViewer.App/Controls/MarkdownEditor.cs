@@ -87,6 +87,86 @@ public sealed class MarkdownEditor : Control
     private int _slashStart;
     private int _slashIndex;
     private List<SlashCommand> _slashItems = [];
+    private bool _completionOpen;
+    private int _completionStart;
+    private int _completionIndex;
+    private List<CompletionItem> _completionItems = [];
+
+    /// <summary>W13: completion sources (anchors, files) supplied by the host window.</summary>
+    public CompletionContext CompletionContext { get; set; } = CompletionContext.Empty;
+
+    public bool CompletionOpen => _completionOpen;
+
+    public IReadOnlyList<CompletionItem> CompletionItems => _completionItems;
+
+    public int CompletionIndex => _completionIndex;
+
+    public void CompletionMove(int delta)
+    {
+        if (!_completionOpen || _completionItems.Count == 0)
+        {
+            return;
+        }
+
+        _completionIndex = ((_completionIndex + delta) % _completionItems.Count + _completionItems.Count) % _completionItems.Count;
+        Invalidate();
+    }
+
+    public void CompletionCancel()
+    {
+        if (!_completionOpen)
+        {
+            return;
+        }
+
+        _completionOpen = false;
+        _completionItems = [];
+        _completionIndex = 0;
+        Invalidate();
+    }
+
+    public bool CompletionAccept()
+    {
+        if (!_completionOpen || _completionItems.Count == 0 || IsReadOnly)
+        {
+            return false;
+        }
+
+        CompletionItem item = _completionItems[Math.Clamp(_completionIndex, 0, _completionItems.Count - 1)];
+        int start = Math.Clamp(_completionStart, 0, _text.Length);
+        int length = Math.Clamp(_caret - start, 0, _text.Length - start);
+        _completionOpen = false;
+        _completionItems = [];
+        _completionIndex = 0;
+        ApplyEdit(start, length, item.Insert, start + item.Insert.Length, start + item.Insert.Length);
+        return true;
+    }
+
+    private void UpdateCompletion()
+    {
+        if (IsReadOnly || _slashOpen)
+        {
+            _completionOpen = false;
+            _completionItems = [];
+            return;
+        }
+
+        CompletionState? state = EditorCompletion.GetState(_text, _caret, CompletionContext);
+        if (state is null || state.Items.Count == 0)
+        {
+            _completionOpen = false;
+            _completionItems = [];
+            _completionIndex = 0;
+            Invalidate();
+            return;
+        }
+
+        _completionOpen = true;
+        _completionStart = state.Start;
+        _completionItems = [.. state.Items];
+        _completionIndex = 0;
+        Invalidate();
+    }
 
     public MarkdownEditor()
     {
@@ -638,23 +718,40 @@ public sealed class MarkdownEditor : Control
         }
 
         PaintSlashMenu(g);
+        PaintCompletion(g);
         PaintScrollbar(g);
     }
 
-    private void PaintSlashMenu(Graphics g)
+    private void PaintCompletion(Graphics g)
     {
-        if (!_slashOpen || _slashItems.Count == 0)
+        if (!_completionOpen || _completionItems.Count == 0)
+        {
+            return;
+        }
+
+        var labels = new List<string>(_completionItems.Count);
+        foreach (CompletionItem item in _completionItems)
+        {
+            labels.Add(item.Label);
+        }
+
+        PaintPopup(g, labels, _completionIndex);
+    }
+
+    private void PaintPopup(Graphics g, IReadOnlyList<string> labels, int selected)
+    {
+        if (labels.Count == 0)
         {
             return;
         }
 
         Font font = MonoFont;
         float itemHeight = MathF.Max(20f, LineHeight);
-        float width = 240f;
+        float width = 260f;
         float x = MathF.Min(TextLeft + 28f, MathF.Max(4f, ClientSize.Width - width - 6f));
         int caretLine = Math.Clamp(LineOf(_caret), 0, Math.Max(0, _lines.Count - 1));
         float y = LineTop(caretLine) + LineHeight;
-        float height = itemHeight * _slashItems.Count + 8f;
+        float height = itemHeight * labels.Count + 8f;
         if (y + height > ClientSize.Height - 8f)
         {
             y = MathF.Max(4f, LineTop(caretLine) - height);
@@ -671,20 +768,35 @@ public sealed class MarkdownEditor : Control
             g.DrawRectangle(border, box.X, box.Y, box.Width, box.Height);
         }
 
-        for (int i = 0; i < _slashItems.Count; i++)
+        for (int i = 0; i < labels.Count; i++)
         {
             var item = new RectangleF(box.X + 3f, box.Y + 4f + i * itemHeight, box.Width - 6f, itemHeight);
-            if (i == _slashIndex)
+            if (i == selected)
             {
-                using var selected = new SolidBrush(_theme.Colors.AccentSoft);
-                g.FillRectangle(selected, item);
+                using var sel = new SolidBrush(_theme.Colors.AccentSoft);
+                g.FillRectangle(sel, item);
             }
 
             using var text = new SolidBrush(_theme.Colors.Text);
-            g.DrawString(L.T(_slashItems[i].LabelKey), font, text, item.X + 4f, item.Y + 1f);
+            g.DrawString(labels[i], font, text, item.X + 4f, item.Y + 1f);
         }
     }
 
+    private void PaintSlashMenu(Graphics g)
+    {
+        if (!_slashOpen || _slashItems.Count == 0)
+        {
+            return;
+        }
+
+        var labels = new List<string>(_slashItems.Count);
+        foreach (SlashCommand command in _slashItems)
+        {
+            labels.Add(L.T(command.LabelKey));
+        }
+
+        PaintPopup(g, labels, _slashIndex);
+    }
     private readonly List<(string Text, float X, Brush Brush)> _runPool = [];
 
     private List<(string Text, float X, Brush Brush)> BuildLineRuns(VisualLine line, string content, float y, float lineHeight)
@@ -854,11 +966,13 @@ public sealed class MarkdownEditor : Control
         if (TryAutoPair(c))
         {
             UpdateSlashMenu();
+            UpdateCompletion();
             return true;
         }
 
         InsertText(c.ToString());
         UpdateSlashMenu();
+        UpdateCompletion();
         return true;
     }
 
@@ -866,6 +980,29 @@ public sealed class MarkdownEditor : Control
     {
         bool ctrl = e.Control;
         bool shift = e.Shift;
+
+        if (_completionOpen)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Up:
+                    CompletionMove(-1);
+                    e.Handled = true;
+                    return;
+                case Keys.Down:
+                    CompletionMove(1);
+                    e.Handled = true;
+                    return;
+                case Keys.Enter or Keys.Tab:
+                    CompletionAccept();
+                    e.Handled = true;
+                    return;
+                case Keys.Escape:
+                    CompletionCancel();
+                    e.Handled = true;
+                    return;
+            }
+        }
 
         if (_slashOpen)
         {
@@ -2546,7 +2683,5 @@ public sealed class MarkdownEditor : Control
         public float Max;
     }
 }
-
-
 
 

@@ -286,6 +286,9 @@ public static class MathSymbols
     /// <summary>Accents that draw a rule instead of a glyph (TeX's \overline, \underline).</summary>
     public static bool IsRuleAccent(string command) => command is "overline" or "underline" or "bar";
 
+    /// <summary>W13: all known TeX command names for editor completion.</summary>
+    public static IReadOnlyCollection<string> CommandNames => [.. Table.Keys, .. Accents.Keys];
+
     public static bool TryGet(string command, out string text, out MathAtomKind kind)
     {
         if (Table.TryGetValue(command, out (string Text, MathAtomKind Kind) entry))
