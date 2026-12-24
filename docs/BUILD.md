@@ -18,7 +18,7 @@ C# 15 ships with the .NET 11 SDK; the three features used here (union types, `cl
 
 ```powershell
 pwsh -File build/build.ps1 -Task build      # compile
-pwsh -File build/build.ps1 -Task test       # compile + all checks (460)
+pwsh -File build/build.ps1 -Task test       # compile + all checks (545)
 pwsh -File build/build.ps1 -Task publish    # self-contained single-file exe + checksums
 pwsh -File build/build.ps1 -Task checksum   # SHA-256 of existing artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task installer  # Inno Setup package + checksums
