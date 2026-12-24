@@ -70,6 +70,9 @@ public sealed class AppSettings
     /// <summary>Markdown compatibility profile: full, commonmark, github or obsidian.</summary>
     public string MarkdownProfile { get; set; } = "full";
 
+    /// <summary>W15: persisted key map JSON (empty = defaults).</summary>
+    public string KeyBindingsJson { get; set; } = string.Empty;
+
     /// <summary>Draft autosave interval in seconds (5..300, default 15).</summary>
     public int AutosaveSeconds { get; set; } = 15;
 
@@ -244,6 +247,7 @@ public sealed class AppSettings
         Language = "auto";
         MarkdownProfile = "full";
         AutosaveSeconds = 15;
+        KeyBindingsJson = string.Empty;
         Mode = "render";
         Zoom = 1f;
         WidthMode = "full";

@@ -79,6 +79,7 @@ internal static class Program
         LinkCheckerTests.Run();
         AutocompleteTests.Run();
         FuzzTests.Run();
+        KeyMapTests.Run();
 
         return Harness.Summarize();
     }

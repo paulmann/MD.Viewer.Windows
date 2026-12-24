@@ -74,6 +74,9 @@ public sealed class MainForm : Form
     private Session? _pendingReload;
     private readonly string? _profileOverride;
     private readonly AutosaveStore _autosave = new();
+    private KeyMap _keyMap = new();
+
+    public KeyMap KeyMap => _keyMap;
     private readonly System.Windows.Forms.Timer _autosaveTimer;
     private bool _autosaveRestored;
 
@@ -268,6 +271,7 @@ public sealed class MainForm : Form
 
         _status = new StatusBarView { Dock = DockStyle.None };
 
+        _keyMap = KeyMap.FromJson(settings.KeyBindingsJson);
         _autosaveTimer = new System.Windows.Forms.Timer { Interval = Math.Clamp(settings.AutosaveSeconds, 5, 300) * 1000 };
         _autosaveTimer.Tick += (_, _) => AutosaveNow();
         _autosaveTimer.Start();
@@ -2213,6 +2217,54 @@ public sealed class MainForm : Form
 
     // --------------------------------------------------------- find & replace
 
+    /// <summary>W15: executes a key-map command by id; unknown ids are ignored.</summary>
+    public bool ExecuteCommand(string commandId)
+    {
+        switch (commandId)
+        {
+            case "open":
+                OpenFileDialog();
+                return true;
+            case "save":
+                SaveActive(false);
+                return true;
+            case "find":
+                ShowFind();
+                return true;
+            case "replace":
+                ShowReplace();
+                return true;
+            case "findInFiles":
+                ShowFindInFiles();
+                return true;
+            case "commandPalette":
+                ShowCommandPalette();
+                return true;
+            case "print":
+                PrintDocument();
+                return true;
+            case "reload":
+                ReloadActive();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void ShowKeyBindings()
+    {
+        using var dialog = new KeyBindingsDialog(_keyMap, _theme);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.ResultMap is null)
+        {
+            return;
+        }
+
+        _keyMap = dialog.ResultMap;
+        _settings.KeyBindingsJson = _keyMap.ToJson();
+        _settings.Save();
+        Toast(L.T("keys.saved"));
+    }
+
     private void ShowFindInFiles()
     {
         string? folder = _active?.Path is { Length: > 0 } path && !MdViewer.Core.Text.DocumentSource.IsWebUrl(path)
@@ -2751,6 +2803,7 @@ public sealed class MainForm : Form
         AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
         AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc);
         AddTo(edit, L.T("menu.findInFiles"), ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F, true);
+        AddTo(edit, L.T("menu.keyBindings"), ShowKeyBindings, Keys.None, true);
 
         bool editorReady = _mode == ViewMode.Editor && hasDoc;
         var format = new ToolStripMenuItem(L.T("menu.format")) { Enabled = editorReady };
@@ -4060,6 +4113,11 @@ public sealed class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (_keyMap.Resolve(keyData, out string mappedCommand) && ExecuteCommand(mappedCommand))
+        {
+            return true;
+        }
+
         switch (keyData)
         {
             case Keys.Control | Keys.O:
