@@ -150,5 +150,51 @@ internal static class BIntegrationTests
             Harness.True(layout is not null, "layout produced");
             Harness.True(handlesEnd - handlesStart < 80, $"GDI handles grew by {handlesEnd - handlesStart}");
         });
+
+        Harness.Test("profile aliases and unknown profile diagnostics", () =>
+        {
+            Harness.Equal("github", MarkdownProfiles.Normalize("gfm"), "gfm alias");
+            Harness.Equal("commonmark", MarkdownProfiles.Normalize(" CommonMark "), "trimmed alias");
+            Harness.True(MarkdownProfiles.IsKnown("gfm"), "alias known");
+            Harness.False(MarkdownProfiles.IsKnown("unknown"), "unknown not known");
+            Harness.False(MarkdownProfiles.TryGet("nonexistent", out _, out string? error), "unknown rejected");
+            Harness.Contains(error ?? "", "unknown profile", "reason");
+            Harness.True(MarkdownProfiles.TryGet("", out MarkdownOptions fallback, out _), "empty accepted");
+            Harness.True(fallback.Tables, "empty is full");
+            Harness.True(MarkdownProfiles.TryGet("obsidian", out MarkdownOptions obsidian, out _) && obsidian.Math, "known resolved");
+        });
+
+        Harness.Test("resolver combines profile with user switches", () =>
+        {
+            MarkdownOptions common = MarkdownProfiles.Resolve("commonmark", lineBreaks: true, smartPunctuation: true, headingNumbering: true);
+            Harness.False(common.DoubleLineBreaks, "profile keeps newline rule");
+            Harness.False(common.SmartPunctuation, "profile keeps typography rule");
+            Harness.True(common.HeadingNumbering, "explicit numbering still applies");
+            MarkdownOptions full = MarkdownProfiles.Resolve("full", lineBreaks: false, smartPunctuation: true, headingNumbering: false);
+            Harness.False(full.DoubleLineBreaks, "user switch in full");
+            Harness.True(full.SmartPunctuation, "user smart punctuation in full");
+        });
+
+        Harness.Test("saved profile survives settings round-trip and reset", () =>
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "mdview-profile-" + Guid.NewGuid().ToString("N"));
+            string? previous = AppSettings.DirectoryOverride;
+            AppSettings.DirectoryOverride = dir;
+            try
+            {
+                AppSettings settings = AppSettings.Load();
+                Harness.Equal("full", settings.MarkdownProfile, "default profile");
+                settings.MarkdownProfile = "obsidian";
+                settings.Save();
+                Harness.Equal("obsidian", AppSettings.Load().MarkdownProfile, "reloaded");
+                settings.Reset();
+                Harness.Equal("full", settings.MarkdownProfile, "reset");
+            }
+            finally
+            {
+                AppSettings.DirectoryOverride = previous;
+                try { Directory.Delete(dir, recursive: true); } catch { }
+            }
+        });
     }
 }

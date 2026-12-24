@@ -13,11 +13,59 @@ public static class MarkdownProfiles
     public static string Normalize(string? name)
     {
         string value = (name ?? string.Empty).Trim().ToLowerInvariant();
-        return Names.Contains(value) ? value : Full;
+        return value switch
+        {
+            "commonmark" or "common-mark" or "cm" or "strict" => CommonMark,
+            "github" or "gfm" or "github-flavored" or "githubflavored" => GitHub,
+            "obsidian" => Obsidian,
+            _ => Full,
+        };
     }
 
-    public static bool IsKnown(string? name) =>
-        !string.IsNullOrWhiteSpace(name) && Names.Contains(name.Trim().ToLowerInvariant());
+    public static bool IsKnown(string? name)
+    {
+        string value = (name ?? string.Empty).Trim().ToLowerInvariant();
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        return value is "full" or "commonmark" or "common-mark" or "cm" or "strict"
+            or "github" or "gfm" or "github-flavored" or "githubflavored"
+            or "obsidian";
+    }
+
+    /// <summary>Resolves a profile name; an empty name means full, an unknown one is refused with a reason.</summary>
+    public static bool TryGet(string? name, out MarkdownOptions options, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            options = For(Full);
+            return true;
+        }
+
+        if (IsKnown(name))
+        {
+            options = For(name);
+            return true;
+        }
+
+        options = For(Full);
+        error = $"unknown profile '{name}' (full | commonmark | github | obsidian)";
+        return false;
+    }
+
+    /// <summary>Combines a profile with the reader switches that live in AppSettings.</summary>
+    public static MarkdownOptions Resolve(string? profile, bool lineBreaks, bool smartPunctuation, bool headingNumbering)
+    {
+        MarkdownOptions options = For(profile);
+        bool full = Normalize(profile) == Full;
+        return options.With(
+            doubleLineBreaks: full ? lineBreaks : null,
+            smartPunctuation: full ? smartPunctuation : null,
+            headingNumbering: full ? headingNumbering : (headingNumbering || options.HeadingNumbering));
+    }
 
     public static MarkdownOptions For(string? name)
     {

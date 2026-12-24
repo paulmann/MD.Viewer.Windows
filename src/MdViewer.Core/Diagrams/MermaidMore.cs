@@ -8,6 +8,8 @@ namespace MdViewer.Core.Diagrams;
 
 public sealed class SankeyDiagram : MermaidDiagram
 {
+    public string? Title { get; set; }
+
     public List<string> Nodes { get; } = [];
 
     public List<SankeyLink> Links { get; } = [];
@@ -47,9 +49,13 @@ public sealed class KanbanColumn(string title)
 
 public sealed class PacketDiagram : MermaidDiagram
 {
+    public const int MaxBits = 4096;
+
     public string? Title { get; set; }
 
     public List<PacketField> Fields { get; } = [];
+
+    public int Bits => Fields.Count == 0 ? 0 : Fields.Max(f => f.End) + 1;
 }
 
 public sealed record PacketField(int Start, int End, string Label)
@@ -60,7 +66,11 @@ public sealed record PacketField(int Start, int End, string Label)
 public sealed class RequirementDiagram : MermaidDiagram
 {
     public List<RequirementItem> Items { get; } = [];
+
+    public List<RequirementEdge> Edges { get; } = [];
 }
+
+public sealed record RequirementEdge(string From, string To, string Label);
 
 public sealed class RequirementItem(string name)
 {
@@ -81,10 +91,14 @@ public sealed class ArchitectureDiagram : MermaidDiagram
 {
     public List<ArchService> Services { get; } = [];
 
+    public List<ArchGroup> Groups { get; } = [];
+
     public List<ArchEdge> Edges { get; } = [];
 }
 
-public sealed record ArchService(string Id, string Label);
+public sealed record ArchGroup(string Id, string Title);
+
+public sealed record ArchService(string Id, string Label, string? Group = null);
 
 public sealed record ArchEdge(string From, string To, string Label);
 
@@ -99,7 +113,7 @@ public sealed class C4Diagram : MermaidDiagram
 
 public sealed record C4Node(string Kind, string Alias, string Label, string Description);
 
-public sealed record C4Edge(string From, string To, string Label);
+public sealed record C4Edge(string From, string To, string Label, bool Dashed = false);
 
 public sealed class ZenUmlDiagram : MermaidDiagram
 {
@@ -110,51 +124,105 @@ public sealed class ZenUmlDiagram : MermaidDiagram
     public List<ZenUmlStep> Steps { get; } = [];
 }
 
-public sealed record ZenUmlStep(string From, string To, string Text);
+public sealed record ZenUmlStep(string From, string To, string Text, bool Reply = false);
 
 public static class MermaidMore
 {
     private static readonly Regex PacketRange = new(@"^\s*(\d+)\s*(?:-\s*(\d+))?\s*:\s*(.+)$", RegexOptions.Compiled);
     private static readonly Regex ArrowCall = new(@"^\s*(\w+)\s*\(([^)]*)\)\s*$", RegexOptions.Compiled);
+    private static readonly Regex RequirementRelation = new(@"^\s*(\S+)\s*-\s*([\w ]+?)\s*->\s*(\S+)\s*$", RegexOptions.Compiled);
 
     public static bool TryParse(string keyword, string source, out MermaidDiagram? diagram, out string? error)
     {
         diagram = null;
         error = null;
-        string[] lines = source.Replace("\r\n", "\n").Split('\n');
+        if (!HeaderMatches(keyword, source))
+        {
+            error = $"foreign diagram header for '{keyword}'";
+            return false;
+        }
 
+        string[] lines = source.Replace("\r\n", "\n").Split('\n');
+        MermaidDiagram? parsed;
+        bool ok;
         switch (keyword)
         {
             case "sankey-beta" or "sankey":
-                diagram = ParseSankey(lines);
-                return true;
+                ok = ParseSankey(lines, out SankeyDiagram? sankey, out error);
+                parsed = sankey;
+                break;
             case "radar-beta" or "radar":
-                diagram = ParseRadar(lines);
-                return true;
+                ok = ParseRadar(lines, out RadarDiagram? radar, out error);
+                parsed = radar;
+                break;
             case "treemap-beta" or "treemap":
-                diagram = ParseTreemap(lines);
-                return true;
+                ok = ParseTreemap(lines, out TreemapDiagram? treemap, out error);
+                parsed = treemap;
+                break;
             case "kanban":
-                diagram = ParseKanban(lines);
-                return true;
+                ok = ParseKanban(lines, out KanbanDiagram? kanban, out error);
+                parsed = kanban;
+                break;
             case "packet-beta" or "packet":
-                diagram = ParsePacket(lines);
-                return true;
+                ok = ParsePacket(lines, out PacketDiagram? packet, out error);
+                parsed = packet;
+                break;
             case "requirementdiagram" or "requirement":
-                diagram = ParseRequirement(lines);
-                return true;
+                ok = ParseRequirement(lines, out RequirementDiagram? requirement, out error);
+                parsed = requirement;
+                break;
             case "architecture-beta" or "architecture":
-                diagram = ParseArchitecture(lines);
-                return true;
+                ok = ParseArchitecture(lines, out ArchitectureDiagram? architecture, out error);
+                parsed = architecture;
+                break;
             case "c4context" or "c4container" or "c4component" or "c4dynamic" or "c4deployment" or "c4":
-                diagram = ParseC4(lines);
-                return true;
+                ok = ParseC4(lines, out C4Diagram? c4, out error);
+                parsed = c4;
+                break;
             case "zenuml":
-                diagram = ParseZenUml(lines);
-                return true;
+                ok = ParseZenUml(lines, out ZenUmlDiagram? zen, out error);
+                parsed = zen;
+                break;
+            default:
+                error = $"unknown diagram type: {keyword}";
+                return false;
         }
 
-        error = $"unknown diagram type: {keyword}";
+        if (ok)
+        {
+            diagram = parsed;
+        }
+
+        return ok;
+    }
+
+    private static bool HeaderMatches(string keyword, string source)
+    {
+        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string header = line.Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant();
+            return keyword switch
+            {
+                "sankey-beta" or "sankey" => header is "sankey-beta" or "sankey",
+                "radar-beta" or "radar" => header is "radar-beta" or "radar",
+                "treemap-beta" or "treemap" => header is "treemap-beta" or "treemap",
+                "kanban" => header == "kanban",
+                "packet-beta" or "packet" => header is "packet-beta" or "packet",
+                "requirementdiagram" or "requirement" => header is "requirementdiagram" or "requirement",
+                "architecture-beta" or "architecture" => header is "architecture-beta" or "architecture",
+                "c4context" or "c4container" or "c4component" or "c4dynamic" or "c4deployment" or "c4"
+                    => header is "c4context" or "c4container" or "c4component" or "c4dynamic" or "c4deployment" or "c4",
+                "zenuml" => header == "zenuml",
+                _ => false,
+            };
+        }
+
         return false;
     }
 
@@ -192,14 +260,22 @@ public static class MermaidMore
 
     // ------------------------------------------------------------------ sankey
 
-    private static SankeyDiagram ParseSankey(string[] lines)
+    private static bool ParseSankey(string[] lines, out SankeyDiagram? diagram, out string? error)
     {
-        var diagram = new SankeyDiagram();
+        var result = new SankeyDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
             {
+                continue;
+            }
+
+            if (line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Title = Unquote(line[5..]);
                 continue;
             }
 
@@ -216,24 +292,36 @@ public static class MermaidMore
                 continue;
             }
 
-            if (!double.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value < 0)
+            if (!double.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || !double.IsFinite(value)
+                || value < 0)
             {
-                value = 0;
+                error = $"bad value for '{from}' -> '{to}': {parts[2].Trim()}";
+                return false;
             }
 
-            if (!diagram.Nodes.Contains(from)) diagram.Nodes.Add(from);
-            if (!diagram.Nodes.Contains(to)) diagram.Nodes.Add(to);
-            diagram.Links.Add(new SankeyLink(from, to, value));
+            if (!result.Nodes.Contains(from)) result.Nodes.Add(from);
+            if (!result.Nodes.Contains(to)) result.Nodes.Add(to);
+            result.Links.Add(new SankeyLink(from, to, value));
         }
 
-        return diagram;
+        if (result.Links.Count == 0)
+        {
+            error = "no links";
+            return false;
+        }
+
+        diagram = result;
+        return true;
     }
 
     // ------------------------------------------------------------------- radar
 
-    private static RadarDiagram ParseRadar(string[] lines)
+    private static bool ParseRadar(string[] lines, out RadarDiagram? diagram, out string? error)
     {
-        var diagram = new RadarDiagram();
+        var result = new RadarDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -244,22 +332,20 @@ public static class MermaidMore
 
             if (line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
             {
-                diagram.Title = Unquote(line[5..]);
+                result.Title = Unquote(line[5..]);
                 continue;
             }
 
             if (line.StartsWith("axis", StringComparison.OrdinalIgnoreCase))
             {
                 string rest = line[4..].Trim();
-                int bracket = rest.IndexOf('[');
-                if (bracket >= 0 && rest.EndsWith(']'))
+                foreach (string part in rest.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    diagram.Axes.Add(Unquote(rest[(bracket + 1)..^1]));
-                }
-                else
-                {
-                    string label = Unquote(rest);
-                    if (label.Length > 0) diagram.Axes.Add(label);
+                    int bracket = part.IndexOf('[');
+                    string label = bracket >= 0 && part.EndsWith(']')
+                        ? Unquote(part[(bracket + 1)..^1])
+                        : Unquote(part);
+                    if (label.Length > 0) result.Axes.Add(label);
                 }
 
                 continue;
@@ -286,7 +372,7 @@ public static class MermaidMore
                         }
                     }
 
-                    diagram.Series.Add(new RadarSeries(name.Length > 0 ? name : $"series-{diagram.Series.Count + 1}", values));
+                    result.Series.Add(new RadarSeries(name.Length > 0 ? name : $"series-{result.Series.Count + 1}", values));
                 }
 
                 continue;
@@ -307,19 +393,28 @@ public static class MermaidMore
 
                 if (values.Count > 0)
                 {
-                    diagram.Series.Add(new RadarSeries(Unquote(line[..colon]), values));
+                    result.Series.Add(new RadarSeries(Unquote(line[..colon]), values));
                 }
             }
         }
 
-        return diagram;
+        if (result.Axes.Count < 3)
+        {
+            error = $"radar needs at least 3 axes (found {result.Axes.Count})";
+            return false;
+        }
+
+        diagram = result;
+        return true;
     }
 
     // ----------------------------------------------------------------- treemap
 
-    private static TreemapDiagram ParseTreemap(string[] lines)
+    private static bool ParseTreemap(string[] lines, out TreemapDiagram? diagram, out string? error)
     {
-        var diagram = new TreemapDiagram();
+        var result = new TreemapDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -340,58 +435,74 @@ public static class MermaidMore
                 continue;
             }
 
-            if (!double.TryParse(line[(colon + 1)..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value <= 0)
-            {
-                value = 1;
-            }
-
-            diagram.Items.Add(new TreemapItem(label, value));
-        }
-
-        return diagram;
-    }
-
-    // ------------------------------------------------------------------ kanban
-
-    private static KanbanDiagram ParseKanban(string[] lines)
-    {
-        var diagram = new KanbanDiagram();
-        KanbanColumn? current = null;
-        foreach (string raw in Body(lines))
-        {
-            if (raw.Trim().Length == 0 || raw.Trim().StartsWith("%%", StringComparison.Ordinal))
+            if (!double.TryParse(line[(colon + 1)..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || !double.IsFinite(value)
+                || value <= 0)
             {
                 continue;
             }
 
-            bool indented = raw.Length > 0 && (raw[0] == ' ' || raw[0] == '\t');
-            string line = raw.Trim();
+            result.Items.Add(new TreemapItem(label, value));
+        }
 
-            if (!indented)
+        diagram = result;
+        return true;
+    }
+
+    // ------------------------------------------------------------------ kanban
+
+    private static bool ParseKanban(string[] lines, out KanbanDiagram? diagram, out string? error)
+    {
+        var result = new KanbanDiagram();
+        diagram = null;
+        error = null;
+        int columnIndent = -1;
+        KanbanColumn? current = null;
+        foreach (string raw in Body(lines))
+        {
+            string trimmed = raw.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith("%%", StringComparison.Ordinal))
             {
-                string title = line;
-                int bracket = line.IndexOf('[');
-                if (bracket >= 0 && line.EndsWith(']'))
+                continue;
+            }
+
+            int indent = 0;
+            while (indent < raw.Length && (raw[indent] == ' ' || raw[indent] == '\t'))
+            {
+                indent++;
+            }
+
+            if (columnIndent < 0)
+            {
+                columnIndent = indent;
+            }
+
+            if (indent <= columnIndent)
+            {
+                columnIndent = Math.Min(columnIndent, indent);
+                string title = trimmed;
+                int bracket = trimmed.IndexOf('[');
+                if (bracket >= 0 && trimmed.EndsWith(']'))
                 {
-                    title = line[(bracket + 1)..^1];
+                    title = trimmed[(bracket + 1)..^1];
                 }
 
                 current = new KanbanColumn(Unquote(title));
-                diagram.Columns.Add(current);
+                result.Columns.Add(current);
                 continue;
             }
 
             if (current is null)
             {
                 current = new KanbanColumn("Todo");
-                diagram.Columns.Add(current);
+                result.Columns.Add(current);
             }
 
-            string card = line;
-            int open = line.IndexOf('[');
-            if (open >= 0 && line.EndsWith(']'))
+            string card = trimmed;
+            int open = trimmed.IndexOf('[');
+            if (open >= 0 && trimmed.EndsWith(']'))
             {
-                card = line[(open + 1)..^1];
+                card = trimmed[(open + 1)..^1];
             }
 
             card = Unquote(card);
@@ -401,14 +512,17 @@ public static class MermaidMore
             }
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     // ------------------------------------------------------------------ packet
 
-    private static PacketDiagram ParsePacket(string[] lines)
+    private static bool ParsePacket(string[] lines, out PacketDiagram? diagram, out string? error)
     {
-        var diagram = new PacketDiagram();
+        var result = new PacketDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -419,7 +533,7 @@ public static class MermaidMore
 
             if (line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
             {
-                diagram.Title = Unquote(line[5..]);
+                result.Title = Unquote(line[5..]);
                 continue;
             }
 
@@ -429,28 +543,38 @@ public static class MermaidMore
                 continue;
             }
 
-            int start = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-            int end = match.Groups[2].Success
-                ? int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)
-                : start;
-            if (end < start)
+            if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int start))
             {
-                (start, end) = (end, start);
+                continue;
             }
 
-            diagram.Fields.Add(new PacketField(start, end, Unquote(match.Groups[3].Value)));
+            int end = start;
+            if (match.Groups[2].Success
+                && !int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out end))
+            {
+                continue;
+            }
+
+            if (start < 0 || end < start || end >= PacketDiagram.MaxBits)
+            {
+                continue;
+            }
+
+            result.Fields.Add(new PacketField(start, end, Unquote(match.Groups[3].Value)));
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     // ------------------------------------------------------------- requirement
 
-    private static RequirementDiagram ParseRequirement(string[] lines)
+    private static bool ParseRequirement(string[] lines, out RequirementDiagram? diagram, out string? error)
     {
-        var diagram = new RequirementDiagram();
+        var result = new RequirementDiagram();
+        diagram = null;
+        error = null;
         RequirementItem? current = null;
-        string pendingKind = "requirement";
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -465,9 +589,9 @@ public static class MermaidMore
                 int space = head.IndexOf(' ');
                 if (space > 0)
                 {
-                    pendingKind = head[..space].ToLowerInvariant();
-                    current = new RequirementItem(Unquote(head[(space + 1)..])) { Kind = pendingKind };
-                    diagram.Items.Add(current);
+                    string kind = head[..space].ToLowerInvariant();
+                    current = new RequirementItem(Unquote(head[(space + 1)..])) { Kind = kind };
+                    result.Items.Add(current);
                 }
 
                 continue;
@@ -476,6 +600,16 @@ public static class MermaidMore
             if (line == "}")
             {
                 current = null;
+                continue;
+            }
+
+            Match relation = RequirementRelation.Match(line);
+            if (relation.Success)
+            {
+                result.Edges.Add(new RequirementEdge(
+                    relation.Groups[1].Value,
+                    relation.Groups[3].Value,
+                    relation.Groups[2].Value));
                 continue;
             }
 
@@ -510,14 +644,17 @@ public static class MermaidMore
             }
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     // ------------------------------------------------------------ architecture
 
-    private static ArchitectureDiagram ParseArchitecture(string[] lines)
+    private static bool ParseArchitecture(string[] lines, out ArchitectureDiagram? diagram, out string? error)
     {
-        var diagram = new ArchitectureDiagram();
+        var result = new ArchitectureDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -533,30 +670,51 @@ public static class MermaidMore
                 string to = CleanEdgeEndpoint(ends[1]);
                 if (from.Length > 0 && to.Length > 0)
                 {
-                    diagram.Edges.Add(new ArchEdge(from, to, string.Empty));
+                    result.Edges.Add(new ArchEdge(from, to, string.Empty));
                 }
 
                 continue;
             }
 
-            if (line.StartsWith("service", StringComparison.OrdinalIgnoreCase) || line.StartsWith("group", StringComparison.OrdinalIgnoreCase))
+            bool isGroup = line.StartsWith("group", StringComparison.OrdinalIgnoreCase);
+            bool isService = line.StartsWith("service", StringComparison.OrdinalIgnoreCase);
+            if (!isGroup && !isService)
             {
-                int bracket = line.IndexOf('[');
-                if (bracket < 0 || !line.EndsWith(']'))
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                string head = line[..bracket].Trim();
-                string[] tokens = head.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                string id = tokens.Length > 1 ? tokens[1] : $"node{diagram.Services.Count + 1}";
-                int paren = id.IndexOf('(');
-                if (paren > 0) id = id[..paren];
-                diagram.Services.Add(new ArchService(id, Unquote(line[(bracket + 1)..^1])));
+            int bracket = line.IndexOf('[');
+            int close = bracket >= 0 ? line.IndexOf(']', bracket) : -1;
+            if (bracket < 0 || close < 0)
+            {
+                continue;
+            }
+
+            string label = Unquote(line[(bracket + 1)..close]);
+            string tail = line[(close + 1)..].Trim();
+            string? group = null;
+            if (tail.StartsWith("in ", StringComparison.OrdinalIgnoreCase))
+            {
+                group = tail[3..].Trim();
+            }
+
+            string head = line[..bracket].Trim();
+            string[] tokens = head.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            string id = tokens.Length > 1 ? tokens[1] : $"node{result.Services.Count + 1}";
+            int paren = id.IndexOf('(');
+            if (paren > 0) id = id[..paren];
+            if (isGroup)
+            {
+                result.Groups.Add(new ArchGroup(id, label));
+            }
+            else
+            {
+                result.Services.Add(new ArchService(id, label, group));
             }
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     private static string CleanEdgeEndpoint(string value)
@@ -565,14 +723,32 @@ public static class MermaidMore
         if (text.StartsWith("--", StringComparison.Ordinal)) text = text[2..];
         int end = text.IndexOf("--", StringComparison.Ordinal);
         if (end >= 0) text = text[..end];
+        text = text.Trim();
+        int colon = text.IndexOf(':');
+        if (colon > 0)
+        {
+            string left = text[..colon];
+            string right = text[(colon + 1)..];
+            if (right.Length is > 0 and <= 2 && right.All(char.IsLetter))
+            {
+                text = left;
+            }
+            else if (left.Length is > 0 and <= 2 && left.All(char.IsLetter))
+            {
+                text = right;
+            }
+        }
+
         return text.Trim();
     }
 
     // --------------------------------------------------------------------- C4
 
-    private static C4Diagram ParseC4(string[] lines)
+    private static bool ParseC4(string[] lines, out C4Diagram? diagram, out string? error)
     {
-        var diagram = new C4Diagram();
+        var result = new C4Diagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -583,7 +759,7 @@ public static class MermaidMore
 
             if (line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
             {
-                diagram.Title = Unquote(line[5..]);
+                result.Title = Unquote(line[5..]);
                 continue;
             }
 
@@ -595,7 +771,8 @@ public static class MermaidMore
                 bool relation = kind.StartsWith("Rel", StringComparison.OrdinalIgnoreCase) || kind.StartsWith("BiRel", StringComparison.OrdinalIgnoreCase);
                 if (relation && args.Length >= 2)
                 {
-                    diagram.Edges.Add(new C4Edge(args[0], args[1], args.Length >= 3 ? Unquote(args[2]) : string.Empty));
+                    bool dashed = kind.Contains("_D", StringComparison.OrdinalIgnoreCase);
+                    result.Edges.Add(new C4Edge(args[0], args[1], args.Length >= 3 ? Unquote(args[2]) : string.Empty, dashed));
                     continue;
                 }
 
@@ -605,15 +782,16 @@ public static class MermaidMore
                     || kind.StartsWith("Component", StringComparison.OrdinalIgnoreCase)
                     || kind.StartsWith("Node", StringComparison.OrdinalIgnoreCase))
                 {
-                    string alias = args.Length > 0 ? Unquote(args[0]) : $"n{diagram.Nodes.Count + 1}";
+                    string alias = args.Length > 0 ? Unquote(args[0]) : $"n{result.Nodes.Count + 1}";
                     string label = args.Length > 1 ? Unquote(args[1]) : alias;
                     string description = args.Length > 2 ? Unquote(args[2]) : string.Empty;
-                    diagram.Nodes.Add(new C4Node(kind, alias, label, description));
+                    result.Nodes.Add(new C4Node(kind, alias, label, description));
                 }
             }
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     private static string[] SplitArguments(string text)
@@ -655,9 +833,11 @@ public static class MermaidMore
 
     // ----------------------------------------------------------------- zenuml
 
-    private static ZenUmlDiagram ParseZenUml(string[] lines)
+    private static bool ParseZenUml(string[] lines, out ZenUmlDiagram? diagram, out string? error)
     {
-        var diagram = new ZenUmlDiagram();
+        var result = new ZenUmlDiagram();
+        diagram = null;
+        error = null;
         foreach (string raw in Body(lines))
         {
             string line = raw.Trim();
@@ -668,35 +848,37 @@ public static class MermaidMore
 
             if (line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
             {
-                diagram.Title = Unquote(line[5..]);
+                result.Title = Unquote(line[5..]);
                 continue;
             }
 
             if (line.StartsWith('@'))
             {
-                AddParticipant(diagram, Unquote(line[1..]));
+                AddParticipant(result, Unquote(line[1..]));
                 continue;
             }
 
             if (line.StartsWith("participant", StringComparison.OrdinalIgnoreCase))
             {
-                AddParticipant(diagram, Unquote(line[11..]));
+                AddParticipant(result, Unquote(line[11..]));
                 continue;
             }
 
-            int arrow = line.IndexOf("->", StringComparison.Ordinal);
+            int replyArrow = line.IndexOf("-->", StringComparison.Ordinal);
+            int arrow = replyArrow >= 0 ? replyArrow : line.IndexOf("->", StringComparison.Ordinal);
             if (arrow > 0)
             {
+                bool reply = replyArrow >= 0;
                 string from = Unquote(line[..arrow]);
-                string rest = line[(arrow + 2)..];
+                string rest = line[(arrow + (reply ? 3 : 2))..];
                 int colon = rest.IndexOf(':');
                 string to = colon >= 0 ? rest[..colon].Trim() : rest.Trim();
                 string text = colon >= 0 ? Unquote(rest[(colon + 1)..]) : string.Empty;
                 if (from.Length > 0 && to.Length > 0)
                 {
-                    AddParticipant(diagram, from);
-                    AddParticipant(diagram, to);
-                    diagram.Steps.Add(new ZenUmlStep(from, to, text));
+                    AddParticipant(result, from);
+                    AddParticipant(result, to);
+                    result.Steps.Add(new ZenUmlStep(from, to, text, reply));
                 }
 
                 continue;
@@ -705,11 +887,12 @@ public static class MermaidMore
             Match call = ArrowCall.Match(line);
             if (call.Success)
             {
-                diagram.Steps.Add(new ZenUmlStep(diagram.Participants.Count > 0 ? diagram.Participants[0] : "Client", call.Groups[1].Value, Unquote(call.Groups[2].Value)));
+                result.Steps.Add(new ZenUmlStep(result.Participants.Count > 0 ? result.Participants[0] : "Client", call.Groups[1].Value, Unquote(call.Groups[2].Value)));
             }
         }
 
-        return diagram;
+        diagram = result;
+        return true;
     }
 
     private static void AddParticipant(ZenUmlDiagram diagram, string name)

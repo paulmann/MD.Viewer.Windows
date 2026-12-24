@@ -82,6 +82,7 @@ internal static class Program
         KeyMapTests.Run();
         AuditBugsTests.Run();
         BIntegrationTests.Run();
+        DiagramMoreValidationTests.Run();
 
         return Harness.Summarize();
     }

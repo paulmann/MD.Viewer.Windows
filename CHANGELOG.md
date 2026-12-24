@@ -76,7 +76,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Tests: 339 → 558 checks (new suites: selection, editor formatting, search & replace, HTML
+- Tests: 339 → 575 checks (new suites: selection, editor formatting, search & replace, HTML
   rendered export, pagination & PDF, editor-preview sync, input formats, safe HTML subset,
   incremental & background layout, export formats, table editor, accessibility, diagram adapters,
   parser emphasis/entities/setext/fuzzing/benchmark, code blocks, reading settings).
