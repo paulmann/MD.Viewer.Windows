@@ -25,7 +25,8 @@ CommonMark core plus the GFM and MD.Scribe extensions. The contract, including w
   `mailto`, `ftp`, relative links and `data:image/png|jpeg|gif|webp` survive. `javascript:`,
   `data:text/html`, `file:` and malformed schemes become an empty href; relative paths and
   `\\server\share\…` pass through and are resolved by the link policy; HTML export uses the same
-  policy. Test vector `[x](<java<TAB>script:alert(1)>)` produces `href=""`.
+  policy. The test vector with link text `x` and destination `<java<TAB>script:alert(1)>`
+  produces `href=""`.
 * **Block nesting** is capped at 64 (`MarkdownOptions.MaxBlockDepth`): deeper content becomes text
   with an `info` diagnostic `Block nesting limit reached` in `document.Diagnostics`.
 * **Math recursion** is capped at 100 (`MarkdownOptions.MaxMathDepth`): overflow marks the formula
