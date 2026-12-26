@@ -1,4 +1,5 @@
 using System.Globalization;
+using MdViewer.Core.Markdown;
 
 namespace MdViewer.Core.Highlighting;
 
@@ -15,6 +16,12 @@ public enum TokenKind
     Property,
     Tag,
     Attribute,
+    ImageAlt,
+    ImageUrl,
+    ImageTitle,
+    LinkText,
+    LinkUrl,
+    LinkTitle,
 }
 
 public readonly record struct Token(TokenKind Kind, int Start, int Length);
@@ -931,60 +938,206 @@ public static class SyntaxHighlighter
     private static List<Token> ScanMarkdown(string text)
     {
         var tokens = new List<Token>();
-        int lineStart = 0;
-        while (lineStart <= text.Length)
+        List<MarkdownLineSpan> lines = MarkdownLineMap.Scan(text);
+        int li = 0;
+        while (li < lines.Count)
         {
-            int lineEnd = text.IndexOf('\n', lineStart);
-            if (lineEnd < 0)
+            MarkdownLineSpan span = lines[li];
+            MarkdownLineState line = span.State;
+            if (line.Kind == MarkdownLineKind.Content)
             {
-                lineEnd = text.Length;
-            }
-
-            int i = lineStart;
-            while (i < lineEnd && text[i] == ' ')
-            {
-                i++;
-            }
-
-            if (i < lineEnd && text[i] == '#')
-            {
-                tokens.Add(new Token(TokenKind.Keyword, i, lineEnd - i));
-            }
-            else if (i < lineEnd && (text[i] is '-' or '*' or '+') && i + 1 < lineEnd && text[i + 1] == ' ')
-            {
-                tokens.Add(new Token(TokenKind.Punctuation, i, 1));
-            }
-            else if (i < lineEnd && text[i] == '>')
-            {
-                tokens.Add(new Token(TokenKind.Comment, i, lineEnd - i));
-            }
-
-            for (int j = lineStart; j < lineEnd - 1; j++)
-            {
-                if (text[j] == '`')
+                int last = MarkdownLineMap.InlineFlowEnd(lines, li);
+                var groupTokens = new List<Token>();
+                for (int k = li; k <= last; k++)
                 {
-                    int close = text.IndexOf('`', j + 1);
-                    if (close > j && close <= lineEnd)
+                    MarkdownLineState state = lines[k].State;
+                    if (state.QuoteLength > 0)
                     {
-                        tokens.Add(new Token(TokenKind.String, j, close - j + 1));
-                        j = close;
+                        groupTokens.Add(new Token(TokenKind.Comment, state.QuoteStart, state.QuoteLength));
+                    }
+
+                    if (state.ListMarkerStart >= 0)
+                    {
+                        groupTokens.Add(new Token(TokenKind.Punctuation, state.ListMarkerStart, state.ListMarkerLength));
+                    }
+
+                    if (state.HeadingMarkerLength > 0)
+                    {
+                        groupTokens.Add(new Token(TokenKind.Keyword, state.ContentStart, state.HeadingMarkerLength));
                     }
                 }
-                else if ((text[j] == '*' || text[j] == '_') && j + 1 < lineEnd && text[j + 1] == text[j])
-                {
-                    int close = text.IndexOf(new string(text[j], 2), j + 2, StringComparison.Ordinal);
-                    if (close > 0 && close < lineEnd)
-                    {
-                        tokens.Add(new Token(TokenKind.Type, j, close - j + 2));
-                        j = close + 1;
-                    }
-                }
+
+                var flow = new MarkdownInlineFlow(text, lines, li, last);
+                EmitFlowInlineTokens(flow, groupTokens);
+                groupTokens.Sort((a, b) => a.Start.CompareTo(b.Start));
+                tokens.AddRange(groupTokens);
+                li = last + 1;
+                continue;
             }
 
-            lineStart = lineEnd + 1;
+            int contentEnd = line.ContentEnd;
+            if (line.QuoteLength > 0)
+            {
+                tokens.Add(new Token(TokenKind.Comment, line.QuoteStart, line.QuoteLength));
+            }
+
+            if (line.ListMarkerStart >= 0)
+            {
+                tokens.Add(new Token(TokenKind.Punctuation, line.ListMarkerStart, line.ListMarkerLength));
+            }
+
+            if (line.Kind is MarkdownLineKind.Blank or MarkdownLineKind.FenceBody or MarkdownLineKind.IndentedCode or MarkdownLineKind.MathBody or MarkdownLineKind.HtmlBody)
+            {
+                li++;
+                continue;
+            }
+
+            if (line.Kind is MarkdownLineKind.FenceOpen or MarkdownLineKind.FenceClose)
+            {
+                tokens.Add(new Token(TokenKind.Punctuation, line.ContentStart, contentEnd - line.ContentStart));
+            }
+
+            li++;
         }
 
         return tokens;
+    }
+
+    private static void EmitFlowInlineTokens(MarkdownInlineFlow flow, List<Token> tokens)
+    {
+        string text = flow.Text;
+        int limit = text.Length;
+        HashSet<int>? linkStarts = InlineObjectParser.LinkBracketStarts(text, 0, limit);
+        var ranges = new Stack<(int Start, int End)>();
+        ranges.Push((0, limit));
+        while (ranges.Count > 0)
+        {
+            (int rangeStart, int rangeEnd) = ranges.Pop();
+            for (int j = rangeStart; j < rangeEnd;)
+            {
+                char c = text[j];
+                if (c == '\\')
+                {
+                    j += 2;
+                    continue;
+                }
+
+                if (c == '`')
+                {
+                    int run = 1;
+                    while (j + run < rangeEnd && text[j + run] == '`')
+                    {
+                        run++;
+                    }
+
+                    int close = InlineObjectParser.FindBacktickRun(text, j + run, rangeEnd, run);
+                    if (close >= 0)
+                    {
+                        EmitLogicalToken(flow, tokens, TokenKind.String, j, close + run - j);
+                        j = close + run;
+                        continue;
+                    }
+
+                    j += run;
+                    continue;
+                }
+
+                if ((c == '[' && linkStarts?.Contains(j) == true)
+                    || (c == '!' && j + 1 < rangeEnd && text[j + 1] == '[' && linkStarts?.Contains(j + 1) == true))
+                {
+                    if (InlineObjectParser.TryParseAt(text, j, rangeEnd, out InlineObject? obj) && obj is not null)
+                    {
+                        EmitInlineObjectTokens(obj, flow, tokens);
+                        j = obj.Start + obj.Length;
+                        continue;
+                    }
+                }
+
+                if ((c == '*' || c == '_') && j + 1 < rangeEnd && text[j + 1] == c)
+                {
+                    int close = FindEmphasisClose(text, j + 2, rangeEnd, c, linkStarts);
+                    if (close > 0)
+                    {
+                        EmitLogicalToken(flow, tokens, TokenKind.Type, j, 2);
+                        EmitLogicalToken(flow, tokens, TokenKind.Type, close, 2);
+                        ranges.Push((close + 2, rangeEnd));
+                        ranges.Push((j + 2, close));
+                        break;
+                    }
+                }
+
+                j++;
+            }
+        }
+    }
+
+    private static int FindEmphasisClose(string text, int from, int limit, char target, HashSet<int>? linkStarts)
+    {
+        for (int j = from; j + 1 < limit; j++)
+        {
+            char c = text[j];
+            if (c == '\\')
+            {
+                j++;
+                continue;
+            }
+
+            if (c == '`')
+            {
+                int run = 1;
+                while (j + run < limit && text[j + run] == '`')
+                {
+                    run++;
+                }
+
+                int close = InlineObjectParser.FindBacktickRun(text, j + run, limit, run);
+                j = close >= 0 ? close + run - 1 : j + run - 1;
+                continue;
+            }
+
+            if ((c == '[' && linkStarts?.Contains(j) == true)
+                || (c == '!' && j + 1 < limit && text[j + 1] == '[' && linkStarts?.Contains(j + 1) == true))
+            {
+                if (InlineObjectParser.TryParseAt(text, j, limit, out InlineObject? obj) && obj is not null)
+                {
+                    j = obj.Start + obj.Length - 1;
+                    continue;
+                }
+            }
+
+            if (c == target && text[j + 1] == target)
+            {
+                return j;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void EmitLogicalToken(MarkdownInlineFlow flow, List<Token> tokens, TokenKind kind, int start, int length)
+    {
+        foreach ((int rawStart, int rawLength) in flow.RawSegments(start, length))
+        {
+            tokens.Add(new Token(kind, rawStart, rawLength));
+        }
+    }
+
+    private static void EmitInlineObjectTokens(InlineObject obj, MarkdownInlineFlow flow, List<Token> tokens)
+    {
+        EmitFlowObjectSpan(tokens, flow, TokenKind.ImageAlt, obj.ImageAltStart, obj.ImageAltLength);
+        EmitFlowObjectSpan(tokens, flow, TokenKind.ImageUrl, obj.ImageUrlStart, obj.ImageUrlLength);
+        EmitFlowObjectSpan(tokens, flow, TokenKind.ImageTitle, obj.ImageTitleStart, obj.ImageTitleLength);
+        EmitFlowObjectSpan(tokens, flow, TokenKind.LinkText, obj.LinkTextStart, obj.LinkTextLength);
+        EmitFlowObjectSpan(tokens, flow, TokenKind.LinkUrl, obj.LinkUrlStart, obj.LinkUrlLength);
+        EmitFlowObjectSpan(tokens, flow, TokenKind.LinkTitle, obj.LinkTitleStart, obj.LinkTitleLength);
+    }
+
+    private static void EmitFlowObjectSpan(List<Token> tokens, MarkdownInlineFlow flow, TokenKind kind, int start, int length)
+    {
+        if (start >= 0 && length > 0)
+        {
+            EmitLogicalToken(flow, tokens, kind, start, length);
+        }
     }
 
     // -------------------------------------------------------------------- diff

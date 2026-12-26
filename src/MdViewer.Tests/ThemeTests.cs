@@ -71,6 +71,22 @@ public static class ThemeTests
                 CheckPair(palette, palette.Function, palette.CodeBg, 4.5, "function");
             });
 
+            Harness.Test($"{name}: markdown object colours pass AA on the editor surface", () =>
+            {
+                CheckPair(palette, palette.MarkdownLinkText, palette.Surface, 4.5, "link text");
+                CheckPair(palette, palette.MarkdownLinkUrl, palette.Surface, 4.5, "link address");
+                CheckPair(palette, palette.MarkdownLinkTitle, palette.Surface, 4.5, "link tooltip");
+                CheckPair(palette, palette.MarkdownImageAlt, palette.Surface, 4.5, "image description");
+                CheckPair(palette, palette.MarkdownImageUrl, palette.Surface, 4.5, "image address");
+                CheckPair(palette, palette.MarkdownImageTitle, palette.Surface, 4.5, "image tooltip");
+                Color[] tones =
+                [
+                    palette.MarkdownLinkText, palette.MarkdownLinkUrl, palette.MarkdownLinkTitle,
+                    palette.MarkdownImageAlt, palette.MarkdownImageUrl, palette.MarkdownImageTitle,
+                ];
+                Harness.Equal(tones.Length, tones.Distinct().Count(), "every markdown object part has its own colour");
+            });
+
             Harness.Test($"{name}: diff lines pass AA on their tints", () =>
             {
                 CheckPair(palette, palette.DiffAddText, palette.DiffAddBg, 4.5, "added line");

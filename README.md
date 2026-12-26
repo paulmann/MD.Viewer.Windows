@@ -6,7 +6,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-11%20%2F%20C%23%2015-512BD4)](#c-15)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#what-it-deliberately-does-not-do)
-[![Tests](https://img.shields.io/badge/tests-584%20checks-brightgreen)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-602%20checks-brightgreen)](docs/TESTING.md)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/paulmann/MD.Viewer.Windows?label=release)](https://github.com/paulmann/MD.Viewer.Windows/releases/latest)
 
@@ -96,7 +96,7 @@ light and dark mode without a single web asset.
   page setup, orientation, paper size, print quality, paper source, colour mode, duplex, copies,
   collation, page range, print to file, whole-page / page-width zoom and page navigation.
 * **Printing fixes** — a page that ended early at a block boundary no longer paints the next page's
-  first blocks in its bottom margin; 584 checks, zero compiler warnings.
+  first blocks in its bottom margin; 602 checks, zero compiler warnings.
 
 ---
 ## Requirements
@@ -321,7 +321,7 @@ real, not for show:
 ```powershell
 # .NET 11 SDK (C# 15) required — see docs/BUILD.md for the exact version and the
 # two environment quirks this workspace has.
-pwsh -File build/build.ps1 -Task test      # build + 584 checks
+pwsh -File build/build.ps1 -Task test      # build + 602 checks
 pwsh -File build/build.ps1 -Task publish   # artifacts/publish/mdview.exe (self-contained)
 ```
 

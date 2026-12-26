@@ -30,23 +30,7 @@ public sealed class SourceText
 
     public static SourceText Parse(string? raw)
     {
-        raw ??= string.Empty;
-        if (raw.Length > 0 && raw[0] == '\uFEFF')
-        {
-            raw = raw[1..];
-        }
-
-        bool needsWork = false;
-        foreach (char c in raw)
-        {
-            if (c is '\r' or '\t')
-            {
-                needsWork = true;
-                break;
-            }
-        }
-
-        string text = needsWork ? Normalize(raw) : raw;
+        string text = NormalizeText(raw);
 
         var lines = new List<string>(Math.Max(1, text.Length / 40));
         var starts = new List<int>(lines.Capacity);
@@ -67,6 +51,103 @@ public sealed class SourceText
         lines.Add(text[start..]);
 
         return new SourceText(text, lines.ToArray(), starts.ToArray());
+    }
+
+    /// <summary>Normalizes raw text the same way <see cref="Parse"/> does: BOM, line endings and tabs.</summary>
+    public static string NormalizeText(string? raw)
+    {
+        raw ??= string.Empty;
+        if (raw.Length > 0 && raw[0] == '\uFEFF')
+        {
+            raw = raw[1..];
+        }
+
+        bool needsWork = false;
+        foreach (char c in raw)
+        {
+            if (c is '\r' or '\t')
+            {
+                needsWork = true;
+                break;
+            }
+        }
+
+        return needsWork ? Normalize(raw) : raw;
+    }
+
+    /// <summary>
+    /// Compares raw text with already normalized text without allocating a copy
+    /// (BOM, line endings and 4-column tab expansion match <see cref="Parse"/>).
+    /// </summary>
+    public static bool MatchesNormalized(string? raw, string normalized)
+    {
+        raw ??= string.Empty;
+        int i = raw.Length > 0 && raw[0] == '\uFEFF' ? 1 : 0;
+        int j = 0;
+        int column = 0;
+        while (i < raw.Length)
+        {
+            char c = raw[i];
+            if (c == '\r')
+            {
+                if (i + 1 < raw.Length && raw[i + 1] == '\n')
+                {
+                    i++;
+                }
+
+                if (j >= normalized.Length || normalized[j] != '\n')
+                {
+                    return false;
+                }
+
+                j++;
+                column = 0;
+                i++;
+                continue;
+            }
+
+            if (c == '\n')
+            {
+                if (j >= normalized.Length || normalized[j] != '\n')
+                {
+                    return false;
+                }
+
+                j++;
+                column = 0;
+                i++;
+                continue;
+            }
+
+            if (c == '\t')
+            {
+                int advance = 4 - (column % 4);
+                for (int k = 0; k < advance; k++)
+                {
+                    if (j >= normalized.Length || normalized[j] != ' ')
+                    {
+                        return false;
+                    }
+
+                    j++;
+                }
+
+                column += advance;
+                i++;
+                continue;
+            }
+
+            if (j >= normalized.Length || normalized[j] != c)
+            {
+                return false;
+            }
+
+            j++;
+            column++;
+            i++;
+        }
+
+        return j == normalized.Length;
     }
 
     private static string Normalize(string raw)

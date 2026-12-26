@@ -83,6 +83,7 @@ internal static class Program
         AuditBugsTests.Run();
         BIntegrationTests.Run();
         DiagramMoreValidationTests.Run();
+        ComplexObjectTests.Run();
 
         return Harness.Summarize();
     }

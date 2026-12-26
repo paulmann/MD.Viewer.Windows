@@ -47,4 +47,4 @@ PolyForm Noncommercial 1.0.0 — siehe [LICENSE](https://github.com/paulmann/MD.
 
 * **Druckvorschau** — `Ctrl+P` öffnet die eingebaute Vorschau statt des Windows-11-Dialogs mit „This app doesn't support print preview“; die Seiten stammen aus derselben Paginierung wie beim Drucken.
 * **Druckeinstellungen** — Druckerauswahl und -eigenschaften, „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Qualität, Papierquelle, Farbmodus, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei.
-* 584 Prüfungen, 0 Compiler-Warnungen.
+* 602 Prüfungen, 0 Compiler-Warnungen.

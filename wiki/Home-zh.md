@@ -44,4 +44,4 @@ PolyForm Noncommercial 1.0.0 — 见 [LICENSE](https://github.com/paulmann/MD.Vi
 
 * **打印预览** — `Ctrl+P` 打开内置预览，不再显示 Windows 11 对话框的“This app doesn't support print preview”；页面使用与打印相同的分页引擎生成。
 * **打印设置** — 打印机及属性、“添加打印机…”、页面设置、方向、纸张大小、质量、纸盒、颜色模式、双面、份数、逐份打印、页码范围、打印到文件。
-* 584 项检查，0 条编译警告。
+* 602 项检查，0 条编译警告。

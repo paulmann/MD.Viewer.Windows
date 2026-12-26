@@ -6,7 +6,7 @@
 pwsh -File build/build.ps1 -Task test     # everything below, exit code 0/1
 ```
 
-584 checks; the runner is a console executable (`mdview-tests.exe`) with no test
+602 checks; the runner is a console executable (`mdview-tests.exe`) with no test
 framework dependency.
 
 | Suite | Checks | What it protects |
@@ -37,7 +37,7 @@ framework dependency.
 | `math parser` | 9 | Fractions, scripts, roots, fences, matrices, unknown environments, broken input |
 | `math layout` | 7 | Box metrics: fractions taller than letters, raised/lowered scripts, growing fences, matrix width |
 | `math coverage` | 5 | 110 KaTeX/MathJax formulas (~900 commands) parse into a box with no fallback node, symbols resolve to glyphs, unknown commands still degrade |
-| `theme` | 27 | WCAG contrast for every palette pair that carries text (including diff tints), both themes, plus registry detection |
+| `theme` | 29 | WCAG contrast for every palette pair that carries text (including diff tints and markdown-object parts), both themes, plus registry detection |
 | `start-up defaults`, `theme gesture` | 7 | Rendered start-up, remember-mode switch, `--mode` precedence, one-click theme flip |
 | `view width`, `tabs`, `dragged tabs`, `menu placement` | 21 | 100/75/50 % narrowing, persisted choice, two documents in tabs, tab payload across processes, drop effects (including a live own-window HWND and rejection of a zero-handle payload), menu geometry |
 | `diagrams` + `mermaid:*` | 24 | Flowchart, sequence, pie, class, state, gantt, journey, ER, gitGraph, mindmap, timeline, quadrant, xychart, block, shapes, labels, dispatch, fallbacks |
@@ -87,6 +87,7 @@ framework dependency.
 | `review export url filter` | 1 | Mixed-slash and UNC URLs are dropped from exported HTML |
 | `review cli remote images` | 1 | `--allow-remote-images` is off by default, parsed and documented |
 | `ui layout` | 4 | Toolbar controls never overlap (760/820/1024/1280 px), File-menu button is the leftmost first button, language dropdown lists all seven codes, opens/expands the dialog and closes with height restored |
+| `markdown objects` | 16 | Structured inline objects (links, images, nested badges), part colours, the object editor dialog and preview, outline navigation in Editor/Source, split-preview history, selection glyph bounds, logical line numbering and container-aware parsing |
 
 The runner prints the per-suite tally at the end of every run, so the numbers above cannot drift
 silently from the code.

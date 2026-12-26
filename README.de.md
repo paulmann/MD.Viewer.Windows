@@ -79,7 +79,7 @@ keine NuGet-Pakete (`dotnet list package` bleibt leer). `AllowUnsafeBlocks` ist 
 nutzt `DllImport`.
 
 ```powershell
-pwsh -File build/build.ps1 -Task test      # 584 Prüfungen
+pwsh -File build/build.ps1 -Task test      # 602 Prüfungen
 pwsh -File build/build.ps1 -Task publish   # mdview.exe + artifacts/checksums.txt
 pwsh -File build/build.ps1 -Task checksum
 ```
@@ -101,4 +101,4 @@ PolyForm Noncommercial License 1.0.0 — siehe [LICENSE](LICENSE).
 * **Druckvorschau**: Der in **Seiteneinrichtung…** gewählte Drucker wird jetzt von der Leiste übernommen und zum Drucken verwendet; nach dem Aktualisieren der Druckerliste wird der Ersatzdrucker angewendet; Treiberfehler werden abgefangen, statt den Dialog zu verlassen.
 * **Druckvorschau**: `Ctrl+P`, **Datei → Drucken…** und `--print` öffnen MD Viewers eigenes Vorschaufenster statt des Windows-11-Systemdialogs („This app doesn't support print preview“). Die Seiten rendert dieselbe Paginierung wie beim Drucken.
 * **Druckeinstellungen**: Druckerauswahl mit Aktualisierung, Druckereigenschaften und „Drucker hinzufügen…“, Seiteneinrichtung, Ausrichtung, Papierformat, Druckqualität, Papierquelle, Farbmodus, Duplex, Kopien, Sortierung, Seitenbereich, Druck in Datei, Ganzseite / Seitenbreite und Seitennavigation.
-* **Druckkorrektur**: Eine Seite, die an einer Blockgrenze früh endet, malt nicht mehr die ersten Blöcke der Folgeseite in den unteren Rand; 584 Prüfungen, 0 Compiler-Warnungen.
+* **Druckkorrektur**: Eine Seite, die an einer Blockgrenze früh endet, malt nicht mehr die ersten Blöcke der Folgeseite in den unteren Rand; 602 Prüfungen, 0 Compiler-Warnungen.

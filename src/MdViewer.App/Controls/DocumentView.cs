@@ -225,7 +225,7 @@ public sealed class DocumentView : Control
 
     public void ScrollBy(float delta) => ScrollTo(_scroll.Value + delta, animate: MathF.Abs(delta) < 400f);
 
-    public void ScrollToAnchor(string id)
+    public void ScrollToAnchor(string id, bool animate = true)
     {
         if (Renderer?.Layout is null)
         {
@@ -234,7 +234,7 @@ public sealed class DocumentView : Control
 
         if (Renderer.Layout.Anchors.TryGetValue(id, out BlockLayout? block))
         {
-            ScrollTo(block.Top - Padding.Top + 12f, animate: true);
+            ScrollTo(block.Top - Padding.Top + 12f, animate: animate);
         }
     }
 

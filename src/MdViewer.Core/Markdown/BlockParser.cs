@@ -24,9 +24,9 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     public IReadOnlyList<MarkdownDiagnostic> Diagnostics => _diagnostics;
 
-    public Block[] Parse(string[] lines, int start, int end) => Parse(lines, start, end, 0);
+    public Block[] Parse(string[] lines, int start, int end) => Parse(lines, start, end, 0, 0);
 
-    private Block[] Parse(string[] lines, int start, int end, int depth)
+    private Block[] Parse(string[] lines, int start, int end, int depth, int lineOffset)
     {
         var blocks = new List<Block>();
         int maxDepth = Math.Max(1, options.MaxBlockDepth);
@@ -47,7 +47,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
-            if (TryFencedCode(lines, ref i, end, out Block? code))
+            if (TryFencedCode(lines, ref i, end, lineOffset, out Block? code))
             {
                 blocks.Add(code!);
                 continue;
@@ -59,7 +59,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
-            if (TryAtxHeading(line, out HeadingBlock? heading))
+            if (TryAtxHeading(line, lineOffset + i + 1, out HeadingBlock? heading))
             {
                 blocks.Add(heading!);
                 i++;
@@ -79,29 +79,29 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 _depthLimitReported = true;
                 _diagnostics.Add(new MarkdownDiagnostic(
                     "Block nesting limit reached; deeper containers are kept as text",
-                    i + 1,
+                    lineOffset + i + 1,
                     "info"));
             }
 
-            if (depth < maxDepth && TryBlockQuote(lines, ref i, end, depth, out Block? quote))
+            if (depth < maxDepth && TryBlockQuote(lines, ref i, end, depth, lineOffset, out Block? quote))
             {
                 blocks.Add(quote!);
                 continue;
             }
 
-            if (depth < maxDepth && TryList(lines, ref i, end, depth, out Block? list))
+            if (depth < maxDepth && TryList(lines, ref i, end, depth, lineOffset, out Block? list))
             {
                 blocks.Add(list!);
                 continue;
             }
 
-            if (options.Tables && TryTable(lines, ref i, end, out Block? table))
+            if (options.Tables && TryTable(lines, ref i, end, lineOffset, out Block? table))
             {
                 blocks.Add(table!);
                 continue;
             }
 
-            if (depth < maxDepth && TryDetailsBlock(lines, ref i, end, depth, out Block? details))
+            if (depth < maxDepth && TryDetailsBlock(lines, ref i, end, depth, lineOffset, out Block? details))
             {
                 blocks.Add(details!);
                 continue;
@@ -113,19 +113,19 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 continue;
             }
 
-            if (TryIndentedCode(lines, ref i, end, out Block? indented))
+            if (TryIndentedCode(lines, ref i, end, lineOffset, out Block? indented))
             {
                 blocks.Add(indented!);
                 continue;
             }
 
-            if (TrySetextHeading(lines, ref i, end, out HeadingBlock? setext))
+            if (TrySetextHeading(lines, ref i, end, lineOffset, out HeadingBlock? setext))
             {
                 blocks.Add(setext!);
                 continue;
             }
 
-            if (TryParagraph(lines, ref i, end, out Block? paragraph))
+            if (TryParagraph(lines, ref i, end, lineOffset, out Block? paragraph))
             {
                 blocks.Add(paragraph!);
                 continue;
@@ -139,7 +139,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // ------------------------------------------------------------- headings
 
-    private bool TryAtxHeading(string line, out HeadingBlock? heading)
+    private bool TryAtxHeading(string line, int lineNumber, out HeadingBlock? heading)
     {
         heading = null;
         int i = 0;
@@ -182,11 +182,11 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             text = text[..closing].TrimEnd();
         }
 
-        heading = BuildHeading(level, text);
+        heading = BuildHeading(level, text, lineNumber);
         return true;
     }
 
-    private bool TrySetextHeading(string[] lines, ref int i, int end, out HeadingBlock? heading)
+    private bool TrySetextHeading(string[] lines, ref int i, int end, int lineOffset, out HeadingBlock? heading)
     {
         heading = null;
         string first = lines[i];
@@ -209,7 +209,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             if (TrySetextUnderline(line, out int level))
             {
                 string text = string.Join("\n", lines[i..k]).Trim();
-                heading = BuildHeading(level, text);
+                heading = BuildHeading(level, text, lineOffset + i + 1);
                 i = k + 1;
                 return true;
             }
@@ -225,7 +225,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return false;
     }
 
-    private static bool TrySetextUnderline(string line, out int level)
+    internal static bool TrySetextUnderline(string line, out int level)
     {
         level = 0;
         int indent = LeadingSpaces(line);
@@ -258,7 +258,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private HeadingBlock BuildHeading(int level, string text)
+    private HeadingBlock BuildHeading(int level, string text, int lineNumber)
     {
         bool explicitId = false;
         string id = string.Empty;
@@ -297,12 +297,13 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             Text = plain,
             Id = id,
             ExplicitId = explicitId,
+            LineNumber = lineNumber,
         };
     }
 
     // ----------------------------------------------------------------- code
 
-    private bool TryFencedCode(string[] lines, ref int i, int end, out Block? block)
+    private bool TryFencedCode(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
         string line = lines[i];
@@ -410,7 +411,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
         if (options.Mermaid && language is "mermaid" or "mmd")
         {
-            block = new MermaidBlock { Source = text, Title = title, LineNumber = startLine };
+            block = new MermaidBlock { Source = text, Title = title, LineNumber = lineOffset + startLine };
             return true;
         }
 
@@ -419,7 +420,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             Text = text,
             Language = language is { Length: 0 } ? null : language,
             Title = title,
-            LineNumber = startLine,
+            LineNumber = lineOffset + startLine,
         };
         return true;
     }
@@ -489,7 +490,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private bool TryIndentedCode(string[] lines, ref int i, int end, out Block? block)
+    private bool TryIndentedCode(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
         if (!lines[i].StartsWith("    ", StringComparison.Ordinal))
@@ -497,6 +498,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             return false;
         }
 
+        int startLine = i;
         var sb = new StringBuilder();
         int j = i;
         int lastContent = i;
@@ -523,13 +525,13 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
         i = lastContent + 1;
         string text = sb.ToString().TrimEnd('\n');
-        block = new CodeBlock { Text = text, LineNumber = lastContent + 2 };
+        block = new CodeBlock { Text = text, LineNumber = lineOffset + startLine + 1 };
         return true;
     }
 
     // --------------------------------------------------------------- quotes
 
-    private bool TryBlockQuote(string[] lines, ref int i, int end, int depth, out Block? block)
+    private bool TryBlockQuote(string[] lines, ref int i, int end, int depth, int lineOffset, out Block? block)
     {
         block = null;
         int indent = LeadingSpaces(lines[i]);
@@ -625,7 +627,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             }
         }
 
-        Block[] children = Parse([.. content], skip, content.Count, depth + 1);
+        Block[] children = Parse([.. content], skip, content.Count, depth + 1, lineOffset + i);
         block = kind == AlertKind.None
             ? new QuoteBlock { Children = children }
             : new AlertBlock { Kind = kind, Children = children };
@@ -637,7 +639,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // ---------------------------------------------------------------- lists
 
-    private bool TryList(string[] lines, ref int i, int end, int depth, out Block? block)
+    private bool TryList(string[] lines, ref int i, int end, int depth, int lineOffset, out Block? block)
     {
         block = null;
         string line = lines[i];
@@ -762,8 +764,8 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 }
             }
 
-            Block[] children = Parse([.. content], 0, content.Count, depth + 1);
-            items.Add(new ListItem(task, children, itemStart + 1));
+            Block[] children = Parse([.. content], 0, content.Count, depth + 1, lineOffset + itemStart);
+            items.Add(new ListItem(task, children, lineOffset + itemStart + 1));
         }
 
         if (items.Count == 0)
@@ -777,7 +779,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             Start = ordered ? number : 1,
             Items = [.. items],
             Tight = !loose,
-            LineNumber = i + 1,
+            LineNumber = lineOffset + i + 1,
         };
 
         _ = markerWidth;
@@ -867,7 +869,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // --------------------------------------------------------------- tables
 
-    private bool TryTable(string[] lines, ref int i, int end, out Block? block)
+    private bool TryTable(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
         if (i + 1 >= end)
@@ -942,7 +944,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             Aligns = aligns,
             Rows = [.. rows],
             IsGlossary = glossary,
-            LineNumber = i + 1,
+            LineNumber = lineOffset + i + 1,
         };
 
         i = j;
@@ -1018,42 +1020,48 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // ----------------------------------------------------------- html/misc
 
-    private bool TryHtmlBlock(string[] lines, ref int i, int end, out Block? block)
+    internal static bool IsHtmlBlockStart(string line, out bool comment)
     {
-        block = null;
-        string line = lines[i];
+        comment = false;
         string trimmed = line.TrimStart();
         if (LeadingSpaces(line) > 3 || !trimmed.StartsWith('<'))
         {
             return false;
         }
 
-        bool comment = trimmed.StartsWith("<!--", StringComparison.Ordinal);
-        bool tag = false;
-        if (!comment)
+        comment = trimmed.StartsWith("<!--", StringComparison.Ordinal);
+        if (comment)
         {
-            int k = 1;
-            if (k < trimmed.Length && trimmed[k] == '/')
-            {
-                k++;
-            }
-
-            int nameStart = k;
-            while (k < trimmed.Length && (char.IsAsciiLetterOrDigit(trimmed[k])))
-            {
-                k++;
-            }
-
-            string name = trimmed[nameStart..k].ToLowerInvariant();
-            tag = name.Length > 0 && Array.IndexOf(HtmlBlockTags, name) >= 0;
-            if (!tag && name.Length > 0 && k < trimmed.Length && trimmed[k] is ' ' or '>' or '/')
-            {
-                // single-line inline html is treated as text content
-                tag = name is "br" or "hr" or "img";
-            }
+            return true;
         }
 
-        if (!comment && !tag)
+        int k = 1;
+        if (k < trimmed.Length && trimmed[k] == '/')
+        {
+            k++;
+        }
+
+        int nameStart = k;
+        while (k < trimmed.Length && char.IsAsciiLetterOrDigit(trimmed[k]))
+        {
+            k++;
+        }
+
+        string name = trimmed[nameStart..k].ToLowerInvariant();
+        bool tag = name.Length > 0 && Array.IndexOf(HtmlBlockTags, name) >= 0;
+        if (!tag && name.Length > 0 && k < trimmed.Length && trimmed[k] is ' ' or '>' or '/')
+        {
+            // single-line inline html is treated as text content
+            tag = name is "br" or "hr" or "img";
+        }
+
+        return tag;
+    }
+
+    private bool TryHtmlBlock(string[] lines, ref int i, int end, out Block? block)
+    {
+        block = null;
+        if (!IsHtmlBlockStart(lines[i], out bool comment))
         {
             return false;
         }
@@ -1086,7 +1094,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     /// &lt;details&gt;…&lt;/details&gt; becomes a native card: the summary is parsed as
     /// inline Markdown and the body as ordinary blocks. Raw HTML is never executed.
     /// </summary>
-    private bool TryDetailsBlock(string[] lines, ref int i, int end, int depth, out Block? block)
+    private bool TryDetailsBlock(string[] lines, ref int i, int end, int depth, int lineOffset, out Block? block)
     {
         block = null;
         string first = lines[i].TrimStart();
@@ -1097,6 +1105,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
         int nesting = 0;
         int j = i;
+        int bodyLineStart = -1;
         var collected = new List<string>();
         while (j < end)
         {
@@ -1112,15 +1121,27 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 nesting--;
                 int closeIndex = trimmed.IndexOf("</details>", StringComparison.OrdinalIgnoreCase);
                 string before = trimmed[..closeIndex];
-                if (before.Length > 0)
-                {
-                    collected.Add(before);
-                }
-
                 if (nesting <= 0)
                 {
+                    if (before.Length > 0)
+                    {
+                        if (bodyLineStart < 0)
+                        {
+                            bodyLineStart = j;
+                        }
+
+                        collected.Add(before);
+                    }
+
                     j++;
                     break;
+                }
+
+                // One collected entry per source line: the nested details block
+                // is parsed by the recursive call, so keep the original line.
+                if (bodyLineStart < 0)
+                {
+                    bodyLineStart = j;
                 }
 
                 collected.Add(line);
@@ -1130,6 +1151,11 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
             if (j > i)
             {
+                if (bodyLineStart < 0)
+                {
+                    bodyLineStart = j;
+                }
+
                 collected.Add(line);
             }
             else
@@ -1139,6 +1165,11 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
                 string rest = tagEnd >= 0 ? line[(tagEnd + 1)..] : string.Empty;
                 if (rest.Trim().Length > 0)
                 {
+                    if (bodyLineStart < 0)
+                    {
+                        bodyLineStart = j;
+                    }
+
                     collected.Add(rest);
                 }
             }
@@ -1162,13 +1193,25 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             if (summaryTagEnd >= 0 && summaryClose > summaryTagEnd)
             {
                 string summaryText = content[(summaryTagEnd + 1)..summaryClose].Trim();
-                summary = summaryText.Length == 0 ? [] : inline.Parse(summaryText, i + 1);
-                body = content[..summaryOpen] + content[(summaryClose + "</summary>".Length)..];
+                summary = summaryText.Length == 0 ? [] : inline.Parse(summaryText, lineOffset + i + 1);
+                int removeEnd = summaryClose + "</summary>".Length;
+                int newlines = 0;
+                foreach (char ch in content.AsSpan(summaryOpen, removeEnd - summaryOpen))
+                {
+                    if (ch == '\n')
+                    {
+                        newlines++;
+                    }
+                }
+
+                // Keep one line per collected source line even when the summary spans lines.
+                body = content[..summaryOpen] + new string('\n', newlines) + content[removeEnd..];
             }
         }
 
         string[] bodyLines = body.Replace("\r\n", "\n").Split('\n');
-        Block[] children = Parse(bodyLines, 0, bodyLines.Length, depth + 1);
+        int bodyOffset = bodyLineStart >= 0 ? bodyLineStart : i;
+        Block[] children = Parse(bodyLines, 0, bodyLines.Length, depth + 1, lineOffset + bodyOffset);
         block = new DetailsBlock { Summary = summary, Children = children };
         i = j;
         return true;
@@ -1186,7 +1229,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private static bool TryThematicBreak(string line)
+    internal static bool TryThematicBreak(string line)
     {
         string trimmed = line.Trim();
         if (trimmed.Length < 3)
@@ -1222,7 +1265,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     // ------------------------------------------------------------ paragraph
 
-    private bool TryParagraph(string[] lines, ref int i, int end, out Block? block)
+    private bool TryParagraph(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
         string first = lines[i];
@@ -1273,7 +1316,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             return false;
         }
 
-        block = new ParagraphBlock { Inlines = inlines, LineNumber = i + 1 };
+        block = new ParagraphBlock { Inlines = inlines, LineNumber = lineOffset + i + 1 };
         i = j;
         return true;
     }

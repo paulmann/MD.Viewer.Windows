@@ -36,6 +36,12 @@ public enum FormatKind
     ToggleTask,
 }
 
+/// <summary>Raised when a link, image or badge is double-clicked in the editor.</summary>
+public sealed class InlineObjectEventArgs(InlineObject obj) : EventArgs
+{
+    public InlineObject Object { get; } = obj;
+}
+
 /// <summary>
 /// A small, self-contained Markdown text editor: soft wrap, syntax colouring,
 /// line numbers, block indent, undo history, find highlighting and the usual
@@ -65,7 +71,10 @@ public sealed class MarkdownEditor : Control
     private readonly VScroll _scroll = new();
 
     private string _text = string.Empty;
+    private string? _objectsText;
+    private List<InlineObject>? _objects;
     private List<VisualLine> _lines = [];
+    private int[] _logicalLineStarts = [0];
     private int _wrapWidth = -1;
     private string _wrapText = "\u0000";
 
@@ -212,6 +221,9 @@ public sealed class MarkdownEditor : Control
     /// <summary>The editor viewport scrolled (wheel or caret scroll) — preview sync listens.</summary>
     public event EventHandler? ViewportChanged;
 
+    /// <summary>A link, image or badge was double-clicked; the host opens the object editor.</summary>
+    public event EventHandler<InlineObjectEventArgs>? ComplexObjectActivated;
+
     public new event EventHandler? TextChanged;
 
     public new string Text
@@ -317,19 +329,36 @@ public sealed class MarkdownEditor : Control
 
     public int CaretIndex => _caret;
 
-    public int LineCount => _lines.Count;
+    public int LineCount
+    {
+        get
+        {
+            EnsureWrap();
+            return _logicalLineStarts.Length;
+        }
+    }
 
     public (int Line, int Column) CaretPosition
     {
         get
         {
             EnsureWrap();
-            int index = LineOf(_caret);
-            return (index + 1, _caret - _lines[index].Start + 1);
+            int visual = LineOf(_caret);
+            int line = LogicalLineNumber(visual);
+            int lineStart = _lines[_logicalLineStarts[line - 1]].Start;
+            return (line, _caret - lineStart + 1);
         }
     }
 
     public int CaretLine => CaretPosition.Line;
+
+    /// <summary>Logical (1-based) source line that contains a character offset.</summary>
+    public int LineForOffset(int offset)
+    {
+        EnsureWrap();
+        int clamped = Math.Clamp(offset, 0, _text.Length);
+        return LogicalLineNumber(LineOf(clamped));
+    }
 
     public string SelectedText
     {
@@ -369,7 +398,7 @@ public sealed class MarkdownEditor : Control
                 return 0f;
             }
 
-            int digits = Math.Max(2, LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
+            int digits = Math.Max(2, _logicalLineStarts.Length.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
             return _fonts.Measure(new string('0', digits), _fonts.MonoFont(Type.MonoSize * 0.86f * _theme.Scale)) + 22f * _theme.Scale * DpiScale;
         }
     }
@@ -396,6 +425,7 @@ public sealed class MarkdownEditor : Control
         _wrapText = _text;
         _wrapWidth = (int)WrapWidth;
         _lines = BuildLines(_text, MonoFont, WrapWidth);
+        BuildLogicalLineIndex();
         _tokens = HighlightMarkdown
             ? SyntaxHighlighter.Tokenize(_text, LanguageMode.Markdown, new HighlightState())
             : [];
@@ -475,6 +505,11 @@ public sealed class MarkdownEditor : Control
                 {
                     cursor++;
                 }
+
+                if (cursor >= end)
+                {
+                    lines[^1].HardBreak = newline >= 0;
+                }
             }
 
             index = end + 1;
@@ -525,10 +560,50 @@ public sealed class MarkdownEditor : Control
 
     // -------------------------------------------------------------- scrolling
 
-    public void ScrollToLine(int oneBasedLine)
+    private void BuildLogicalLineIndex()
+    {
+        var starts = new List<int> { 0 };
+        for (int i = 1; i < _lines.Count; i++)
+        {
+            if (_lines[i - 1].HardBreak)
+            {
+                starts.Add(i);
+            }
+        }
+
+        _logicalLineStarts = [.. starts];
+    }
+
+    private int LogicalLineNumber(int visualIndex)
+    {
+        int lo = 0;
+        int hi = _logicalLineStarts.Length - 1;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (_logicalLineStarts[mid] <= visualIndex)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return lo + 1;
+    }
+
+    private int VisualLineIndexForLogicalLine(int oneBasedLine)
     {
         EnsureWrap();
-        int index = Math.Clamp(oneBasedLine - 1, 0, _lines.Count - 1);
+        int target = Math.Clamp(oneBasedLine, 1, _logicalLineStarts.Length);
+        return _logicalLineStarts[target - 1];
+    }
+
+    public void ScrollToLine(int oneBasedLine)
+    {
+        int index = VisualLineIndexForLogicalLine(oneBasedLine);
         int offset = _lines[index].Start;
         SetCaret(offset, select: false);
     }
@@ -539,25 +614,15 @@ public sealed class MarkdownEditor : Control
         get
         {
             EnsureWrap();
-            int line = (int)(_scrollY / MathF.Max(1f, LineHeight));
-            int logical = 1;
-            for (int i = 0; i < _lines.Count && i <= line; i++)
-            {
-                if (i == 0 || _lines[i - 1].HardBreak)
-                {
-                    logical = i + 1;
-                }
-            }
-
-            return Math.Clamp(logical, 1, Math.Max(1, LineCount));
+            int visual = Math.Clamp((int)(_scrollY / MathF.Max(1f, LineHeight)), 0, Math.Max(0, _lines.Count - 1));
+            return LogicalLineNumber(visual);
         }
     }
 
     /// <summary>Scrolls the editor viewport (without moving the caret) to bring a line into view.</summary>
     public void ScrollViewportToLine(int oneBasedLine)
     {
-        EnsureWrap();
-        int index = Math.Clamp(oneBasedLine - 1, 0, Math.Max(0, _lines.Count - 1));
+        int index = VisualLineIndexForLogicalLine(oneBasedLine);
         float target = MathF.Max(0f, index * LineHeight - ClientSize.Height * 0.25f);
         if (MathF.Abs(target - _scrollY) < 0.5f)
         {
@@ -635,12 +700,14 @@ public sealed class MarkdownEditor : Control
 
         (int selStart, int selEnd) = Selection;
 
+        int caretVisualLine = LineOf(_caret);
+        int caretLogicalLine = LogicalLineNumber(caretVisualLine);
+
         // current line highlight
         if (Focused && !HasSelection)
         {
-            int caretLine = LineOf(_caret);
             using var brush = new SolidBrush(Color.FromArgb(18, Colors.Accent));
-            g.FillRectangle(brush, 0f, LineTop(caretLine), ClientSize.Width, lineHeight);
+            g.FillRectangle(brush, 0f, LineTop(caretVisualLine), ClientSize.Width, lineHeight);
         }
 
         for (int i = first; i <= last; i++)
@@ -650,11 +717,15 @@ public sealed class MarkdownEditor : Control
 
             if (ShowLineNumbers)
             {
-                string number = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                Font gutterFont = _fonts.MonoFont(Type.MonoSize * 0.86f * _theme.Scale);
-                float width = _fonts.Measure(number, gutterFont);
-                using var gutterBrush = new SolidBrush(i == LineOf(_caret) ? Colors.TextMuted : Colors.TextFaint);
-                g.DrawString(number, gutterFont, gutterBrush, GutterWidth - width - 10f * _theme.Scale * DpiScale, y + 2f);
+                int logicalLine = LogicalLineNumber(i);
+                if (i == _logicalLineStarts[logicalLine - 1])
+                {
+                    string number = logicalLine.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    Font gutterFont = _fonts.MonoFont(Type.MonoSize * 0.86f * _theme.Scale);
+                    float width = _fonts.Measure(number, gutterFont);
+                    using var gutterBrush = new SolidBrush(caretLogicalLine == logicalLine ? Colors.TextMuted : Colors.TextFaint);
+                    g.DrawString(number, gutterFont, gutterBrush, GutterWidth - width - 10f * _theme.Scale * DpiScale, y + 2f, TextFormat.Typographic);
+                }
             }
 
             // selection
@@ -685,7 +756,10 @@ public sealed class MarkdownEditor : Control
             int indexInLine = 0;
             foreach (var run in BuildLineRuns(line, content, y, lineHeight))
             {
-                g.DrawString(run.Text, mono, run.Brush, run.X, y + 1f);
+                // The painter measures with TextFormat.Typographic; drawing with the
+                // default GDI+ format made glyphs wider than the selection and caret
+                // rectangles and hid the last few characters of every line from selection.
+                g.DrawString(run.Text, mono, run.Brush, run.X, y + 1f, TextFormat.Typographic);
                 indexInLine += run.Text.Length;
             }
 
@@ -778,7 +852,7 @@ public sealed class MarkdownEditor : Control
             }
 
             using var text = new SolidBrush(_theme.Colors.Text);
-            g.DrawString(labels[i], font, text, item.X + 4f, item.Y + 1f);
+            g.DrawString(labels[i], font, text, item.X + 4f, item.Y + 1f, TextFormat.Typographic);
         }
     }
 
@@ -856,6 +930,12 @@ public sealed class MarkdownEditor : Control
         TokenKind.Property => Colors.TypeName,
         TokenKind.Tag => Colors.Accent,
         TokenKind.Attribute => Colors.Function,
+        TokenKind.ImageAlt => Colors.MarkdownImageAlt,
+        TokenKind.ImageUrl => Colors.MarkdownImageUrl,
+        TokenKind.ImageTitle => Colors.MarkdownImageTitle,
+        TokenKind.LinkText => Colors.MarkdownLinkText,
+        TokenKind.LinkUrl => Colors.MarkdownLinkUrl,
+        TokenKind.LinkTitle => Colors.MarkdownLinkTitle,
         _ => Colors.Text,
     };
 
@@ -2535,6 +2615,51 @@ public sealed class MarkdownEditor : Control
         return line.Start + best;
     }
 
+    /// <summary>Returns the link, image or badge covering a character offset, if any.</summary>
+    public InlineObject? ObjectAtOffset(int offset)
+    {
+        if (!ReferenceEquals(_objectsText, _text))
+        {
+            _objects = InlineObjectParser.FindAll(_text);
+            _objectsText = _text;
+        }
+
+        return InlineObjectParser.FindAt(_objects!, offset);
+    }
+
+    /// <summary>
+    /// Selects the complex inline object at <paramref name="offset"/> and asks the host
+    /// to open its editor. Returns false when the offset is not inside such an object.
+    /// </summary>
+    public bool ActivateObjectAt(int offset)
+    {
+        InlineObject? obj = ObjectAtOffset(offset);
+        if (obj is null)
+        {
+            return false;
+        }
+
+        _anchor = Math.Clamp(obj.Start, 0, _text.Length);
+        _caret = Math.Clamp(obj.Start + obj.Length, 0, _text.Length);
+        _dragging = false;
+        EnsureCaretVisible();
+        Invalidate();
+        CaretMoved?.Invoke(this, EventArgs.Empty);
+        ComplexObjectActivated?.Invoke(this, new InlineObjectEventArgs(obj));
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces a range from the complex-object editor. Works in Source mode too:
+    /// the dialog is an explicit edit even though ordinary typing stays read-only.
+    /// </summary>
+    public void ReplaceObject(int start, int length, string replacement)
+    {
+        start = Math.Clamp(start, 0, _text.Length);
+        length = Math.Clamp(length, 0, _text.Length - start);
+        ApplyEdit(start, length, replacement ?? string.Empty, start + (replacement ?? string.Empty).Length, start + (replacement ?? string.Empty).Length);
+    }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
@@ -2557,6 +2682,13 @@ public sealed class MarkdownEditor : Control
         {
             case 2:
             {
+                // A double click on a link, image or badge opens its structured editor;
+                // anywhere else it keeps the familiar word selection.
+                if (ActivateObjectAt(offset))
+                {
+                    return;
+                }
+
                 int start = offset;
                 while (start > 0 && !char.IsWhiteSpace(_text[start - 1]))
                 {

@@ -597,15 +597,7 @@ public sealed partial class MainForm
             return;
         }
 
-        if (_mode == ViewMode.Rendered || _previewVisible)
-        {
-            _view.ScrollToAnchor(heading.Id);
-            RecordNavigation(new NavEntry(_active.Id, Anchor: heading.Id));
-        }
-        else
-        {
-            GoToLine(heading.Line);
-        }
+        NavigateToAnchor(heading.Id);
     }
 
     private void ShowAbout()

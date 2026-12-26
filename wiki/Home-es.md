@@ -47,4 +47,4 @@ PolyForm Noncommercial 1.0.0 — ver [LICENSE](https://github.com/paulmann/MD.Vi
 
 * **Vista previa de impresión** — `Ctrl+P` abre la vista previa integrada en lugar del diálogo de Windows 11 que muestra «This app doesn't support print preview»; las páginas salen del mismo motor de paginación que la impresión.
 * **Ajustes de impresión** — impresora y sus propiedades, «Agregar impresora…», configuración de página, orientación, tamaño de papel, calidad, bandeja, modo de color, dúplex, copias, intercalado, rango de páginas, imprimir en archivo.
-* 584 comprobaciones, 0 advertencias del compilador.
+* 602 comprobaciones, 0 advertencias del compilador.

@@ -128,6 +128,8 @@ public sealed partial class MainForm : Form
     private bool _syncingFromView;
     private CancellationTokenSource? _layoutCts;
     private int _layoutRevision;
+    private int _navigationParseRevision;
+    private CancellationTokenSource? _navigationCts;
     private MarkdownRenderer? _backgroundRenderer;
 
     // Runtime mirror of the persisted preferences: command-line switches change these
@@ -259,6 +261,7 @@ public sealed partial class MainForm : Form
         _editor.FilesDropped += (_, files) => InsertEditorFiles(files);
         _editor.SymbolPaletteRequested += (_, _) => ShowSymbolPalette();
         _editor.TableEditorRequested += (_, _) => ShowTableEditor();
+        _editor.ComplexObjectActivated += (_, e) => ShowComplexObjectEditor(e.Object);
 
         _find = new FindBar { Visible = false };
         _find.QueryChanged += (_, query) => RunSearch(query);
@@ -274,10 +277,6 @@ public sealed partial class MainForm : Form
         _autosaveTimer = new System.Windows.Forms.Timer { Interval = Math.Clamp(settings.AutosaveSeconds, 5, 300) * 1000 };
         _autosaveTimer.Tick += (_, _) => AutosaveNow();
         _autosaveTimer.Start();
-        Disposed += (_, _) =>
-        {
-            try { _autosaveTimer.Stop(); _autosaveTimer.Dispose(); } catch { /* form is gone */ }
-        };
 
         _previewTimer = new System.Windows.Forms.Timer { Interval = 220 };
         _previewTimer.Tick += (_, _) =>
@@ -709,7 +708,12 @@ public sealed partial class MainForm : Form
 
         if (mode is ViewMode requested)
         {
+            ViewMode previous = _mode;
             SetMode(requested);
+            if (previous != requested && anchor is { Length: > 0 })
+            {
+                NavigateToAnchor(anchor, record: false);
+            }
         }
 
         if (line is int target)
@@ -858,7 +862,7 @@ public sealed partial class MainForm : Form
         if (_active.PendingAnchor is { Length: > 0 } anchor)
         {
             _active.PendingAnchor = null;
-            NavigateToAnchor(anchor);
+            NavigateToAnchor(anchor, record: false);
         }
 
         WatchFile();
@@ -1097,13 +1101,56 @@ public sealed partial class MainForm : Form
         }
     }
 
+    /// <summary>Opens the structured editor for a link, image or badge double-clicked in the source.</summary>
+    private void ShowComplexObjectEditor(InlineObject obj)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        string before = _editor.Text;
+        if (obj.Start < 0 || obj.Length < 0 || obj.Start + obj.Length > before.Length)
+        {
+            return;
+        }
+
+        string original = before.Substring(obj.Start, obj.Length);
+
+        using var dialog = new ComplexObjectDialog(_theme, obj, _active.Path, ParseOptions());
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        string replacement = obj.ApplyContinuationPrefixes(dialog.ResultMarkdown);
+        string current = _editor.Text;
+        if (obj.Start < 0 || obj.Length < 0 || obj.Start + obj.Length > current.Length
+            || !string.Equals(original, current.Substring(obj.Start, obj.Length), StringComparison.Ordinal))
+        {
+            Toast(L.T("object.stale"));
+            return;
+        }
+
+        if (string.Equals(original, replacement, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _editor.Focus();
+        _editor.ReplaceObject(obj.Start, obj.Length, replacement);
+    }
+
     private const int BackgroundLayoutThreshold = 200_000;
+    private const int NavigationBackgroundThreshold = 8_000;
 
     private void StartBackgroundPreview(Session session)
     {
-        _layoutCts?.Cancel();
+        CancelQuietly(_layoutCts);
         var cts = new CancellationTokenSource();
         _layoutCts = cts;
+        int sessionId = session.Id;
+        SynchronizationContext? uiContext = SynchronizationContext.Current;
         int revision = ++_layoutRevision;
         string text = session.Text;
         string? path = session.Path;
@@ -1132,24 +1179,43 @@ public sealed partial class MainForm : Form
                     return;
                 }
 
-                BeginInvoke(() =>
+                bool posted = false;
+                try
                 {
-                    if (IsDisposed || revision != _layoutRevision || _active is null)
+                    BeginInvoke(() =>
                     {
-                        return;
-                    }
+                        if (IsDisposed || revision != _layoutRevision || _active is null || _active.Id != sessionId)
+                        {
+                            result.Dispose();
+                            return;
+                        }
 
-                    _active.Document = result.Document;
-                    UpdateStatistics(_active);
-                    _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
-                    _renderer.AdoptLayout(result.Document, result.Layout, width);
-                    _backgroundRenderer = result.Renderer;
-                    _view.RebindLayout();
-                    _outline.SetDocument(_active.Document);
-                    _outline.SetHeader(_active.Title, Stats(_active));
-                    SyncGlossary();
-                    UpdateStatus();
-                });
+                        _active.Document = result.Document;
+                        UpdateStatistics(_active);
+                        _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
+                        _renderer.AdoptLayout(result.Document, result.Layout, width);
+                        MarkdownRenderer? previousBackground = _backgroundRenderer;
+                        _backgroundRenderer = result.Renderer;
+                        _view.RebindLayout();
+                        if (!ReferenceEquals(previousBackground, _backgroundRenderer))
+                        {
+                            previousBackground?.Dispose();
+                        }
+
+                        _outline.SetDocument(_active.Document);
+                        _outline.SetHeader(_active.Title, Stats(_active));
+                        SyncGlossary();
+                        UpdateStatus();
+                    });
+                    posted = true;
+                }
+                finally
+                {
+                    if (!posted)
+                    {
+                        result.Dispose();
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -1161,7 +1227,11 @@ public sealed partial class MainForm : Form
                     BeginInvoke(() => Toast(ex.Message));
                 }
             }
-        }, cts.Token);
+            finally
+            {
+                DisposeCts(cts, uiContext);
+            }
+        });
     }
 
     private void RefreshPreview()
@@ -1178,7 +1248,7 @@ public sealed partial class MainForm : Form
             return;
         }
 
-        _layoutCts?.Cancel();
+        CancelQuietly(_layoutCts);
         _layoutRevision++;
         float scroll = _view.ScrollY;
         _active.Document = Parse(_active.Text, _active.Path);
@@ -1206,9 +1276,11 @@ public sealed partial class MainForm : Form
 
     private bool SplitPreviewActive => _mode == ViewMode.Editor && _previewVisible && _active is not null;
 
-    private void SyncPreviewToEditor()
+    private void SyncPreviewToEditor() => SyncPreviewToEditor(force: false);
+
+    private void SyncPreviewToEditor(bool force)
     {
-        if (_syncingFromView || !SplitPreviewActive || _renderer.Layout is not { } layout)
+        if (_syncingFromView || (!force && _navigatingHistory) || !SplitPreviewActive || _renderer.Layout is not { } layout)
         {
             return;
         }
@@ -1219,7 +1291,7 @@ public sealed partial class MainForm : Form
 
     private void SyncPreviewViewport()
     {
-        if (_syncingFromView || !SplitPreviewActive || _renderer.Layout is not { } layout)
+        if (_syncingFromView || _navigatingHistory || !SplitPreviewActive || _renderer.Layout is not { } layout)
         {
             return;
         }
@@ -1801,22 +1873,235 @@ public sealed partial class MainForm : Form
 
     private void NavigateToAnchor(string id, bool record = true)
     {
-        if (id.Length == 0)
+        if (id.Length == 0 || _active is null)
         {
             return;
         }
 
-        if (_mode == ViewMode.Rendered || _previewVisible)
+        if (_mode == ViewMode.Rendered)
         {
             _view.ScrollToAnchor(id);
-            if (record && _active is not null)
+            _outline.SetActive(id);
+            if (record)
             {
                 RecordNavigation(new NavEntry(_active.Id, Anchor: id));
             }
+
+            return;
         }
-        else
+
+        // Editor and Source edit text that may have changed since the last render,
+        // so resolve the heading against the live editor text first. Reuse the
+        // parsed document while the text still matches it: outline clicks must
+        // not rebuild the full AST on the UI thread for large documents.
+        string liveText = _mode is ViewMode.Editor or ViewMode.Source ? _editor.Text : _active.Text;
+        MarkdownDocument? document = _active.Document;
+        bool liveMatches = document is not null
+            && (string.Equals(document.Source.Text, liveText, StringComparison.Ordinal)
+                || SourceText.MatchesNormalized(liveText, document.Source.Text));
+        if (!liveMatches)
         {
-            GoToLine(1, record: false);
+            if (liveText.Length > NavigationBackgroundThreshold)
+            {
+                ParseNavigationInBackground(id, liveText, record);
+                return;
+            }
+
+            document = Parse(liveText, _active.Path);
+        }
+
+        CancelNavigationParse();
+
+        HeadingInfo? heading = document!.Outline.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.Ordinal));
+        if (heading is null)
+        {
+            heading = _active.Document?.Outline.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.Ordinal));
+        }
+
+        if (heading is null)
+        {
+            return;
+        }
+
+        NavigateToHeading(heading, record, syncView: liveMatches);
+    }
+
+    /// <summary>Resolves a heading out of live editor text off the UI thread for large documents.</summary>
+    private void ParseNavigationInBackground(string id, string text, bool record)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        int sessionId = _active.Id;
+        int caretAtStart = _editor.CaretIndex;
+        string? path = _active.Path;
+        MarkdownOptions options = ParseOptions();
+        CancelNavigationParse();
+        var cts = new CancellationTokenSource();
+        _navigationCts = cts;
+        SynchronizationContext? uiContext = SynchronizationContext.Current;
+        CancellationToken token = cts.Token;
+        int revision = _navigationParseRevision;
+        Task.Run(() =>
+        {
+            try
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                MarkdownDocument parsed;
+                try
+                {
+                    parsed = new MarkdownParser().Parse(text, options, path);
+                }
+                catch (Exception ex)
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        if (!IsDisposed)
+                        {
+                            BeginInvoke(() => Toast(ex.Message));
+                        }
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // The window closed while the error was being reported.
+                    }
+
+                    return;
+                }
+
+                if (token.IsCancellationRequested || IsDisposed || !IsHandleCreated)
+                {
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        if (revision != _navigationParseRevision || IsDisposed || _active is null
+                            || _active.Id != sessionId || _mode is not (ViewMode.Editor or ViewMode.Source)
+                            || _editor.CaretIndex != caretAtStart)
+                        {
+                            return;
+                        }
+
+                        string live = _editor.Text;
+                        if (!string.Equals(live, text, StringComparison.Ordinal))
+                        {
+                            return;
+                        }
+
+                        HeadingInfo? heading = parsed.Outline.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.Ordinal));
+                        if (heading is not null)
+                        {
+                            NavigateToHeading(heading, record, syncView: false);
+                        }
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // The window closed while the background parse was running.
+                }
+            }
+            finally
+            {
+                DisposeCts(cts, uiContext);
+            }
+        });
+    }
+
+    private static void DisposeCts(CancellationTokenSource cts, SynchronizationContext? uiContext)
+    {
+        if (uiContext is not null)
+        {
+            try
+            {
+                uiContext.Post(_ => cts.Dispose(), null);
+                return;
+            }
+            catch (InvalidOperationException)
+            {
+                // The UI context is gone; the worker owns the last reference.
+            }
+        }
+
+        cts.Dispose();
+    }
+
+    private void CancelNavigationParse()
+    {
+        _navigationParseRevision++;
+        if (_navigationCts is { } cts)
+        {
+            _navigationCts = null;
+            CancelQuietly(cts);
+        }
+    }
+
+    private static void CancelQuietly(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The background task that owned the source already completed and disposed it.
+        }
+    }
+
+    private void NavigateToHeading(HeadingInfo heading, bool record = true, bool syncView = true, bool focusEditor = true)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        bool split = _mode == ViewMode.Editor && _previewVisible;
+        if (_mode == ViewMode.Rendered)
+        {
+            _view.ScrollToAnchor(heading.Id);
+            _outline.SetActive(heading.Id);
+            if (record)
+            {
+                RecordNavigation(new NavEntry(_active.Id, Anchor: heading.Id));
+            }
+
+            return;
+        }
+
+        _editor.ScrollToLine(heading.Line);
+        if (split && syncView)
+        {
+            _view.ScrollToAnchor(heading.Id);
+        }
+
+        if (focusEditor)
+        {
+            _editor.Focus();
+        }
+        _outline.SetActive(heading.Id);
+        if (record)
+        {
+            RecordNavigation(split
+                ? new NavEntry(_active.Id, Anchor: heading.Id, Line: heading.Line, Caret: _editor.CaretIndex)
+                : new NavEntry(_active.Id, Line: heading.Line, Caret: _editor.CaretIndex));
         }
     }
 
@@ -2666,8 +2951,21 @@ public sealed partial class MainForm : Form
         _history.Push(entry);
     }
 
-    private NavEntry CurrentEntry() =>
-        new(_active?.Id ?? 0, ScrollY: _view.Visible ? _view.ScrollY : 0f, Caret: _editor.CaretIndex);
+    private NavEntry CurrentEntry()
+    {
+        // Updating the current entry with live scroll/caret must not erase an
+        // anchor target recorded for it, otherwise Back → Forward in split view
+        // would lose the heading and leave the preview where Back put it.
+        NavEntry? current = _history.Current;
+        bool sameSession = _active is not null && current is not null && current.SessionId == _active.Id;
+        bool anchored = sameSession && SplitPreviewActive && current!.Anchor is { Length: > 0 };
+        return new NavEntry(
+            _active?.Id ?? 0,
+            Anchor: anchored ? current!.Anchor : null,
+            Line: anchored ? current!.Line : null,
+            ScrollY: _view.Visible ? _view.ScrollY : 0f,
+            Caret: _editor.CaretIndex);
+    }
 
     public bool CanGoBack => _history.CanGoBack && _active is not null;
 
@@ -2727,13 +3025,29 @@ public sealed partial class MainForm : Form
                 ActivateSession(_sessions.IndexOf(session));
             }
 
-            if (entry.Anchor is { Length: > 0 } anchor && (_mode == ViewMode.Rendered || _previewVisible))
+            if (entry.Anchor is { Length: > 0 } anchor && (_mode == ViewMode.Rendered || SplitPreviewActive))
             {
-                _view.ScrollToAnchor(anchor);
+                // Restore the editor position before scrolling the preview, and only
+                // apply a caret that really belongs to the recorded heading line:
+                // older entries carry Caret=0, which would jump the editor to line 1.
+                if (_mode != ViewMode.Rendered && entry.Line is int anchorLine)
+                {
+                    if (_editor.LineForOffset(entry.Caret) == anchorLine)
+                    {
+                        _editor.GoToOffset(entry.Caret);
+                    }
+                    else
+                    {
+                        _editor.ScrollToLine(anchorLine);
+                    }
+                }
+
+                _view.ScrollToAnchor(anchor, animate: false);
             }
             else if (entry.Line is int line)
             {
                 GoToLine(line, record: false);
+                SyncPreviewToEditor(force: true);
             }
             else if (_mode == ViewMode.Rendered)
             {
@@ -2743,6 +3057,7 @@ public sealed partial class MainForm : Form
             {
                 _editor.GoToOffset(entry.Caret);
                 _editor.Focus();
+                SyncPreviewToEditor(force: true);
             }
 
             UpdateStatus();
@@ -3511,6 +3826,49 @@ public sealed partial class MainForm : Form
         }
 
         return sb.ToString();
+    }
+
+    private static void StopAndDispose(System.Windows.Forms.Timer? timer)
+    {
+        if (timer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            timer.Stop();
+            timer.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed by a previous cleanup path.
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            CancelNavigationParse();
+            CancelQuietly(_layoutCts);
+            _layoutCts = null;
+            _watcher?.Dispose();
+            _watcher = null;
+            StopAndDispose(_autosaveTimer);
+            StopAndDispose(_previewTimer);
+            StopAndDispose(_toastTimer);
+            StopAndDispose(_statsTimer);
+            StopAndDispose(_watchTimer);
+            _replaceDialog?.Dispose();
+            _replaceDialog = null;
+            _view.Renderer = null;
+            _renderer.Dispose();
+            _backgroundRenderer?.Dispose();
+            _backgroundRenderer = null;
+        }
+
+        base.Dispose(disposing);
     }
 }
 

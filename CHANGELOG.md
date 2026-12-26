@@ -6,6 +6,42 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Markdown object editor**: double-clicking a link, image or nested badge in Editor or Source opens
+  `ComplexObjectDialog` with a field for every part (alt/text, image or link address, tooltip), a
+  live preview rendered by the standard `MarkdownRenderer`, a **Choose file…** button for address
+  fields that keeps ordinary text editing, and `PathGuard` rejection of UNC and device paths. The
+  `ComplexObjectActivated` event is raised by `MarkdownEditor` and handled by `MainForm`; the dialog
+  works in Editor and Source.
+- **Structured inline objects**: `InlineObjectParser` splits links, images and nested badges into
+  their parts, handling escaping, empty destinations, angle-bracket destinations, titles in quotes
+  or parentheses and quote/list/fence containers. New token kinds (`ImageAlt`, `ImageUrl`,
+  `ImageTitle`, `LinkText`, `LinkUrl`, `LinkTitle`) and palette colours (`MarkdownLink*`,
+  `MarkdownImage*`) colour each part in the light and dark themes.
+- **Outline navigation in Editor and Source**: heading line numbers are absolute (including headings
+  inside containers) in `BlockParser`; `MarkdownEditor` tracks logical lines and soft wraps;
+  `MainForm` jumps to the heading in Editor, Source and split preview; large documents parse the
+  outline in the background; Back/Forward history in split preview is restored correctly.
+
+### Fixed
+
+- **Editor and Source selection**: text is drawn with `TextFormat.Typographic`, matching the
+  measured layout, so the last glyphs of a line stay inside the selection rectangle and caret.
+- **Review hardening**: timers, `FileSystemWatcher`, renderers and cancellation sources are
+  disposed; background tasks cancel correctly; a background layout is not applied to another tab;
+  preview synchronisation is kept; math-block parsing is cached; normalised text matching no longer
+  allocates; a tab after a quote prefix is handled correctly.
+
+### Changed
+
+- **Theme tests**: the `theme` suite grows from 27 to 29 checks for the new markdown-object colour
+  pairs and their WCAG AA contrast in both themes.
+- Tests: 584 → 602 checks; the new `markdown objects` suite (16 checks) in
+  `MdViewer.Tests/ComplexObjectTests.cs` covers structured inline objects, part colours, the object
+  editor dialog, outline navigation in Editor/Source, split-preview history, selection glyph bounds,
+  logical line numbering and container-aware parsing.
+
 ## [1.9.1] — 2026-12-24
 
 ### Security
@@ -730,7 +766,7 @@ painter — no browser engine, no runtime dependency.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
 
-[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...HEAD
 [1.8.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.2...v1.6.3

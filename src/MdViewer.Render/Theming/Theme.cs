@@ -99,6 +99,20 @@ public sealed class Palette
 
     public required Color Punctuation { get; init; }
 
+    /// <summary>Markdown object tokens: link text, link address, link tooltip.</summary>
+    public required Color MarkdownLinkText { get; init; }
+
+    public required Color MarkdownLinkUrl { get; init; }
+
+    public required Color MarkdownLinkTitle { get; init; }
+
+    /// <summary>Markdown object tokens: image description, image address, image tooltip.</summary>
+    public required Color MarkdownImageAlt { get; init; }
+
+    public required Color MarkdownImageUrl { get; init; }
+
+    public required Color MarkdownImageTitle { get; init; }
+
     /// <summary>Diff view: added line background, removed line background and their text/bar tones.</summary>
     public required Color DiffAddBg { get; init; }
 

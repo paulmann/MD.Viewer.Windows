@@ -66,4 +66,4 @@ PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Vi
 
 * **Print preview** — `Ctrl+P` opens the built-in preview instead of the Windows 11 dialog that reports “This app doesn't support print preview”; pages come from the same pagination engine as printing.
 * **Print settings** — printer choice and properties, add-a-printer link, page setup, orientation, paper size, quality, tray, colour mode, duplex, copies, collation, page range, print to file.
-* 584 checks, zero compiler warnings.
+* 602 checks, zero compiler warnings.
