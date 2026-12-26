@@ -2,7 +2,7 @@
 
 ## Install
 
-Run `MD.Viewer-1.9.1-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
+Run `MD.Viewer-1.10.0-setup.exe`. It installs into `C:\Program Files\Deynekin\MD.Viewer`, adds an
 entry to *Installed apps*, offers shortcuts (Start menu, desktop, Quick Launch, Favorites) and
 registers `.md`. Silent switches and the install/uninstall checklist:
 [docs/INSTALLER.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/docs/INSTALLER.md).
@@ -125,11 +125,10 @@ width, remember the last mode, outline sidebar. The reader controls live in the 
 are stored in the same file (`ReadingFontSize`, `ReadingLineHeight`, `ReadingFont`, `PaletteJson`,
 `FocusMode`, `ColumnWidth`, `CollapseCode`). Settings survive both upgrade and uninstall.
 
-## New in 1.9.1
+## New in 1.10.0
 
-* **Security (MDV-015, MDV-016)** — the HTML paste URL filter strips control characters before parsing a scheme, rejects backslash/UNC/mixed-slash targets and keeps relative links with colons in the query or fragment; DOCX import reads `word/document.xml` with DTD processing prohibited and no external resolver.
-* **Print preview** — the printer chosen in **Page setup…** is adopted by the settings pane and used for printing; a refreshed printer list applies the fallback device; printer driver failures fall back instead of escaping the dialog.
-* **Print preview** — `Ctrl+P` opens MD Viewer's own preview window instead of the Windows 11 dialog that reports “This app doesn't support print preview”; **File → Print…** and `--print` open the same window.
-* **Print settings** — printer choice and properties, add a printer, page setup, orientation, paper size, quality, tray, colour, duplex, copies, collation, page range, print to file.
-* **Navigation and zoom** — page buttons, whole page / page width, scroll; `Enter` prints, `Esc` closes.
-* **Checks** — 575 → 584.
+* **Markdown object editor** — double-clicking a link, image or nested badge in Editor or Source opens fields for every part (alt/text, image or link address, tooltip) with a live preview from the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are rejected, and the dialog works in Editor and Source.
+* **Structured inline objects** — `InlineObjectParser` splits links, images and nested badges into their parts (escaping, empty and angle-bracket destinations, quoted/parenthesized titles, quote/list/fence containers); every part has its own token kind and palette colour in the light and dark themes, with WCAG checks.
+* **Outline navigation in Editor and Source** — headings inside containers keep absolute line numbers, the outline jumps to the heading in Editor, Source and split preview, large documents parse the outline in the background, and split-preview Back/Forward history is restored.
+* **Selection and review fixes** — text is drawn with `TextFormat.Typographic` so glyphs stay inside the selection rectangle and caret; timers, watchers, renderers and cancellation sources are disposed, background tasks cancel cleanly, background layouts stay on their tab, preview sync and math-block caching are fixed, normalized matching is allocation-free, and a tab after a quote prefix works.
+* **Checks** — 584 → 602.

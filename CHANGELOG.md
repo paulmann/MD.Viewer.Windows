@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-26
+
 ### Added
 
 - **Markdown object editor**: double-clicking a link, image or nested badge in Editor or Source opens
@@ -24,15 +26,6 @@ All notable changes to this project are documented here. The format follows
   `MainForm` jumps to the heading in Editor, Source and split preview; large documents parse the
   outline in the background; Back/Forward history in split preview is restored correctly.
 
-### Fixed
-
-- **Editor and Source selection**: text is drawn with `TextFormat.Typographic`, matching the
-  measured layout, so the last glyphs of a line stay inside the selection rectangle and caret.
-- **Review hardening**: timers, `FileSystemWatcher`, renderers and cancellation sources are
-  disposed; background tasks cancel correctly; a background layout is not applied to another tab;
-  preview synchronisation is kept; math-block parsing is cached; normalised text matching no longer
-  allocates; a tab after a quote prefix is handled correctly.
-
 ### Changed
 
 - **Theme tests**: the `theme` suite grows from 27 to 29 checks for the new markdown-object colour
@@ -41,6 +34,15 @@ All notable changes to this project are documented here. The format follows
   `MdViewer.Tests/ComplexObjectTests.cs` covers structured inline objects, part colours, the object
   editor dialog, outline navigation in Editor/Source, split-preview history, selection glyph bounds,
   logical line numbering and container-aware parsing.
+
+### Fixed
+
+- **Editor and Source selection**: text is drawn with `TextFormat.Typographic`, matching the
+  measured layout, so the last glyphs of a line stay inside the selection rectangle and caret.
+- **Review hardening**: timers, `FileSystemWatcher`, renderers and cancellation sources are
+  disposed; background tasks cancel correctly; a background layout is not applied to another tab;
+  preview synchronisation is kept; math-block parsing is cached; normalised text matching no longer
+  allocates; a tab after a quote prefix is handled correctly.
 
 ## [1.9.1] — 2026-12-24
 
@@ -766,7 +768,10 @@ painter — no browser engine, no runtime dependency.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
 
-[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...v1.10.0
+[1.9.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.0...v1.9.1
+[1.9.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.6.2...v1.6.3

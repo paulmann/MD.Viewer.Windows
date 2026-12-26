@@ -3,6 +3,14 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.10.0 — 2026-12-26
+
+* **Markdown-Objekt-Editor**: ein Doppelklick auf Link, Bild oder verschachteltes Badge in Editor oder Quelle öffnet je Teil ein eigenes Feld (Alt/Text, Bild- oder Linkadresse, Tooltip) mit Live-Vorschau über den Standard-`MarkdownRenderer`; **Datei wählen…** füllt Adressfelder, UNC- und Gerätepfade werden abgelehnt, der Dialog funktioniert in Editor und Quelle.
+* **Strukturierte Inline-Objekte**: `InlineObjectParser` zerlegt Links, Bilder und verschachtelte Badges in ihre Teile (Escaping, leere Ziele und Ziele in spitzen Klammern, Titel in Anführungszeichen/Klammern, Quote-/Listen-/Fence-Container); jeder Teil hat eigene Token-Art und Palettenfarbe in hellem und dunklem Theme samt WCAG-Prüfungen.
+* **Gliederungsnavigation in Editor und Quelle**: Überschriften in Containern behalten absolute Zeilennummern, die Gliederung springt in Editor, Quelle und Split-Vorschau zum Ziel, große Dokumente parsen die Gliederung im Hintergrund, und der Zurück/Vor-Verlauf der Split-Vorschau wird wiederhergestellt.
+* **Fixes**: Text wird mit `TextFormat.Typographic` gezeichnet, sodass Glyphen im Auswahlrechteck und an der Schreibmarke bleiben; Timer, Watcher, Renderer und Abbruchquellen werden freigegeben, Hintergrundaufgaben sauber abgebrochen, Hintergrundlayouts bleiben in ihrem Tab, Vorschausynchronisierung und Math-Block-Cache sind korrigiert, normalisierter Textvergleich alloziert nicht mehr, und ein Tab nach einem Zitatpräfix funktioniert.
+* Tests: 584 → 602 Prüfungen.
+
 ## 1.9.1 — 2026-12-24
 
 * **Sicherheit (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` entfernt Steuerzeichen vor der Schema-Prüfung (so gilt `java<TAB>script:x` als `javascript:`), lehnt Backslash-, UNC- und Misch-Slash-Ziele ab und behält relative Links, deren Doppelpunkt zu Pfad, Query oder Fragment gehört (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` liest `word/document.xml` mit `DtdProcessing.Prohibit`, ohne XML-Resolver und mit begrenzten Entitäts- und Dokumentzeichen. Links und Bildquellen aus eingefügtem HTML laufen jetzt durch diesen Filter (Raster-Data-URIs bleiben nur für Bilder erlaubt).

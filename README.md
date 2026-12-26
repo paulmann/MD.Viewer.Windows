@@ -20,7 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
-- [What's new in 1.9.1](#whats-new-in-191)
+- [What's new in 1.10.0](#whats-new-in-1100)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -80,23 +80,25 @@ light and dark mode without a single web asset.
 
 ---
 
-## What's new in 1.9.1
+## What's new in 1.10.0
 
-* **Security (MDV-015, MDV-016)** — the HTML paste URL filter strips control characters before
-  parsing a scheme, rejects backslash/UNC/mixed-slash targets and keeps relative links with colons
-  in the query or fragment; DOCX import reads `word/document.xml` with DTD processing prohibited
-  and no external resolver.
-* **Print preview** — the printer chosen in **Page setup…** is now adopted by the settings pane and
-  used for printing; a refreshed printer list applies the fallback device; printer driver failures
-  fall back instead of escaping the dialog.
-* **Print preview** — `Ctrl+P`, **File → Print…** and `--print` open MD Viewer's own preview window
-  instead of the Windows 11 system dialog that reports “This app doesn't support print preview”.
-  Pages are rendered by the same pagination engine that prints them.
-* **Print settings** — printer choice with refresh, printer properties and an add-a-printer link,
-  page setup, orientation, paper size, print quality, paper source, colour mode, duplex, copies,
-  collation, page range, print to file, whole-page / page-width zoom and page navigation.
-* **Printing fixes** — a page that ended early at a block boundary no longer paints the next page's
-  first blocks in its bottom margin; 602 checks, zero compiler warnings.
+* **Markdown object editor** — double-clicking a link, image or nested badge in Editor or Source
+  opens fields for every part (alt/text, image or link address, tooltip) with a live preview from
+  the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are
+  rejected, and the dialog works in Editor and Source.
+* **Structured inline objects** — `InlineObjectParser` splits links, images and nested badges into
+  their parts (escaping, empty and angle-bracket destinations, quoted/parenthesized titles,
+  quote/list/fence containers); every part has its own token kind and palette colour in the light
+  and dark themes, with WCAG checks.
+* **Outline navigation in Editor and Source** — headings inside containers keep absolute line
+  numbers, the outline jumps to the heading in Editor, Source and split preview, large documents
+  parse the outline in the background, and split-preview Back/Forward history is restored.
+* **Selection and review fixes** — text is drawn with `TextFormat.Typographic` so glyphs stay
+  inside the selection rectangle and caret; timers, watchers, renderers and cancellation sources
+  are disposed, background tasks cancel cleanly, background layouts stay on their tab, preview
+  sync and math-block caching are fixed, normalized matching is allocation-free, and a tab after a
+  quote prefix works.
+* 602 checks, zero compiler warnings.
 
 ---
 ## Requirements
@@ -115,7 +117,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.9.1-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.10.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).

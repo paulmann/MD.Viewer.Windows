@@ -4,6 +4,14 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.10.0 — 2026-12-26
+
+* **Markdown object editor**: double-clicking a link, image or nested badge in Editor or Source opens fields for every part (alt/text, image or link address, tooltip) with a live preview from the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are rejected, and the dialog works in Editor and Source.
+* **Structured inline objects**: `InlineObjectParser` splits links, images and nested badges into their parts (escaping, empty and angle-bracket destinations, quoted/parenthesized titles, quote/list/fence containers); every part has its own token kind and palette colour in the light and dark themes, with WCAG checks.
+* **Outline navigation in Editor and Source**: headings inside containers keep absolute line numbers, the outline jumps to the heading in Editor, Source and split preview, large documents parse the outline in the background, and split-preview Back/Forward history is restored.
+* **Fixes**: text is drawn with `TextFormat.Typographic` so glyphs stay inside the selection rectangle and caret; timers, watchers, renderers and cancellation sources are disposed, background tasks cancel cleanly, background layouts stay on their tab, preview sync and math-block caching are fixed, normalized matching is allocation-free, and a tab after a quote prefix works.
+* Tests: 584 → 602 checks.
+
 ## 1.9.1 — 2026-12-24
 
 * **Security (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` strips control characters before parsing a scheme (so `java<TAB>script:x` is judged as `javascript:`), rejects backslash, UNC and mixed-slash targets, and keeps relative links whose colon belongs to the path, query or fragment (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` reads `word/document.xml` with `DtdProcessing.Prohibit`, no XML resolver and bounded entity/document characters. Pasted HTML links and image sources now route through this filter (raster data URIs stay allowed for images only).

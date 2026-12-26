@@ -59,11 +59,10 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## New in 1.9.1
+## New in 1.10.0
 
-* **Security (MDV-015, MDV-016)** — the HTML paste URL filter strips control characters before parsing a scheme, rejects backslash/UNC/mixed-slash targets and keeps relative links with colons in the query or fragment; DOCX import reads `word/document.xml` with DTD processing prohibited and no external resolver.
-* **Print preview** — the printer chosen in **Page setup…** is adopted by the settings pane and used for printing; a refreshed printer list applies the fallback device; printer driver failures fall back instead of escaping the dialog.
-
-* **Print preview** — `Ctrl+P` opens the built-in preview instead of the Windows 11 dialog that reports “This app doesn't support print preview”; pages come from the same pagination engine as printing.
-* **Print settings** — printer choice and properties, add-a-printer link, page setup, orientation, paper size, quality, tray, colour mode, duplex, copies, collation, page range, print to file.
+* **Markdown object editor** — double-clicking a link, image or nested badge in Editor or Source opens fields for every part (alt/text, image or link address, tooltip) with a live preview from the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are rejected, and the dialog works in Editor and Source.
+* **Structured inline objects** — `InlineObjectParser` splits links, images and nested badges into their parts (escaping, empty and angle-bracket destinations, quoted/parenthesized titles, quote/list/fence containers); every part has its own token kind and palette colour in the light and dark themes, with WCAG checks.
+* **Outline navigation in Editor and Source** — headings inside containers keep absolute line numbers, the outline jumps to the heading in Editor, Source and split preview, large documents parse the outline in the background, and split-preview Back/Forward history is restored.
+* **Selection and review fixes** — text is drawn with `TextFormat.Typographic` so glyphs stay inside the selection rectangle and caret; timers, watchers, renderers and cancellation sources are disposed, background tasks cancel cleanly, background layouts stay on their tab, preview sync and math-block caching are fixed, normalized matching is allocation-free, and a tab after a quote prefix works.
 * 602 checks, zero compiler warnings.

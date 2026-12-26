@@ -3,6 +3,14 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.10.0 — 2026-12-26
+
+* **Editor de objetos Markdown**: doble clic en un enlace, imagen o insignia anidada en Editor o Fuente abre un campo por parte (alt/texto, dirección de imagen o enlace, tooltip) con vista previa en vivo mediante el `MarkdownRenderer` estándar; **Elegir archivo…** rellena las direcciones, se rechazan rutas UNC y de dispositivo, y funciona en Editor y Fuente.
+* **Objetos inline estructurados**: `InlineObjectParser` separa enlaces, imágenes e insignias anidadas en sus partes (escapado, destinos vacíos y entre ángulos, títulos entre comillas/paréntesis, contenedores quote/lista/fences); cada parte tiene su propio tipo de token y color de paleta en temas claro y oscuro, con pruebas WCAG.
+* **Navegación por el esquema en Editor y Fuente**: los encabezados dentro de contenedores conservan números de línea absolutos, el esquema salta al encabezado en Editor, Fuente y vista previa dividida, los documentos grandes analizan el esquema en segundo plano y se restaura el historial Atrás/Adelante de la vista previa dividida.
+* **Correcciones**: el texto se dibuja con `TextFormat.Typographic` para que los glifos queden dentro del rectángulo de selección y del cursor; temporizadores, watchers, renderizadores y fuentes de cancelación se liberan, las tareas en segundo plano se cancelan correctamente, el diseño en segundo plano no pasa a otra pestaña, se corrigen la sincronización de la vista previa y la caché de bloques math, la comparación normalizada no asigna memoria y un tabulador tras prefijo de cita funciona.
+* Pruebas: 584 → 602 comprobaciones.
+
 ## 1.9.1 — 2026-12-24
 
 * **Seguridad (MDV-015, MDV-016)**: `HtmlToMarkdown.IsSafeUrl` elimina caracteres de control antes de analizar el esquema (así `java<TAB>script:x` se juzga como `javascript:`), rechaza destinos con barra invertida, UNC o barras mixtas y conserva los enlaces relativos cuyo dos puntos pertenece a la ruta, la consulta o el fragmento (`search?q=a:b`, `docs/page.md#sec:1`); `DocxImporter` lee `word/document.xml` con `DtdProcessing.Prohibit`, sin resolver XML y con límites de entidades y caracteres. Los enlaces y fuentes de imagen del HTML pegado pasan ahora por este filtro (las data-URI raster solo se permiten para imágenes).
