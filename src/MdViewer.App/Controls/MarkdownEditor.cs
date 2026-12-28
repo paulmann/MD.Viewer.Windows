@@ -2649,6 +2649,7 @@ public sealed class MarkdownEditor : Control
         format.DropDownItems.Add(tableEditor);
         _contextMenu.Items.Add(format);
         Add("fmt.symbols", () => SymbolPaletteRequested?.Invoke(this, EventArgs.Empty), !IsReadOnly);
+        ThemeMenuRenderer.Apply(_contextMenu, _theme);
     }
 
     private void CopySelection()

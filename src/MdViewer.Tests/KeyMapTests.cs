@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
 using MdViewer.App;
@@ -152,6 +153,21 @@ public static class KeyMapTests
             Harness.True(handled, "capture key handled by the form");
             Harness.False(dialog.IsCapturing, "capture completed");
             Harness.Equal("Ctrl+Alt+S", dialog.Working.ChordFor("save"), "binding assigned through ProcessCmdKey");
+        });
+
+        Harness.Test("bindings dialog paints disabled button captions with the theme muted text", () =>
+        {
+            Theme dark = ThemeCatalog.Dark;
+            using var dialog = new KeyBindingsDialog(new KeyMap(), dark);
+            Button? resetOne = dialog.Controls.OfType<Button>()
+                .FirstOrDefault(b => string.Equals(b.Text, L.T("keys.resetOne"), StringComparison.Ordinal));
+            Harness.True(resetOne is not null, "reset action button exists");
+            Harness.False(resetOne!.Enabled, "default action cannot be reset");
+            PropertyInfo? caption = resetOne.GetType().GetProperty("CaptionColor", BindingFlags.Instance | BindingFlags.NonPublic);
+            Harness.True(caption is not null, "themed caption colour exposed");
+            var color = (Color)caption!.GetValue(resetOne)!;
+            Harness.Equal(dark.Colors.TextMuted, color, "disabled caption is muted, not system black");
+            Harness.True(color != Color.Black, "disabled caption is not black on the dark surface");
         });
 
         Harness.Test("MainForm loads persisted key bindings and dispatches commands", () =>

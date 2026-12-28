@@ -30,6 +30,9 @@ public static class ThemeTests
             Harness.Test($"{name}: links pass AA", () =>
                 CheckPair(palette, palette.Link, palette.Surface, 4.5, "link"));
 
+            Harness.Test($"{name}: disabled button captions stay readable", () =>
+                CheckPair(palette, palette.TextMuted, palette.Elevated, 4.5, "disabled button"));
+
             Harness.Test($"{name}: code text on code background", () =>
                 CheckPair(palette, palette.CodeText, palette.CodeBg, 7.0, "code"));
 

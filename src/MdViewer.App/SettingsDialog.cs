@@ -1065,7 +1065,7 @@ public sealed class SettingsDialog : Form
         Row bindings = _rows.First(r => r.Id == "bindings");
         cancel.Bounds = new RectangleF(x, bottom, S(92f), S(28f));
         ok.Bounds = new RectangleF(x - S(100f), bottom, S(92f), S(28f));
-        bindings.Bounds = new RectangleF(margin, bottom, S(190f), S(28f));
+        bindings.Bounds = new RectangleF(margin, bottom, S(250f), S(28f));
         DrawButton(g, bindings);
         DrawButton(g, ok);
         DrawButton(g, cancel);

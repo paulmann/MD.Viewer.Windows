@@ -251,9 +251,19 @@ internal sealed class InfoDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(560, 340);
         BackColor = theme.Colors.Surface;
         ForeColor = theme.Colors.Text;
+
+        Font textFont = new("Segoe UI", 10.5f);
+        string bodyText = body.Replace("\n", Environment.NewLine);
+        Size measured = TextRenderer.MeasureText(
+            bodyText,
+            textFont,
+            new Size(516, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+        bool needsScroll = measured.Height > 560;
+        int clientHeight = needsScroll ? 660 : Math.Clamp(measured.Height + 100, 180, 660);
+        ClientSize = new Size(560, clientHeight);
 
         var text = new TextBox
         {
@@ -262,10 +272,10 @@ internal sealed class InfoDialog : Form
             BorderStyle = BorderStyle.None,
             BackColor = theme.Colors.Surface,
             ForeColor = theme.Colors.Text,
-            Font = new Font("Segoe UI", 10.5f),
-            Text = body.Replace("\n", Environment.NewLine),
+            Font = textFont,
+            Text = bodyText,
             Bounds = new Rectangle(22, 20, ClientSize.Width - 44, ClientSize.Height - 84),
-            ScrollBars = ScrollBars.Vertical,
+            ScrollBars = needsScroll ? ScrollBars.Vertical : ScrollBars.None,
         };
 
         var ok = new Button
@@ -273,8 +283,13 @@ internal sealed class InfoDialog : Form
             Text = "OK",
             DialogResult = DialogResult.OK,
             Bounds = new Rectangle(ClientSize.Width - 108, ClientSize.Height - 48, 86, 30),
-            FlatStyle = FlatStyle.System,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = theme.Colors.Elevated,
+            ForeColor = theme.Colors.Text,
         };
+        ok.FlatAppearance.BorderColor = theme.Colors.BorderStrong;
+        ok.FlatAppearance.MouseOverBackColor = theme.Colors.Hover;
+        ok.FlatAppearance.MouseDownBackColor = theme.Colors.AccentSoft;
 
         Controls.Add(text);
         Controls.Add(ok);

@@ -484,7 +484,7 @@ public sealed partial class MainForm
 
     private ContextMenuStrip BuildMenu()
     {
-        var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer() };
+        var menu = new ContextMenuStrip { ShowImageMargin = false };
         bool hasDoc = _active?.Document is not null;
         bool hasPath = _active?.Path is not null;
 
@@ -578,7 +578,6 @@ public sealed partial class MainForm
         AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
         AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc, "replace");
         AddTo(edit, L.T("menu.findInFiles"), ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F, true, "findInFiles");
-        AddTo(edit, L.T("menu.keyBindings"), ShowKeyBindings, Keys.None, true);
 
         bool editorReady = _mode == ViewMode.Editor && hasDoc;
         var format = new ToolStripMenuItem(L.T("menu.format")) { Enabled = editorReady };
@@ -816,6 +815,7 @@ public sealed partial class MainForm
 
         menu.Items.Add(theme);
         Separator();
+        Add(L.T("menu.keyBindings"), ShowKeyBindings, Keys.None, true);
         Add(L.T("menu.shortcuts"), ShowShortcuts, Keys.F1, true, "shortcuts");
         Add(L.T("menu.preferences"), ShowPreferences, Keys.Control | Keys.Oemcomma, true, "preferences");
         Add(L.T("menu.settings"), () => OpenExternal(_settings.Directory), Keys.None);
@@ -823,6 +823,7 @@ public sealed partial class MainForm
         Separator();
         Add(L.T("menu.exit"), Close, Keys.Alt | Keys.F4);
 
+        ThemeMenuRenderer.Apply(menu, _theme);
         return menu;
     }
 

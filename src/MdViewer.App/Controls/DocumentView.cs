@@ -1247,6 +1247,7 @@ public sealed class DocumentView : Control
         selectAll.Enabled = SelectionMap is { Lines.Count: > 0 };
         selectAll.Click += (_, _) => SelectAll();
         _contextMenu.Items.Add(selectAll);
+        ThemeMenuRenderer.Apply(_contextMenu, Renderer?.Theme ?? ThemeCatalog.Light);
     }
 
     private void CopyLink(string target)

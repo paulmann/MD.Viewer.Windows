@@ -9,7 +9,7 @@ public sealed class KeyBindingsDialog : Form
 {
     private readonly KeyMap _working;
     private readonly Theme _theme;
-    private readonly ListView _list;
+    private readonly DataGridView _list;
     private readonly Label _hint;
     private readonly Label _status;
     private readonly Button _assign;
@@ -47,26 +47,49 @@ public sealed class KeyBindingsDialog : Form
             Location = new Point(12, 10),
             Size = new Size(616, 44),
             ForeColor = theme.Colors.TextMuted,
+            BackColor = theme.Colors.Surface,
         };
 
-        _list = new ListView
+        _list = new DataGridView
         {
             Location = new Point(12, 58),
             Size = new Size(616, 301),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
-            View = View.Details,
-            FullRowSelect = true,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            AllowUserToResizeRows = false,
+            AllowUserToOrderColumns = false,
             MultiSelect = false,
-            HideSelection = false,
-            GridLines = false,
-            HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            RowHeadersVisible = false,
+            ColumnHeadersHeight = 28,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            EnableHeadersVisualStyles = false,
+            BackgroundColor = theme.IsDark ? theme.Colors.Elevated : theme.Colors.Surface,
+            GridColor = theme.Colors.Border,
             BorderStyle = BorderStyle.FixedSingle,
-            BackColor = theme.IsDark ? theme.Colors.Elevated : theme.Colors.Surface,
-            ForeColor = theme.Colors.Text,
+            ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = theme.IsDark ? theme.Colors.Canvas : theme.Colors.Elevated,
+                ForeColor = theme.Colors.TextMuted,
+                SelectionBackColor = theme.IsDark ? theme.Colors.Canvas : theme.Colors.Elevated,
+                Alignment = DataGridViewContentAlignment.MiddleLeft,
+            },
+            DefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = theme.IsDark ? theme.Colors.Elevated : theme.Colors.Surface,
+                ForeColor = theme.Colors.Text,
+                SelectionBackColor = theme.Colors.AccentSoft,
+                SelectionForeColor = theme.Colors.Text,
+                Font = new Font("Segoe UI", 9.5f),
+            },
+            RowTemplate = { Height = 28 },
         };
-        _list.Columns.Add(L.T("keys.col.action"), 250);
-        _list.Columns.Add(L.T("keys.col.current"), 170);
-        _list.Columns.Add(L.T("keys.col.default"), 160);
+        _list.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("keys.col.action"), FillWeight = 34, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _list.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("keys.col.current"), FillWeight = 33, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _list.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("keys.col.default"), FillWeight = 33, SortMode = DataGridViewColumnSortMode.NotSortable });
 
         _status = new Label
         {
@@ -74,24 +97,32 @@ public sealed class KeyBindingsDialog : Form
             Location = new Point(12, 366),
             Size = new Size(616, 22),
             AutoEllipsis = true,
+            ForeColor = theme.Colors.Text,
+            BackColor = theme.Colors.Surface,
         };
 
-        _assign = new Button { Text = L.T("keys.assign"), Location = new Point(12, 398), Width = 130, Height = 30 };
-        _resetOne = new Button { Text = L.T("keys.resetOne"), Location = new Point(150, 398), Width = 150, Height = 30 };
-        _resetAll = new Button { Text = L.T("keys.reset"), Location = new Point(308, 398), Width = 118, Height = 30 };
-        _ok = new Button { Text = L.T("keys.ok"), Location = new Point(436, 398), Width = 92, Height = 30 };
-        _cancel = new Button { Text = L.T("keys.cancel"), Location = new Point(536, 398), Width = 92, Height = 30 };
+        _assign = MakeButton(L.T("keys.assign"), 12, 130);
+        _resetOne = MakeButton(L.T("keys.resetOne"), 150, 150);
+        _resetAll = MakeButton(L.T("keys.reset"), 308, 118);
+        _ok = MakeButton(L.T("keys.ok"), 436, 92);
+        _cancel = MakeButton(L.T("keys.cancel"), 536, 92);
 
-        _list.SelectedIndexChanged += (_, _) =>
+        _list.SelectionChanged += (_, _) =>
         {
-            if (_list.SelectedIndices.Count > 0)
+            if (_list.SelectedRows.Count > 0)
             {
-                _selected = _list.SelectedIndices[0];
+                _selected = _list.SelectedRows[0].Index;
             }
 
             UpdateButtons();
         };
-        _list.DoubleClick += (_, _) => BeginCapture();
+        _list.CellDoubleClick += (_, e) =>
+        {
+            if (e.RowIndex >= 0)
+            {
+                BeginCapture();
+            }
+        };
         _list.KeyDown += (_, e) =>
         {
             if (!_capturing && e.KeyCode is Keys.Enter or Keys.F2)
@@ -275,6 +306,22 @@ public sealed class KeyBindingsDialog : Form
         return command is null ? id : L.T(command.LabelKey);
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+
+    private ThemeButton MakeButton(string text, int x, int width)
+    {
+        return new ThemeButton(text, _theme)
+        {
+            Location = new Point(x, 398),
+            Width = width,
+            Height = 30,
+        };
+    }
+
     private void CancelDialog()
     {
         ResultMap = null;
@@ -301,30 +348,28 @@ public sealed class KeyBindingsDialog : Form
     private void RefreshList()
     {
         int selected = _selected;
-        if (_list.SelectedIndices.Count > 0)
+        if (_list.SelectedRows.Count > 0)
         {
-            selected = _list.SelectedIndices[0];
+            selected = _list.SelectedRows[0].Index;
         }
 
-        _list.BeginUpdate();
-        _list.Items.Clear();
+        _list.Rows.Clear();
         foreach (KeyCommand command in KeyMap.Commands)
         {
-            var item = new ListViewItem(L.T(command.LabelKey));
             string current = _working.ChordFor(command.Id);
             string fallback = _working.DefaultChordFor(command.Id);
-            item.SubItems.Add(current);
-            item.SubItems.Add(fallback);
-            item.UseItemStyleForSubItems = false;
-            item.SubItems[1].ForeColor = string.Equals(current, fallback, StringComparison.Ordinal)
+            int rowIndex = _list.Rows.Add(L.T(command.LabelKey), current, fallback);
+            DataGridViewRow row = _list.Rows[rowIndex];
+            Color currentColor = string.Equals(current, fallback, StringComparison.Ordinal)
                 ? _theme.Colors.Text
                 : _theme.Colors.Accent;
-            item.SubItems[2].ForeColor = _theme.Colors.TextMuted;
-            _list.Items.Add(item);
+            row.Cells[1].Style.ForeColor = currentColor;
+            row.Cells[1].Style.SelectionForeColor = currentColor;
+            row.Cells[2].Style.ForeColor = _theme.Colors.TextMuted;
+            row.Cells[2].Style.SelectionForeColor = _theme.Colors.TextMuted;
         }
 
-        _list.EndUpdate();
-        if (selected >= 0 && selected < _list.Items.Count)
+        if (selected >= 0 && selected < _list.Rows.Count)
         {
             SelectIndex(selected);
         }
@@ -336,25 +381,21 @@ public sealed class KeyBindingsDialog : Form
 
     private void SelectIndex(int index)
     {
-        if (index < 0 || index >= _list.Items.Count)
+        if (index < 0 || index >= _list.Rows.Count)
         {
             return;
         }
 
         _selected = index;
-        _list.SelectedIndices.Clear();
-        _list.SelectedIndices.Add(index);
-        if (_list.IsHandleCreated)
-        {
-            _list.EnsureVisible(index);
-        }
-
+        _list.ClearSelection();
+        _list.CurrentCell = _list.Rows[index].Cells[0];
+        _list.Rows[index].Selected = true;
         UpdateButtons();
     }
 
     private void UpdateButtons()
     {
-        bool hasSelection = _list.SelectedIndices.Count > 0 && _selected >= 0 && _selected < KeyMap.Commands.Length;
+        bool hasSelection = _selected >= 0 && _selected < KeyMap.Commands.Length && _list.Rows.Count > 0;
         _list.Enabled = !_capturing;
         _assign.Enabled = !_capturing && hasSelection;
         _resetOne.Enabled = !_capturing && hasSelection && !_working.IsDefault(SelectedCommandId);
