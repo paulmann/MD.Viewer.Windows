@@ -3,6 +3,13 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**: se ejecutó la cadena completa de revisión (StyleCop/Roslynator/SonarAnalyzer y `dotnet format`); los autofixes y correcciones manuales resuelven los hallazgos de producción Bug/Vulnerability/Critical/Blocker, y la tercera pasada no encuentra ninguno. Quedan 22 falsos positivos de pruebas (`Random` determinista, `GC.Collect` intencional, `http://` en pruebas de red) y el backlog de 494 style + 93 reliability (principalmente S1075/SA1401/CA1859/SYSLIB1054), que no se suprimen a propósito.
+* **Fiabilidad**: timeouts explícitos en todos los `Regex` de los parsers de diagramas/LaTeX, `InlineParser`, `FindInFiles` y `EpubExporter`; corregidos la entrada duplicada de la tabla de negaciones de MathParser, ramas idénticas, comparación exacta de centinelas float y un `continue` redundante; `CancellationToken` se propaga por `Task.Run`, `ContinueWith`, `WriteAsync` y `FlushAsync`, con escritura asíncrona en `WebFetch` y el servidor de pruebas.
+* **Endurecimiento y limpieza**: ruta absoluta de `explorer.exe` para `RevealInExplorer` y los ajustes de impresión; se eliminó el `http://` literal de las pistas en alemán/hindi; se quitaron campos/variables muertos y operadores null-forgiving redundantes; se mejoraron `DefinitionItem`, `CommandNames`, `PaperSizeNames`, bloqueos seguros para hilos, localización y formato.
+* Pruebas: 602 comprobaciones, 0 advertencias del compilador.
+
 ## 1.10.0 — 2026-12-26
 
 * **Editor de objetos Markdown**: doble clic en un enlace, imagen o insignia anidada en Editor o Fuente abre un campo por parte (alt/texto, dirección de imagen o enlace, tooltip) con vista previa en vivo mediante el `MarkdownRenderer` estándar; **Elegir archivo…** rellena las direcciones, se rechazan rutas UNC y de dispositivo, y funciona en Editor y Fuente.

@@ -4,6 +4,13 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**: the full review pipeline (StyleCop/Roslynator/SonarAnalyzer and `dotnet format`) was run; analyzer autofixes and manual fixes resolve the production Bug/Vulnerability/Critical/Blocker findings, and the third pass reports none. Remaining items are 22 test false positives (deterministic `Random`, intentional `GC.Collect`, `http://` in network tests) and the style/reliability backlog (494 style + 93 reliability, mainly S1075/SA1401/CA1859/SYSLIB1054), intentionally not suppressed.
+* **Reliability**: explicit timeouts on every `Regex` in the diagram/LaTeX parsers, `InlineParser`, `FindInFiles` and `EpubExporter`; duplicate math negation entry, identical branches, float-sentinel comparison and a redundant `continue` fixed; `CancellationToken` flows through `Task.Run`, `ContinueWith`, `WriteAsync` and `FlushAsync`, with async writes in `WebFetch` and the test server.
+* **Hardening and cleanup**: absolute `explorer.exe` path for `RevealInExplorer` and print settings; literal `http://` removed from German/Hindi hints; dead fields/locals and redundant null-forgiving operators removed; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, locks, localization and formatting improved.
+* Tests: 602 checks, zero compiler warnings.
+
 ## 1.10.0 — 2026-12-26
 
 * **Markdown object editor**: double-clicking a link, image or nested badge in Editor or Source opens fields for every part (alt/text, image or link address, tooltip) with a live preview from the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are rejected, and the dialog works in Editor and Source.

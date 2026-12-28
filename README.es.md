@@ -96,10 +96,9 @@ English (README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
 PolyForm Noncommercial License 1.0.0 — ver [LICENSE](LICENSE).
 
-## Novedades de la 1.10.0
+## Novedades de la 1.10.1
 
-* **Editor de objetos Markdown** — doble clic en un enlace, imagen o insignia anidada en Editor o Fuente abre un campo por parte (alt/texto, dirección de imagen o enlace, tooltip) con vista previa en vivo mediante el `MarkdownRenderer` estándar; **Elegir archivo…** rellena las direcciones, se rechazan rutas UNC y de dispositivo, y funciona en Editor y Fuente.
-* **Objetos inline estructurados** — `InlineObjectParser` separa enlaces, imágenes e insignias anidadas en sus partes (escapado, destinos vacíos y entre ángulos, títulos entre comillas/paréntesis, contenedores quote/lista/fences); cada parte tiene su propio tipo de token y color de paleta en temas claro y oscuro, con pruebas WCAG.
-* **Navegación por el esquema en Editor y Fuente** — los encabezados dentro de contenedores conservan números de línea absolutos, el esquema salta al encabezado en Editor, Fuente y vista previa dividida, los documentos grandes analizan el esquema en segundo plano y se restaura el historial Atrás/Adelante de la vista previa dividida.
-* **Correcciones de selección y revisión** — el texto se dibuja con `TextFormat.Typographic` para que los glifos queden dentro del rectángulo de selección y del cursor; temporizadores, watchers, renderizadores y fuentes de cancelación se liberan, las tareas en segundo plano se cancelan correctamente, el diseño en segundo plano no pasa a otra pestaña, se corrigen la sincronización de la vista previa y la caché de bloques math, la comparación normalizada no asigna memoria y un tabulador tras prefijo de cita funciona.
-* 602 comprobaciones, 0 advertencias del compilador.
+* **csharp-code-review** — se ejecutó la cadena completa de revisión (StyleCop/Roslynator/SonarAnalyzer y `dotnet format`); los autofixes y correcciones manuales resuelven los hallazgos de producción Bug/Vulnerability/Critical/Blocker, y la tercera pasada no encuentra ninguno.
+* **Fiabilidad** — timeouts explícitos en todos los `Regex` de los parsers de diagramas/LaTeX, `InlineParser`, `FindInFiles` y `EpubExporter`; corregidos la entrada duplicada de la tabla de negaciones de MathParser, ramas idénticas, comparación exacta de centinelas float y un `continue` redundante; `CancellationToken` se propaga por `Task.Run`, `ContinueWith`, `WriteAsync` y `FlushAsync`, con escritura asíncrona en `WebFetch` y el servidor de pruebas.
+* **Endurecimiento y limpieza** — `RevealInExplorer` y los ajustes de impresión usan la ruta absoluta de `explorer.exe`; se eliminó el `http://` literal de las pistas en alemán/hindi; se quitaron campos/variables muertos y operadores null-forgiving redundantes; se mejoraron `DefinitionItem`, `CommandNames`, `PaperSizeNames`, bloqueos seguros para hilos, localización y formato.
+* 602 comprobaciones, 0 advertencias del compilador. Los 22 falsos positivos de pruebas y el backlog de 494 style + 93 reliability se dejan sin suprimir a propósito.

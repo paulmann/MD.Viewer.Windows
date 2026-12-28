@@ -2,7 +2,7 @@
 
 ## 安装
 
-运行 `MD.Viewer-1.10.0-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
+运行 `MD.Viewer-1.10.1-setup.exe`：安装到 `C:\Program Files\Deynekin\MD.Viewer`，创建开始菜单/桌面快捷方式并关联 `.md`（静默参数见 `docs/INSTALLER.md`）。
 **便携**：`mdview.exe` 可放在任意位置，.NET 运行时已内置；`--portable` 或 exe 旁的 `mdview.portable`
 标记文件会把 `settings.json` 放在程序目录。
 
@@ -35,10 +35,9 @@ UNC/SMB 路径与 http/https URL 可按需打开；超过 64 MB 的文档拒绝�
 
 `%APPDATA%\MD.Viewer\settings.json`（便携模式下在 exe 旁）；原子写入；超过 1 MB 的文件被忽略。
 
-## 1.10.0 新功能
+## 1.10.1 新功能
 
-* **Markdown 对象编辑器** — 在编辑器或源码视图中双击链接、图片或嵌套徽章，会按部分打开独立字段（替代文本/文字、图片或链接地址、提示），并用标准 `MarkdownRenderer` 实时预览；**“选择文件…”** 按钮填充地址字段，拒绝 UNC 和设备路径，编辑器和源码视图均可用。
-* **结构化行内对象** — `InlineObjectParser` 将链接、图片和嵌套徽章拆分为各个部分（转义、空地址与尖括号地址、引号/括号标题、引用/列表/代码围栏容器）；每个部分拥有独立的令牌类型以及浅色/深色主题中的调色板颜色，并通过 WCAG 检查。
-* **编辑器与源码视图的大纲导航** — 容器内的标题保留绝对行号，大纲可在编辑器、源码视图和分栏预览中跳转到标题，大型文档在后台解析大纲，分栏预览的后退/前进历史可恢复。
-* **选区与评审修复** — 使用 `TextFormat.Typographic` 绘制文本，使字形不超出选区矩形和光标；定时器、监视器、渲染器和取消令牌均被释放，后台任务正确取消，后台布局不会应用到其他标签页，修复预览同步和 math 块解析缓存，规范化文本匹配不再分配内存，引用前缀后的制表符可正常处理。
-* **测试** — 584 → 602。
+* **csharp-code-review**：运行完整审查流水线（StyleCop/Roslynator/SonarAnalyzer 与 `dotnet format`）；分析器自动修复和手动修复消除了生产代码中的 Bug/Vulnerability/Critical/Blocker 发现，第三次复查不再发现此类问题。
+* **可靠性** — 为图表/LaTeX 解析器、`InlineParser`、`FindInFiles` 和 `EpubExporter` 中的所有 `Regex` 添加显式超时；修复 MathParser 否定表中的重复项、相同分支、浮点哨兵精确比较以及多余的 `continue`；`CancellationToken` 贯穿 `Task.Run`、`ContinueWith`、`WriteAsync` 和 `FlushAsync`，并在 `WebFetch` 与测试服务器中使用异步写入。
+* **加固与清理** — `RevealInExplorer` 和打印设置使用 `explorer.exe` 绝对路径；从德语/印地语提示中移除字面量 `http://`；删除无用字段/局部变量和多余的 null-forgiving 运算符；改进 `DefinitionItem`、`CommandNames`、`PaperSizeNames`、线程安全锁、本地化和格式。
+* **测试** — 602。

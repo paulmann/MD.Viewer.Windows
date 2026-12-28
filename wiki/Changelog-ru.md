@@ -2,6 +2,13 @@
 
 Каноническая история — [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**: прогнан полный конвейер ревью (StyleCop/Roslynator/SonarAnalyzer и `dotnet format`); автофиксы и ручные правки устранили production-находки Bug/Vulnerability/Critical/Blocker, третий контрольный прогон их не находит. Остались 22 тестовых ложных срабатывания (детерминированный `Random`, намеренный `GC.Collect`, `http://` в сетевых тестах) и backlog 494 style + 93 reliability (в основном S1075/SA1401/CA1859/SYSLIB1054), которые намеренно не подавляются.
+* **Надёжность**: явные таймауты у всех `Regex` в парсерах диаграмм/LaTeX, `InlineParser`, `FindInFiles` и `EpubExporter`; исправлены дублирующая запись в таблице отрицаний MathParser, одинаковые ветви условий, точное сравнение float-сентинелов и лишний `continue`; `CancellationToken` передаётся в `Task.Run`, `ContinueWith`, `WriteAsync` и `FlushAsync`, асинхронная запись в `WebFetch` и тестовом сервере.
+* **Безопасность и чистка**: `RevealInExplorer` и параметры печати используют абсолютный путь к `explorer.exe`; из подсказок De/Hi убран буквальный `http://`; удалены мёртвые поля/переменные и лишние null-forgiving; улучшены `DefinitionItem`, `CommandNames`, `PaperSizeNames`, потокобезопасные блокировки, локализация и форматирование.
+* Тесты: 602 проверки, 0 предупреждений компилятора.
+
 ## 1.10.0 — 2026-12-26
 
 * **Редактор сложных объектов**: двойной клик по ссылке, изображению или вложенному бейджу в Editor или Source открывает поля для каждой части (alt/текст, адрес изображения или ссылки, подсказка) с живым предпросмотром на штатном `MarkdownRenderer`; кнопка **«Выбрать файл…»** заполняет адресные поля, UNC- и device-пути отклоняются, редактор работает в Editor и Source.

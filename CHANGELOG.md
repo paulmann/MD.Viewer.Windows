@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.10.1] — 2026-12-28
+
+### Changed
+
+- **csharp-code-review pipeline**: the full analysis chain (StyleCop/Roslynator/SonarAnalyzer plus
+  `dotnet format`) was run over the codebase; analyzer autofixes and manual fixes were applied. The
+  third control pass reports no production Bug/Vulnerability/Critical/Blocker findings. Remaining
+  review items are test false positives (deterministic `Random` in fuzz tests, intentional
+  `GC.Collect`, `http://` in network tests — 22 findings) and the style/reliability backlog (494
+  style + 93 reliability, mainly S1075/SA1401/CA1859/SYSLIB1054), intentionally not suppressed.
+
+### Fixed
+
+- **Regex timeouts (S6444)**: all `Regex` instances in the diagram/LaTeX parsers, `InlineParser`,
+  `FindInFiles` and `EpubExporter` now use explicit timeouts.
+- **Parser and selection defects**: a duplicate entry in the `MathParser` negation table (CA2244),
+  identical conditional branches (S3923), exact float-sentinel comparison in `TextSelection`
+  (S1244) and a redundant `continue` (S1751) were fixed.
+- **Cancellation and async I/O**: `CancellationToken` is passed through `Task.Run`, `ContinueWith`,
+  `WriteAsync` and `FlushAsync` (S8949), with asynchronous writes in `WebFetch` and the test server
+  (S6966).
+- **Process and localization hardening**: `RevealInExplorer` and print-settings opening use the
+  absolute `explorer.exe` path (S4036), and literal `http://` was removed from the German/Hindi
+  user hints (S5332).
+- **Cleanup**: dead fields/locals and redundant null-forgiving operators were removed; `DefinitionItem`,
+  `CommandNames`, `PaperSizeNames`, thread-safe locks, localization and formatting were improved.
+- Tests: 602 checks remain green, zero compiler warnings.
+
 ## [1.10.0] — 2026-12-26
 
 ### Added
@@ -768,7 +796,8 @@ painter — no browser engine, no runtime dependency.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
 
-[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.8.0...v1.9.0

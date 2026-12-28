@@ -3,6 +3,13 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**: Die vollständige Prüfkette (StyleCop/Roslynator/SonarAnalyzer und `dotnet format`) wurde ausgeführt; Analyzer-Autofixes und manuelle Korrekturen beheben die Production-Funde Bug/Vulnerability/Critical/Blocker, der dritte Kontrolllauf meldet keine mehr. Verblieben sind 22 Test-Fehlalarme (deterministisches `Random`, absichtliches `GC.Collect`, `http://` in Netzwerktests) und der Backlog aus 494 Style- + 93 Reliability-Funden (vor allem S1075/SA1401/CA1859/SYSLIB1054), die bewusst nicht unterdrückt werden.
+* **Zuverlässigkeit**: explizite Timeouts für alle `Regex` in den Diagramm-/LaTeX-Parsern, `InlineParser`, `FindInFiles` und `EpubExporter`; doppelter Eintrag in der MathParser-Negationstabelle, identische Zweige, Float-Sentinel-Vergleich und überflüssiges `continue` behoben; `CancellationToken` wird durch `Task.Run`, `ContinueWith`, `WriteAsync` und `FlushAsync` gereicht, asynchrones Schreiben in `WebFetch` und im Testserver.
+* **Härtung und Aufräumen**: absoluter `explorer.exe`-Pfad für `RevealInExplorer` und Druckeinstellungen; wörtliches `http://` aus den deutschen/hindi Hinweisen entfernt; tote Felder, lokale Variablen und überflüssige Null-Forgiving-Operatoren entfernt; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, threadsichere Sperren, Lokalisierung und Formatierung verbessert.
+* Tests: 602 Prüfungen, 0 Compiler-Warnungen.
+
 ## 1.10.0 — 2026-12-26
 
 * **Markdown-Objekt-Editor**: ein Doppelklick auf Link, Bild oder verschachteltes Badge in Editor oder Quelle öffnet je Teil ein eigenes Feld (Alt/Text, Bild- oder Linkadresse, Tooltip) mit Live-Vorschau über den Standard-`MarkdownRenderer`; **Datei wählen…** füllt Adressfelder, UNC- und Gerätepfade werden abgelehnt, der Dialog funktioniert in Editor und Quelle.

@@ -2,6 +2,13 @@
 
 完整历史见 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md)。
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**：运行完整审查流水线（StyleCop/Roslynator/SonarAnalyzer 与 `dotnet format`）；分析器自动修复和手动修复消除了生产代码中的 Bug/Vulnerability/Critical/Blocker 发现，第三次复查不再发现此类问题。剩余 22 个测试误报（确定性 `Random`、故意的 `GC.Collect`、网络测试中的 `http://`）以及 494 个 style + 93 个 reliability 积压项（主要是 S1075/SA1401/CA1859/SYSLIB1054），有意不予抑制。
+* **可靠性**：为图表/LaTeX 解析器、`InlineParser`、`FindInFiles` 和 `EpubExporter` 中的所有 `Regex` 添加显式超时；修复 MathParser 否定表中的重复项、相同分支、浮点哨兵精确比较以及多余的 `continue`；`CancellationToken` 贯穿 `Task.Run`、`ContinueWith`、`WriteAsync` 和 `FlushAsync`，并在 `WebFetch` 与测试服务器中使用异步写入。
+* **加固与清理**：`RevealInExplorer` 和打印设置使用 `explorer.exe` 绝对路径；从德语/印地语提示中移除字面量 `http://`；删除无用字段/局部变量和多余的 null-forgiving 运算符；改进 `DefinitionItem`、`CommandNames`、`PaperSizeNames`、线程安全锁、本地化和格式。
+* 测试：602 项检查，0 条编译警告。
+
 ## 1.10.0 — 2026-12-26
 
 * **Markdown 对象编辑器**：在编辑器或源码视图中双击链接、图片或嵌套徽章，会按部分打开独立字段（替代文本/文字、图片或链接地址、提示），并用标准 `MarkdownRenderer` 实时预览；**“选择文件…”** 按钮填充地址字段，拒绝 UNC 和设备路径，编辑器和源码视图均可用。

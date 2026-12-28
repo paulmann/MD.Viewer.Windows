@@ -59,10 +59,9 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## New in 1.10.0
+## New in 1.10.1
 
-* **Markdown object editor** — double-clicking a link, image or nested badge in Editor or Source opens fields for every part (alt/text, image or link address, tooltip) with a live preview from the standard `MarkdownRenderer`; **Choose file…** fills address fields, UNC and device paths are rejected, and the dialog works in Editor and Source.
-* **Structured inline objects** — `InlineObjectParser` splits links, images and nested badges into their parts (escaping, empty and angle-bracket destinations, quoted/parenthesized titles, quote/list/fence containers); every part has its own token kind and palette colour in the light and dark themes, with WCAG checks.
-* **Outline navigation in Editor and Source** — headings inside containers keep absolute line numbers, the outline jumps to the heading in Editor, Source and split preview, large documents parse the outline in the background, and split-preview Back/Forward history is restored.
-* **Selection and review fixes** — text is drawn with `TextFormat.Typographic` so glyphs stay inside the selection rectangle and caret; timers, watchers, renderers and cancellation sources are disposed, background tasks cancel cleanly, background layouts stay on their tab, preview sync and math-block caching are fixed, normalized matching is allocation-free, and a tab after a quote prefix works.
+* **csharp-code-review hardening** — the full review pipeline (StyleCop/Roslynator/SonarAnalyzer and `dotnet format`) was run; analyzer autofixes and manual fixes resolve the production Bug/Vulnerability/Critical/Blocker findings, and the third pass reports none.
+* **Reliability** — explicit timeouts on every `Regex` in the diagram/LaTeX parsers, `InlineParser`, `FindInFiles` and `EpubExporter`; duplicate math negation entry, identical branches, float-sentinel comparison and a redundant `continue` fixed; `CancellationToken` flows through `Task.Run`, `ContinueWith`, `WriteAsync` and `FlushAsync`, with async writes in `WebFetch` and the test server.
+* **Hardening and cleanup** — `RevealInExplorer` and print settings use the absolute `explorer.exe` path; literal `http://` removed from German/Hindi hints; dead fields, locals and redundant null-forgiving operators removed; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, locks, localization and formatting improved.
 * 602 checks, zero compiler warnings.

@@ -2,6 +2,13 @@
 
 पूरा इतिहास [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) में है।
 
+## 1.10.1 — 2026-12-28
+
+* **csharp-code-review**: पूरा समीक्षा पाइपलाइन (StyleCop/Roslynator/SonarAnalyzer और `dotnet format`) चलाया गया; analyzer autofixes व मैनुअल सुधारों ने production में Bug/Vulnerability/Critical/Blocker निष्कर्ष दूर किए, तीसरे नियंत्रण पास में ऐसे निष्कर्ष नहीं हैं। शेष 22 टेस्ट false positives (निर्धारित `Random`, जानबूझकर `GC.Collect`, नेटवर्क टेस्ट में `http://`) और 494 style + 93 reliability बैकलॉग (मुख्यतः S1075/SA1401/CA1859/SYSLIB1054) जानबूझकर दबाए नहीं गए हैं।
+* **विश्वसनीयता**: डायग्राम/LaTeX पार्सर, `InlineParser`, `FindInFiles` और `EpubExporter` के सभी `Regex` में स्पष्ट timeout; MathParser नेगेशन तालिका की डुप्लिकेट प्रविष्टि, समान शाखाएँ, float-sentinel सटीक तुलना और अनावश्यक `continue` ठीक किए गए; `CancellationToken` अब `Task.Run`, `ContinueWith`, `WriteAsync` व `FlushAsync` में पास होता है, और `WebFetch` तथा टेस्ट सर्वर में async लेखन है।
+* **हार्डनिंग और सफ़ाई**: `RevealInExplorer` और प्रिंट सेटिंग्स के लिए पूर्ण `explorer.exe` पथ; जर्मन/हिंदी संकेतों से शाब्दिक `http://` हटाया गया; मृत फ़ील्ड/लोकल और अनावश्यक null-forgiving हटाए गए; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, थ्रेड-सेफ़ लॉक, स्थानीयकरण और फ़ॉर्मैटिंग सुधारे गए।
+* परीक्षण: 602 जाँचें, 0 कंपाइलर चेतावनियाँ।
+
 ## 1.10.0 — 2026-12-26
 
 * **Markdown ऑब्जेक्ट एडिटर**: एडिटर या सोर्स में किसी लिंक, छवि या नेस्टेड बैज पर डबल-क्लिक करने पर हर हिस्से के लिए अलग फ़ील्ड (alt/टेक्स्ट, छवि या लिंक पता, टूलटिप) खुलते हैं और मानक `MarkdownRenderer` से लाइव प्रीव्यू दिखता है; **फ़ाइल चुनें…** बटन पता फ़ील्ड भरता है, UNC/डिवाइस पथ अस्वीकार होते हैं, और यह एडिटर व सोर्स दोनों में काम करता है।
