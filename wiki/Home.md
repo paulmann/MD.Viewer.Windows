@@ -59,9 +59,10 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## New in 1.10.1
+## New in 1.11.0
 
-* **csharp-code-review hardening** — the full review pipeline (StyleCop/Roslynator/SonarAnalyzer and `dotnet format`) was run; analyzer autofixes and manual fixes resolve the production Bug/Vulnerability/Critical/Blocker findings, and the third pass reports none.
-* **Reliability** — explicit timeouts on every `Regex` in the diagram/LaTeX parsers, `InlineParser`, `FindInFiles` and `EpubExporter`; duplicate math negation entry, identical branches, float-sentinel comparison and a redundant `continue` fixed; `CancellationToken` flows through `Task.Run`, `ContinueWith`, `WriteAsync` and `FlushAsync`, with async writes in `WebFetch` and the test server.
-* **Hardening and cleanup** — `RevealInExplorer` and print settings use the absolute `explorer.exe` path; literal `http://` removed from German/Hindi hints; dead fields, locals and redundant null-forgiving operators removed; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, locks, localization and formatting improved.
-* 602 checks, zero compiler warnings.
+* **Settings dropdowns** — «Markdown compatibility» is now a real dropdown (four profiles, hover, click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme** dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.
+* **Configurable key bindings** — the remappable action list grows from 8 to 31 actions; user bindings replace the built-in shortcuts, the duplicate hard-coded `ProcessCmdKey` handlers were removed, and menu items show the current shortcuts.
+* **Key bindings editor** — `KeyBindingsDialog` shows Action / Assigned / Default, captures via **Assign…**, double-click, Enter or F2, cancels with Esc, names the owning action on conflicts, resets one action or all, and highlights changed bindings; Settings has a **Hotkeys…** button.
+* **Localization** — all new strings are translated into the six interface languages (en/ru/de/es/zh/hi).
+* 608 checks, zero compiler warnings.

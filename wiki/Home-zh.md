@@ -37,9 +37,10 @@ Windows 10/11 原生 Markdown 阅读器与编辑器：自研 CommonMark/GFM 解�
 
 PolyForm Noncommercial 1.0.0 — 见 [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE)。
 
-## 1.10.1 新功能
+## 1.11.0 新功能
 
-* **csharp-code-review**：运行完整审查流水线（StyleCop/Roslynator/SonarAnalyzer 与 `dotnet format`）；分析器自动修复和手动修复消除了生产代码中的 Bug/Vulnerability/Critical/Blocker 发现，第三次复查不再发现此类问题。
-* **可靠性** — 为图表/LaTeX 解析器、`InlineParser`、`FindInFiles` 和 `EpubExporter` 中的所有 `Regex` 添加显式超时；修复 MathParser 否定表中的重复项、相同分支、浮点哨兵精确比较以及多余的 `continue`；`CancellationToken` 贯穿 `Task.Run`、`ContinueWith`、`WriteAsync` 和 `FlushAsync`，并在 `WebFetch` 与测试服务器中使用异步写入。
-* **加固与清理** — `RevealInExplorer` 和打印设置使用 `explorer.exe` 绝对路径；从德语/印地语提示中移除字面量 `http://`；删除无用字段/局部变量和多余的 null-forgiving 运算符；改进 `DefinitionItem`、`CommandNames`、`PaperSizeNames`、线程安全锁、本地化和格式。
-* 602 项检查，0 条编译警告。
+* **设置中的下拉菜单** — «Markdown 兼容性» 现在是真正的下拉菜单（4 个配置，支持悬停、点击、键盘、点击外部关闭、同时只打开一个列表，并修复活动项高亮）；新增的 **主题** 下拉菜单（**跟随 Windows / 浅色 / 深色**）遵循相同规则，并在点击确定后应用。
+* **可自定义快捷键** — 可重新绑定的操作从 8 个扩展到 31 个；用户绑定会替换默认快捷键，删除了重复的硬编码 `ProcessCmdKey` 处理，菜单项显示当前快捷键。
+* **快捷键编辑器** — `KeyBindingsDialog` 显示“操作 / 已分配 / 默认”表格，通过 **“分配…”** 按钮、双击、Enter 或 F2 捕获，Esc 取消，冲突会指出所属操作，支持重置单个操作或全部重置，并高亮已修改的绑定；设置窗口中有 **“快捷键…”** 按钮。
+* **本地化** — 所有新字符串均已翻译为六种界面语言（en/ru/de/es/zh/hi）。
+* 608 项检查，0 条编译警告。

@@ -4,6 +4,14 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.11.0 — 2026-12-28
+
+* **Settings dropdowns**: «Markdown compatibility» is now a real dropdown (four profiles, hover, click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme** dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.
+* **Configurable key bindings**: the remappable action list grows from 8 to 31 actions; user bindings replace the built-in shortcuts, the duplicate hard-coded `ProcessCmdKey` handlers were removed, and menu items show the current shortcuts.
+* **Key bindings editor**: `KeyBindingsDialog` shows Action / Assigned / Default, captures via **Assign…**, double-click, Enter or F2, cancels with Esc, names the owning action on conflicts, resets one action or all, and highlights changed bindings; Settings has a **Hotkeys…** button.
+* **Localization**: all new strings are translated into the six interface languages (en/ru/de/es/zh/hi).
+* Tests: 602 → 608 checks.
+
 ## 1.10.1 — 2026-12-28
 
 * **csharp-code-review**: the full review pipeline (StyleCop/Roslynator/SonarAnalyzer and `dotnet format`) was run; analyzer autofixes and manual fixes resolve the production Bug/Vulnerability/Critical/Blocker findings, and the third pass reports none. Remaining items are 22 test false positives (deterministic `Random`, intentional `GC.Collect`, `http://` in network tests) and the style/reliability backlog (494 style + 93 reliability, mainly S1075/SA1401/CA1859/SYSLIB1054), intentionally not suppressed.

@@ -6,6 +6,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-12-28
+
+### Added
+
+- **Theme dropdown in Settings**: a real dropdown for the theme (**Follow Windows / Light / Dark**)
+  with the same interaction rules as the language and Markdown-profile lists; the choice is applied
+  when Settings is confirmed and is persisted.
+- **Configurable key bindings**: the remappable action list grows from 8 to 31 actions (`open`,
+  `openUrl`, `save`, `saveAs`, `closeTab`, `newTab`, `nextTab`, `reload`, `reloadAll`, `back`,
+  `forward`, `find`, `findAgain`, `replace`, `findInFiles`, `commandPalette`, `print`,
+  `modeRendered`, `modeSource`, `modeEditor`, `cycleMode`, `toggleTheme`, `copyMarkdown`,
+  `copyHtml`, `zoomIn`, `zoomOut`, `zoomReset`, `toggleOutline`, `togglePreview`, `shortcuts`,
+  `preferences`). User bindings replace the built-in shortcuts; the duplicate hard-coded
+  `MainForm.ProcessCmdKey` handlers for these keys were removed and menu items show the current
+  shortcuts.
+- **Key bindings editor**: `KeyBindingsDialog` now shows an Action / Assigned / Default table with
+  explicit capture via the **Assign…** button, double-click, Enter or F2; Esc cancels capture,
+  conflicts name the owning action, and selected-action reset, reset-all and changed-binding
+  highlighting are available. A **Hotkeys…** button in Settings opens the dialog; changes are saved
+  when Settings is confirmed.
+- **Localization**: all new strings are translated into the six interface languages (en/ru/de/es/zh/hi).
+
+### Changed
+
+- **Markdown compatibility dropdown**: the Settings «Markdown compatibility» control is now a real
+  dropdown (like «Language») with four profiles, hover/click/keyboard navigation, selection, closing
+  outside the list, only one list open at a time and corrected active-list highlighting.
+- Tests: 602 → 608 checks; new checks cover canonical/unique defaults of all commands, the capture
+  dialog through `ProcessCmdKey`, resetting one action, the theme dropdown and the profile list.
+
+### Fixed
+
+- **Settings dropdowns**: the theme dropdown follows the same rules and applies its selection on OK;
+  the active-list highlight and single-open-list behaviour are correct for both new lists.
+
 ## [1.10.1] — 2026-12-28
 
 ### Changed
@@ -796,7 +831,8 @@ painter — no browser engine, no runtime dependency.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
 
-[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.0...v1.9.1

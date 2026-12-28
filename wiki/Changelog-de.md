@@ -3,6 +3,14 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.11.0 — 2026-12-28
+
+* **Dropdowns in den Einstellungen**: «Markdown-Kompatibilität» ist jetzt ein echtes Dropdown (vier Profile, Hover, Klick, Tastatur, Schließen außerhalb, immer nur eine Liste offen, korrigierte Hervorhebung); ein neues **Design**-Dropdown (**Windows folgen / Hell / Dunkel**) funktioniert genauso und wird mit OK angewendet.
+* **Konfigurierbare Tastenkürzel**: die Liste der änderbaren Aktionen wächst von 8 auf 31; Benutzerbelegungen ersetzen die Standardkürzel, die doppelten fest codierten `ProcessCmdKey`-Handler wurden entfernt, und Menüeinträge zeigen die aktuellen Kürzel.
+* **Tastenkürzel-Editor**: `KeyBindingsDialog` zeigt Aktion / Zugewiesen / Standard, Capture über **Zuweisen…**, Doppelklick, Enter oder F2, Esc bricht ab, Konflikte nennen die besitzende Aktion, Zurücksetzen einer Aktion oder aller, geänderte Belegungen werden hervorgehoben; in den Einstellungen öffnet eine Schaltfläche **Tastenkürzel…** den Editor.
+* **Lokalisierung**: alle neuen Texte sind in die sechs Oberflächensprachen übersetzt (en/ru/de/es/zh/hi).
+* Tests: 602 → 608 Prüfungen.
+
 ## 1.10.1 — 2026-12-28
 
 * **csharp-code-review**: Die vollständige Prüfkette (StyleCop/Roslynator/SonarAnalyzer und `dotnet format`) wurde ausgeführt; Analyzer-Autofixes und manuelle Korrekturen beheben die Production-Funde Bug/Vulnerability/Critical/Blocker, der dritte Kontrolllauf meldet keine mehr. Verblieben sind 22 Test-Fehlalarme (deterministisches `Random`, absichtliches `GC.Collect`, `http://` in Netzwerktests) und der Backlog aus 494 Style- + 93 Reliability-Funden (vor allem S1075/SA1401/CA1859/SYSLIB1054), die bewusst nicht unterdrückt werden.

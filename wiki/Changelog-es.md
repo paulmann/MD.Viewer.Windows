@@ -3,6 +3,14 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.11.0 — 2026-12-28
+
+* **Desplegables en Ajustes**: «Compatibilidad de Markdown» ahora es un desplegable real (cuatro perfiles, hover, clic, teclado, cierre fuera de la lista, solo una lista abierta, resaltado activo corregido); el nuevo desplegable **Tema** (**Seguir a Windows / Claro / Oscuro**) funciona igual y se aplica al pulsar Aceptar.
+* **Atajos configurables**: la lista de acciones reasignables crece de 8 a 31; las combinaciones del usuario sustituyen a las predeterminadas, se eliminaron los manejadores `ProcessCmdKey` duplicados y los menús muestran los atajos actuales.
+* **Editor de atajos**: `KeyBindingsDialog` muestra Acción / Asignado / Predeterminado, captura con **Asignar…**, doble clic, Enter o F2, Esc cancela, los conflictos nombran la acción propietaria, permite restablecer una acción o todas y resalta las combinaciones modificadas; Ajustes incluye un botón **Atajos…**.
+* **Localización**: todas las cadenas nuevas están traducidas a los seis idiomas de la interfaz (en/ru/de/es/zh/hi).
+* Pruebas: 602 → 608 comprobaciones.
+
 ## 1.10.1 — 2026-12-28
 
 * **csharp-code-review**: se ejecutó la cadena completa de revisión (StyleCop/Roslynator/SonarAnalyzer y `dotnet format`); los autofixes y correcciones manuales resuelven los hallazgos de producción Bug/Vulnerability/Critical/Blocker, y la tercera pasada no encuentra ninguno. Quedan 22 falsos positivos de pruebas (`Random` determinista, `GC.Collect` intencional, `http://` en pruebas de red) y el backlog de 494 style + 93 reliability (principalmente S1075/SA1401/CA1859/SYSLIB1054), que no se suprimen a propósito.

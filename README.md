@@ -20,7 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
-- [What's new in 1.10.1](#whats-new-in-1101)
+- [What's new in 1.11.0](#whats-new-in-1110)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -80,21 +80,19 @@ light and dark mode without a single web asset.
 
 ---
 
-## What's new in 1.10.1
+## What's new in 1.11.0
 
-* **csharp-code-review hardening** — the full review pipeline (StyleCop/Roslynator/SonarAnalyzer
-  and `dotnet format`) was run; analyzer autofixes and manual fixes resolve the production
-  Bug/Vulnerability/Critical/Blocker findings, and the third pass reports none.
-* **Reliability** — explicit timeouts on every `Regex` in the diagram/LaTeX parsers, `InlineParser`,
-  `FindInFiles` and `EpubExporter`; duplicate math negation entry, identical branches, float-sentinel
-  comparison and a redundant `continue` fixed; `CancellationToken` flows through `Task.Run`,
-  `ContinueWith`, `WriteAsync` and `FlushAsync`, with async writes in `WebFetch` and the test server.
-* **Hardening and cleanup** — `RevealInExplorer` and print settings use the absolute `explorer.exe`
-  path; literal `http://` removed from German/Hindi hints; dead fields, locals and redundant
-  null-forgiving operators removed; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, locks,
-  localization and formatting improved.
-* 602 checks, zero compiler warnings. The remaining 22 test false positives and 494 style + 93
-  reliability backlog items are intentionally not suppressed.
+* **Settings dropdowns** — «Markdown compatibility» is now a real dropdown (four profiles, hover,
+  click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme**
+  dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.
+* **Configurable key bindings** — the remappable action list grows from 8 to 31 actions; user
+  bindings replace the built-in shortcuts, the duplicate hard-coded `ProcessCmdKey` handlers were
+  removed, and menu items show the current shortcuts.
+* **Key bindings editor** — `KeyBindingsDialog` shows Action / Assigned / Default, captures via
+  **Assign…**, double-click, Enter or F2, cancels with Esc, names the owning action on conflicts,
+  resets one action or all, and highlights changed bindings; Settings has a **Hotkeys…** button.
+* **Localization and tests** — all new strings in six languages; 608 checks (602 → 608), zero
+  compiler warnings.
 
 ---
 ## Requirements
@@ -113,7 +111,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.10.1-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.11.0-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).

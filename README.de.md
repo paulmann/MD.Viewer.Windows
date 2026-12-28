@@ -95,9 +95,9 @@ English (README.md) · [Русский](README.ru.md) · Deutsch · [Español](R
 
 PolyForm Noncommercial License 1.0.0 — siehe [LICENSE](LICENSE).
 
-## Neu in 1.10.1
+## Neu in 1.11.0
 
-* **csharp-code-review** — Die vollständige Prüfkette (StyleCop/Roslynator/SonarAnalyzer und `dotnet format`) wurde ausgeführt; Analyzer-Autofixes und manuelle Korrekturen beheben die Production-Funde Bug/Vulnerability/Critical/Blocker, der dritte Kontrolllauf meldet keine mehr.
-* **Zuverlässigkeit** — explizite Timeouts für alle `Regex` in den Diagramm-/LaTeX-Parsern, `InlineParser`, `FindInFiles` und `EpubExporter`; doppelter Eintrag in der MathParser-Negationstabelle, identische Zweige, Float-Sentinel-Vergleich und überflüssiges `continue` behoben; `CancellationToken` wird durch `Task.Run`, `ContinueWith`, `WriteAsync` und `FlushAsync` gereicht, asynchrones Schreiben in `WebFetch` und im Testserver.
-* **Härtung und Aufräumen** — `RevealInExplorer` und Druckeinstellungen nutzen den absoluten `explorer.exe`-Pfad; wörtliches `http://` aus den deutschen/hindi Hinweisen entfernt; tote Felder, lokale Variablen und überflüssige Null-Forgiving-Operatoren entfernt; `DefinitionItem`, `CommandNames`, `PaperSizeNames`, threadsichere Sperren, Lokalisierung und Formatierung verbessert.
-* 602 Prüfungen, 0 Compiler-Warnungen. Die verbleibenden 22 Test-Fehlalarme und der Backlog von 494 Style- + 93 Reliability-Funden werden bewusst nicht unterdrückt.
+* **Dropdowns in den Einstellungen** — «Markdown-Kompatibilität» ist jetzt ein echtes Dropdown (vier Profile, Hover, Klick, Tastatur, Schließen außerhalb, immer nur eine Liste offen, korrigierte Hervorhebung); ein neues **Design**-Dropdown (**Windows folgen / Hell / Dunkel**) funktioniert genauso und wird mit OK angewendet.
+* **Konfigurierbare Tastenkürzel** — die Liste der änderbaren Aktionen wächst von 8 auf 31; Benutzerbelegungen ersetzen die Standardkürzel, die doppelten fest codierten `ProcessCmdKey`-Handler wurden entfernt, und Menüeinträge zeigen die aktuellen Kürzel.
+* **Tastenkürzel-Editor** — `KeyBindingsDialog` zeigt Aktion / Zugewiesen / Standard, Capture über **Zuweisen…**, Doppelklick, Enter oder F2, Esc bricht ab, Konflikte nennen die besitzende Aktion, Zurücksetzen einer Aktion oder aller, geänderte Belegungen werden hervorgehoben; in den Einstellungen öffnet eine Schaltfläche **Tastenkürzel…** den Editor.
+* **Lokalisierung und Tests** — alle neuen Texte in sechs Sprachen; 608 Prüfungen (602 → 608), 0 Compiler-Warnungen.
