@@ -25,10 +25,48 @@ public sealed partial class MainForm
             case "open":
                 OpenFileDialog();
                 return true;
+            case "openUrl":
+                OpenUrlDialog();
+                return true;
             case "save":
                 SaveActive(false);
                 return true;
+            case "saveAs":
+                SaveActive(true);
+                return true;
+            case "closeTab":
+                if (_active is not null)
+                {
+                    CloseSession(_sessions.IndexOf(_active));
+                }
+
+                return true;
+            case "newTab":
+                OpenUntitled();
+                return true;
+            case "nextTab":
+                if (_sessions.Count > 1 && _active is not null)
+                {
+                    ActivateSession((_sessions.IndexOf(_active) + 1) % _sessions.Count);
+                }
+
+                return true;
+            case "reload":
+                ReloadActive();
+                return true;
+            case "reloadAll":
+                ReloadAllTabs();
+                return true;
+            case "back":
+                GoBack();
+                return true;
+            case "forward":
+                GoForward();
+                return true;
             case "find":
+                ShowFind();
+                return true;
+            case "findAgain":
                 ShowFind();
                 return true;
             case "replace":
@@ -43,8 +81,47 @@ public sealed partial class MainForm
             case "print":
                 PrintDocument();
                 return true;
-            case "reload":
-                ReloadActive();
+            case "modeRendered":
+                SetMode(ViewMode.Rendered);
+                return true;
+            case "modeSource":
+                SetMode(ViewMode.Source);
+                return true;
+            case "modeEditor":
+                SetMode(ViewMode.Editor);
+                return true;
+            case "cycleMode":
+                SetMode((ViewMode)(((int)_mode + 1) % 3));
+                return true;
+            case "toggleTheme":
+                ToggleTheme();
+                return true;
+            case "copyMarkdown":
+                CopyAsMarkdown();
+                return true;
+            case "copyHtml":
+                CopyHtml();
+                return true;
+            case "zoomIn":
+                SetZoom(_theme.Scale + 0.1f);
+                return true;
+            case "zoomOut":
+                SetZoom(_theme.Scale - 0.1f);
+                return true;
+            case "zoomReset":
+                SetZoom(1f);
+                return true;
+            case "toggleOutline":
+                ToggleOutline();
+                return true;
+            case "togglePreview":
+                TogglePreview();
+                return true;
+            case "shortcuts":
+                ShowShortcuts();
+                return true;
+            case "preferences":
+                ShowPreferences();
                 return true;
             default:
                 return false;
@@ -287,6 +364,27 @@ public sealed partial class MainForm
         }
     }
 
+    public bool CopyFilePath()
+    {
+        if (_active?.Path is not { Length: > 0 } path)
+        {
+            Toast(L.T("toast.noFile"));
+            return false;
+        }
+
+        try
+        {
+            Clipboard.SetText(path, TextDataFormat.UnicodeText);
+            Toast(L.T("toast.copiedPath"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
     private static void AddViewItem(ToolStripMenuItem parent, string text, bool isChecked, Action action)
     {
         var item = new ToolStripMenuItem(text) { Checked = isChecked, CheckOnClick = false };
@@ -390,22 +488,36 @@ public sealed partial class MainForm
         bool hasDoc = _active?.Document is not null;
         bool hasPath = _active?.Path is not null;
 
-        void Add(string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
+        string MenuChord(string? commandId, Keys fallback)
+        {
+            if (!string.IsNullOrEmpty(commandId))
+            {
+                string current = _keyMap.ChordFor(commandId);
+                if (current.Length > 0)
+                {
+                    return current;
+                }
+            }
+
+            return ShortcutText(fallback);
+        }
+
+        void Add(string text, Action action, Keys shortcut = Keys.None, bool enabled = true, string? commandId = null)
         {
             var item = new ToolStripMenuItem(text)
             {
-                ShortcutKeyDisplayString = ShortcutText(shortcut),
+                ShortcutKeyDisplayString = MenuChord(commandId, shortcut),
                 Enabled = enabled,
             };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
 
-        static void AddTo(ToolStripMenuItem parent, string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
+        void AddTo(ToolStripMenuItem parent, string text, Action action, Keys shortcut = Keys.None, bool enabled = true, string? commandId = null)
         {
             var item = new ToolStripMenuItem(text)
             {
-                ShortcutKeyDisplayString = ShortcutText(shortcut),
+                ShortcutKeyDisplayString = MenuChord(commandId, shortcut),
                 Enabled = enabled,
             };
             item.Click += (_, _) => action();
@@ -414,8 +526,8 @@ public sealed partial class MainForm
 
         void Separator() => menu.Items.Add(new ToolStripSeparator());
 
-        Add(L.T("menu.open"), OpenFileDialog, Keys.Control | Keys.O);
-        Add(L.T("menu.openUrl"), OpenUrlDialog, Keys.Control | Keys.L);
+        Add(L.T("menu.open"), OpenFileDialog, Keys.Control | Keys.O, true, "open");
+        Add(L.T("menu.openUrl"), OpenUrlDialog, Keys.Control | Keys.L, true, "openUrl");
 
         var recent = new ToolStripMenuItem(L.T("menu.recent"));
         List<string> recentPaths = RecentFiles.Visible(_settings.Recent);
@@ -448,24 +560,24 @@ public sealed partial class MainForm
 
         menu.Items.Add(recent);
 
-        Add(L.T("menu.reload"), ReloadActive, Keys.F5, hasDoc);
-        Add(L.T("menu.reloadAll"), () => ReloadAllTabs(), Keys.Shift | Keys.F5, _sessions.Count > 0);
-        Add(L.T("menu.back"), () => GoBack(), Keys.Alt | Keys.Left, CanGoBack);
-        Add(L.T("menu.forward"), () => GoForward(), Keys.Alt | Keys.Right, CanGoForward);
+        Add(L.T("menu.reload"), ReloadActive, Keys.F5, hasDoc, "reload");
+        Add(L.T("menu.reloadAll"), () => ReloadAllTabs(), Keys.Shift | Keys.F5, _sessions.Count > 0, "reloadAll");
+        Add(L.T("menu.back"), () => GoBack(), Keys.Alt | Keys.Left, CanGoBack, "back");
+        Add(L.T("menu.forward"), () => GoForward(), Keys.Alt | Keys.Right, CanGoForward, "forward");
         Separator();
-        Add(L.T("menu.save"), () => SaveActive(false), Keys.Control | Keys.S, hasDoc);
-        Add(L.T("menu.saveAs"), () => SaveActive(true), Keys.Control | Keys.Shift | Keys.S, hasDoc);
+        Add(L.T("menu.save"), () => SaveActive(false), Keys.Control | Keys.S, hasDoc, "save");
+        Add(L.T("menu.saveAs"), () => SaveActive(true), Keys.Control | Keys.Shift | Keys.S, hasDoc, "saveAs");
         Add(L.T("menu.copyPath"), () => CopyFilePath(), Keys.None, hasPath);
         Add(L.T("menu.copyName"), () => CopyFileName(), Keys.None, hasPath);
         Separator();
 
         var edit = new ToolStripMenuItem(L.T("menu.edit"));
-        AddTo(edit, L.T("menu.copyMarkdown"), () => CopyAsMarkdown(), Keys.Control | Keys.Shift | Keys.C, hasDoc);
-        AddTo(edit, L.T("menu.copyHtml"), () => CopyHtml(), Keys.Control | Keys.Shift | Keys.H, hasDoc);
+        AddTo(edit, L.T("menu.copyMarkdown"), () => CopyAsMarkdown(), Keys.Control | Keys.Shift | Keys.C, hasDoc, "copyMarkdown");
+        AddTo(edit, L.T("menu.copyHtml"), () => CopyHtml(), Keys.Control | Keys.Shift | Keys.H, hasDoc, "copyHtml");
         AddTo(edit, L.T("menu.copyHtmlFragment"), () => CopyHtmlFragment(), Keys.None, hasDoc);
         AddTo(edit, L.T("menu.copyAll"), CopyAllText, Keys.None, hasDoc);
-        AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc);
-        AddTo(edit, L.T("menu.findInFiles"), ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F, true);
+        AddTo(edit, L.T("menu.replace"), ShowReplace, Keys.Control | Keys.H, hasDoc, "replace");
+        AddTo(edit, L.T("menu.findInFiles"), ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F, true, "findInFiles");
         AddTo(edit, L.T("menu.keyBindings"), ShowKeyBindings, Keys.None, true);
 
         bool editorReady = _mode == ViewMode.Editor && hasDoc;
@@ -516,7 +628,7 @@ public sealed partial class MainForm
         Add(L.T("menu.exportSvg"), () => Export("svg"), Keys.None, hasDoc);
         Separator();
 
-        Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P, hasDoc);
+        Add(L.T("menu.print"), PrintDocument, Keys.Control | Keys.P, hasDoc, "print");
         Separator();
 
         var view = new ToolStripMenuItem(L.T("menu.view"));
@@ -704,8 +816,8 @@ public sealed partial class MainForm
 
         menu.Items.Add(theme);
         Separator();
-        Add(L.T("menu.shortcuts"), ShowShortcuts, Keys.F1);
-        Add(L.T("menu.preferences"), ShowPreferences, Keys.Control | Keys.Oemcomma);
+        Add(L.T("menu.shortcuts"), ShowShortcuts, Keys.F1, true, "shortcuts");
+        Add(L.T("menu.preferences"), ShowPreferences, Keys.Control | Keys.Oemcomma, true, "preferences");
         Add(L.T("menu.settings"), () => OpenExternal(_settings.Directory), Keys.None);
         Add(L.T("menu.about"), ShowAbout, Keys.None);
         Separator();
@@ -904,27 +1016,6 @@ public sealed partial class MainForm
 
         Toast(L.T("toast.noDocument"));
         return false;
-    }
-
-    public bool CopyFilePath()
-    {
-        if (_active?.Path is not { Length: > 0 } path)
-        {
-            Toast(L.T("toast.noFile"));
-            return false;
-        }
-
-        try
-        {
-            Clipboard.SetText(path, TextDataFormat.UnicodeText);
-            Toast(L.T("toast.copiedPath"));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
-            return false;
-        }
     }
 
     public bool CopyFileName()

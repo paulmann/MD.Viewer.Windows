@@ -387,6 +387,84 @@ public static class MermaidMindmap
     }
 }
 
+/// <summary>timeline: periods with one or more events each.</summary>
+public static class MermaidTimeline
+{
+    public static bool TryParse(string source, out TimelineDiagram? diagram, out string? error)
+    {
+        diagram = null;
+        error = null;
+        var result = new TimelineDiagram();
+        bool sawHeader = false;
+
+        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!sawHeader)
+            {
+                if (!line.StartsWith("timeline", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "not a timeline";
+                    return false;
+                }
+
+                sawHeader = true;
+                continue;
+            }
+
+            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Title = MermaidDiagrams.Clean(line[6..]);
+                continue;
+            }
+
+            string[] parts = line.Split(':');
+            string period = parts[0].Trim();
+            if (period.Length > 0)
+            {
+                var entry = new TimelinePeriod(MermaidDiagrams.Clean(period));
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    string ev = MermaidDiagrams.Clean(parts[i]);
+                    if (ev.Length > 0)
+                    {
+                        entry.Events.Add(ev);
+                    }
+                }
+
+                result.Periods.Add(entry);
+                continue;
+            }
+
+            if (result.Periods.Count > 0)
+            {
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    string ev = MermaidDiagrams.Clean(parts[i]);
+                    if (ev.Length > 0)
+                    {
+                        result.Periods[^1].Events.Add(ev);
+                    }
+                }
+            }
+        }
+
+        if (!sawHeader || result.Periods.Count == 0)
+        {
+            error = sawHeader ? "no periods" : "not a timeline";
+            return false;
+        }
+
+        diagram = result;
+        return true;
+    }
+}
+
 // ------------------------------------------------------------------ models
 public sealed class ErDiagram : MermaidDiagram
 {
@@ -557,84 +635,6 @@ public sealed class BlockItem(string id, string label, int span)
     public string Label { get; } = label;
 
     public int Span { get; } = Math.Clamp(span, 1, 12);
-}
-
-/// <summary>timeline: periods with one or more events each.</summary>
-public static class MermaidTimeline
-{
-    public static bool TryParse(string source, out TimelineDiagram? diagram, out string? error)
-    {
-        diagram = null;
-        error = null;
-        var result = new TimelineDiagram();
-        bool sawHeader = false;
-
-        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
-        {
-            string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!sawHeader)
-            {
-                if (!line.StartsWith("timeline", StringComparison.OrdinalIgnoreCase))
-                {
-                    error = "not a timeline";
-                    return false;
-                }
-
-                sawHeader = true;
-                continue;
-            }
-
-            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
-            {
-                result.Title = MermaidDiagrams.Clean(line[6..]);
-                continue;
-            }
-
-            string[] parts = line.Split(':');
-            string period = parts[0].Trim();
-            if (period.Length > 0)
-            {
-                var entry = new TimelinePeriod(MermaidDiagrams.Clean(period));
-                for (int i = 1; i < parts.Length; i++)
-                {
-                    string ev = MermaidDiagrams.Clean(parts[i]);
-                    if (ev.Length > 0)
-                    {
-                        entry.Events.Add(ev);
-                    }
-                }
-
-                result.Periods.Add(entry);
-                continue;
-            }
-
-            if (result.Periods.Count > 0)
-            {
-                for (int i = 1; i < parts.Length; i++)
-                {
-                    string ev = MermaidDiagrams.Clean(parts[i]);
-                    if (ev.Length > 0)
-                    {
-                        result.Periods[^1].Events.Add(ev);
-                    }
-                }
-            }
-        }
-
-        if (!sawHeader || result.Periods.Count == 0)
-        {
-            error = sawHeader ? "no periods" : "not a timeline";
-            return false;
-        }
-
-        diagram = result;
-        return true;
-    }
 }
 
 /// <summary>quadrantChart: labelled points in a four-quadrant plane.</summary>

@@ -24,6 +24,10 @@ produced by our own parser, shaper and layout engine.
    English and the Russian arm.
 6. **C# 15 only through the pinned SDK.** `global.json` pins .NET 11 RC; `LangVersion` is
    `preview`. Do not lower either to make an older SDK happy.
+7. **Keep the local installation current.** After every change that is built or released, always
+   update `C:\Program Files\Deynekin\MD.Viewer\mdview.exe` from the freshly built
+   `artifacts\publish\mdview.exe` (close running MD Viewer instances first; verify timestamp/hash).
+   Never leave the installed copy stale — users launch the installed app, not the build output.
 
 ## Commands
 
@@ -37,6 +41,13 @@ pwsh -File build/doc-shots.ps1            # regenerate docs/img for both languag
 ```
 
 Test runner details: `mdview-tests.exe --snapshot <md> <png>`, `--report <md>`, `--ui-smoke`.
+
+After building or releasing, update the local installation:
+
+```powershell
+# close all mdview.exe processes first
+Copy-Item artifacts\publish\mdview.exe 'C:\Program Files\Deynekin\MD.Viewer\mdview.exe' -Force
+```
 
 ## Environment traps (measured)
 

@@ -2172,111 +2172,10 @@ public sealed partial class MainForm : Form
             return true;
         }
 
-        switch (keyData)
+        if (keyData == Keys.Escape && _find.Visible)
         {
-            case Keys.Control | Keys.O:
-                OpenFileDialog();
-                return true;
-            case Keys.Control | Keys.L:
-                OpenUrlDialog();
-                return true;
-            case Keys.Control | Keys.S:
-                SaveActive(false);
-                return true;
-            case Keys.Control | Keys.Shift | Keys.S:
-                SaveActive(true);
-                return true;
-            case Keys.Control | Keys.W:
-                if (_active is not null)
-                {
-                    CloseSession(_sessions.IndexOf(_active));
-                }
-
-                return true;
-            case Keys.Control | Keys.T:
-                OpenUntitled();
-                return true;
-            case Keys.Control | Keys.Tab:
-                if (_sessions.Count > 1 && _active is not null)
-                {
-                    ActivateSession((_sessions.IndexOf(_active) + 1) % _sessions.Count);
-                }
-
-                return true;
-            case Keys.Control | Keys.Shift | Keys.F:
-                ShowFindInFiles();
-                return true;
-            case Keys.Control | Keys.F:
-                ShowFind();
-                return true;
-            case Keys.Control | Keys.H:
-                ShowReplace();
-                return true;
-            case Keys.Control | Keys.R:
-                SetMode(ViewMode.Rendered);
-                return true;
-            case Keys.Control | Keys.U:
-                SetMode(ViewMode.Source);
-                return true;
-            case Keys.Control | Keys.E:
-                SetMode(ViewMode.Editor);
-                return true;
-            case Keys.Control | Keys.Shift | Keys.M:
-                SetMode((ViewMode)(((int)_mode + 1) % 3));
-                return true;
-            case Keys.Control | Keys.Shift | Keys.L:
-                ToggleTheme();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.C:
-                CopyAsMarkdown();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.H:
-                CopyHtml();
-                return true;
-            case Keys.Control | Keys.K:
-                ShowCommandPalette();
-                return true;
-            case Keys.Shift | Keys.F5:
-                ReloadAllTabs();
-                return true;
-            case Keys.Alt | Keys.Left:
-                GoBack();
-                return true;
-            case Keys.Alt | Keys.Right:
-                GoForward();
-                return true;
-            case Keys.Control | Keys.Oemplus:
-            case Keys.Control | Keys.Add:
-                SetZoom(_theme.Scale + 0.1f);
-                return true;
-            case Keys.Control | Keys.OemMinus:
-            case Keys.Control | Keys.Subtract:
-                SetZoom(_theme.Scale - 0.1f);
-                return true;
-            case Keys.Control | Keys.D0:
-                SetZoom(1f);
-                return true;
-            case Keys.Control | Keys.OemBackslash:
-                ToggleOutline();
-                return true;
-            case Keys.Control | Keys.P:
-                PrintDocument();
-                return true;
-            case Keys.F1:
-                ShowShortcuts();
-                return true;
-            case Keys.F5:
-                ReloadActive();
-                return true;
-            case Keys.Escape when _find.Visible:
-                HideFind();
-                return true;
-            case Keys.F3:
-                ShowFind();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.P:
-                TogglePreview();
-                return true;
+            HideFind();
+            return true;
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
@@ -3420,7 +3319,7 @@ public sealed partial class MainForm : Form
 
     private void ShowPreferences()
     {
-        using var dialog = new SettingsDialog(_settings, _widthMode, _theme);
+        using var dialog = new SettingsDialog(_settings, _widthMode, _theme, _keyMap);
         if (dialog.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -3428,11 +3327,26 @@ public sealed partial class MainForm : Form
 
         string previousLanguage = _settings.Language;
         string previousProfile = _settings.MarkdownProfile;
+        string previousTheme = _settings.Theme;
         _settings.OpenInNewWindow = dialog.OpenInNewWindow;
         _settings.RememberMode = dialog.RememberLastMode;
         _settings.Language = L.NormalizeLanguage(dialog.Language);
         _settings.MarkdownProfile = dialog.MarkdownProfile;
+        _settings.Theme = dialog.ThemeMode;
+        bool keysChanged = false;
+        if (dialog.KeyMapResult is not null)
+        {
+            keysChanged = !string.Equals(_keyMap.ToJson(), dialog.KeyMapResult.ToJson(), StringComparison.Ordinal);
+            _keyMap = KeyMap.FromJson(dialog.KeyMapResult.ToJson());
+            _settings.KeyBindingsJson = _keyMap.ToJson();
+        }
+
         _settings.Save();
+
+        if (keysChanged)
+        {
+            Toast(L.T("keys.saved"));
+        }
 
         if (!string.Equals(previousProfile, _settings.MarkdownProfile, StringComparison.OrdinalIgnoreCase))
         {
@@ -3455,6 +3369,12 @@ public sealed partial class MainForm : Form
 
         SetWidthMode(dialog.WidthMode, persist: true);
         _settings.Save();
+
+        if (!string.Equals(previousTheme, _settings.Theme, StringComparison.OrdinalIgnoreCase))
+        {
+            _themeMode = ParseTheme(_settings.Theme);
+            ApplyTheme(persist: false);
+        }
 
         if (!string.Equals(previousLanguage, _settings.Language, StringComparison.OrdinalIgnoreCase))
         {

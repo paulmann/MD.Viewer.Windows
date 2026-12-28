@@ -162,37 +162,6 @@ public static class InlineObjectParser
         return false;
     }
 
-    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
-    {
-        InlineObject result = logical.Clone();
-        int start = flow.RawPosition(logical.Start);
-        int end = flow.RawPosition(logical.Start + logical.Length);
-        result.Start = start;
-        result.Length = end - start;
-        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
-        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
-        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
-        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
-        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
-        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
-        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
-        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
-        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
-        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
-        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
-        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
-        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
-        return result;
-    }
-
-    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
-        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
-
-    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
-        logicalStart < 0 || logicalLength <= 0
-            ? 0
-            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
-
     internal static string UnescapeLabel(string value)
     {
         if (!value.Contains('\\') && !value.Contains('`'))
@@ -231,6 +200,37 @@ public static class InlineObjectParser
 
         return sb.ToString();
     }
+
+    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
+    {
+        InlineObject result = logical.Clone();
+        int start = flow.RawPosition(logical.Start);
+        int end = flow.RawPosition(logical.Start + logical.Length);
+        result.Start = start;
+        result.Length = end - start;
+        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
+        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
+        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
+        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
+        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
+        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
+        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
+        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
+        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
+        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
+        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
+        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
+        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
+        return result;
+    }
+
+    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
+        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
+
+    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
+        logicalStart < 0 || logicalLength <= 0
+            ? 0
+            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
 
     internal static bool IsEscapable(char c) =>
         c is '\\' or '"' or '\'' or '(' or ')' or '[' or ']' or '<' or '>' or '`' or '!' or '#' or '$' or '%' or '&'

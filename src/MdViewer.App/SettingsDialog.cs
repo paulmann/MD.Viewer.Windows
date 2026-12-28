@@ -16,22 +16,29 @@ public sealed class SettingsDialog : Form
 {
     private const float WindowWidth = 520f;
 
-    private const float WindowHeight = 636f;
+    private const float WindowHeight = 710f;
     private const float ChoiceRowHeight = 30f;
     private const float OptionHeight = 26f;
+    private static readonly string[] ThemeOptionCodes = ["auto", "light", "dark"];
     private readonly Theme _theme;
-
     private readonly FontBook _fonts;
+
+    private KeyMap? _keyMap;
     private readonly List<Row> _rows = [];
     private readonly int _baseClientHeight;
     private int _focus = -1;
     private int _hover = -1;
     private bool _languageOpen;
     private int _languageHover = -1;
+    private bool _profileOpen;
+    private int _profileHover = -1;
+    private bool _themeOpen;
+    private int _themeHover = -1;
 
-    public SettingsDialog(AppSettings settings, string widthMode, Theme theme)
+    public SettingsDialog(AppSettings settings, string widthMode, Theme theme, KeyMap? keyMap = null)
     {
         _theme = theme;
+        _keyMap = keyMap is null ? null : KeyMap.FromJson(keyMap.ToJson());
         _fonts = new FontBook(DeviceDpi / 96f);
 
         OpenInNewWindow = settings.OpenInNewWindow;
@@ -39,6 +46,7 @@ public sealed class SettingsDialog : Form
         ShowOutline = settings.Outline;
         Language = L.NormalizeLanguage(settings.Language);
         MarkdownProfile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(settings.MarkdownProfile);
+        ThemeMode = NormalizeTheme(settings.Theme);
         WidthMode = Normalize(widthMode);
 
         Text = L.T("prefs.title");
@@ -71,6 +79,18 @@ public sealed class SettingsDialog : Form
 
     /// <summary>True while the language dropdown list is open.</summary>
     public bool LanguageListOpen => _languageOpen;
+
+    /// <summary>True while the Markdown compatibility dropdown list is open.</summary>
+    public bool ProfileListOpen => _profileOpen;
+
+    /// <summary>True while the theme dropdown list is open.</summary>
+    public bool ThemeListOpen => _themeOpen;
+
+    public IReadOnlyList<string> ThemeOptions => ThemeOptionCodes;
+
+    public string ThemeMode { get; private set; }
+
+    public KeyMap? KeyMapResult => _keyMap;
 
     public bool OpenInNewWindow { get; private set; }
 
@@ -112,7 +132,31 @@ public sealed class SettingsDialog : Form
     /// <summary>Test hook: opens the language dropdown list.</summary>
     public void OpenLanguageList() => SetLanguageOpen(true);
 
-    /// <summary>Test hook: picks a Markdown profile the same way a click cycles the choice row.</summary>
+    /// <summary>Test hook: opens the Markdown compatibility dropdown list.</summary>
+    public void OpenProfileList() => SetProfileOpen(true);
+
+    /// <summary>Test hook: opens the theme dropdown list.</summary>
+    public void OpenThemeList() => SetThemeOpen(true);
+
+    /// <summary>Test hook: picks a theme from the dropdown list.</summary>
+    public void ChooseTheme(string mode)
+    {
+        ThemeMode = NormalizeTheme(mode);
+        Row? row = _rows.FirstOrDefault(r => r.Id == "theme");
+        if (row is not null)
+        {
+            row.Text = ThemeText();
+        }
+
+        if (_themeOpen)
+        {
+            SetThemeOpen(false);
+        }
+
+        Invalidate();
+    }
+
+    /// <summary>Test hook: picks a Markdown profile from the dropdown list.</summary>
     public void ChooseProfile(string code)
     {
         MarkdownProfile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(code);
@@ -120,6 +164,11 @@ public sealed class SettingsDialog : Form
         if (row is not null)
         {
             row.Text = ProfileText();
+        }
+
+        if (_profileOpen)
+        {
+            SetProfileOpen(false);
         }
 
         Invalidate();
@@ -146,15 +195,46 @@ public sealed class SettingsDialog : Form
         y += S(10f);
         y = DrawCard(g, margin, y, L.T("prefs.width"), ["w-full", "w-75", "w-50"], S(112f));
         y = DrawCard(g, margin, y, L.T("prefs.view"), ["remember", "outline"], S(80f));
+        y = DrawCard(g, margin, y, L.T("prefs.theme"), ["theme"], S(66f));
         y = DrawCard(g, margin, y, L.T("prefs.profile"), ["profile"], S(66f));
         y = DrawCard(g, margin, y, L.T("prefs.language"), ["language"], S(66f));
 
         LayoutButtons(g, margin);
+        DrawThemeList(g);
+        DrawProfileList(g);
         DrawLanguageList(g);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (_themeOpen)
+        {
+            int option = ThemeOptionAt(e.Location);
+            if (option != _themeHover)
+            {
+                _themeHover = option;
+                Invalidate();
+            }
+
+            Cursor = option >= 0 || RowAt(e.Location)?.Id == "theme" ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+            return;
+        }
+
+        if (_profileOpen)
+        {
+            int option = ProfileOptionAt(e.Location);
+            if (option != _profileHover)
+            {
+                _profileHover = option;
+                Invalidate();
+            }
+
+            Cursor = option >= 0 || RowAt(e.Location)?.Id == "profile" ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+            return;
+        }
+
         if (_languageOpen)
         {
             int option = LanguageOptionAt(e.Location);
@@ -185,12 +265,42 @@ public sealed class SettingsDialog : Form
     {
         _hover = -1;
         _languageHover = -1;
+        _profileHover = -1;
+        _themeHover = -1;
         Invalidate();
         base.OnMouseLeave(e);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (_themeOpen)
+        {
+            int option = ThemeOptionAt(e.Location);
+            if (option >= 0)
+            {
+                ChooseTheme(ThemeOptionCodes[option]);
+                return;
+            }
+
+            SetThemeOpen(false);
+            return;
+        }
+
+        if (_profileOpen)
+        {
+            int option = ProfileOptionAt(e.Location);
+            if (option >= 0)
+            {
+                ChooseProfile(ProfileOptions[option]);
+                return;
+            }
+
+            // Any click outside the list closes it, as a real dropdown does; the click is
+            // consumed so it cannot toggle an item hidden behind the open list.
+            SetProfileOpen(false);
+            return;
+        }
+
         if (_languageOpen)
         {
             int option = LanguageOptionAt(e.Location);
@@ -219,6 +329,80 @@ public sealed class SettingsDialog : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (_themeOpen)
+        {
+            switch (keyData)
+            {
+                case Keys.Escape:
+                    SetThemeOpen(false);
+                    return true;
+
+                case Keys.Up:
+                    MoveThemeHover(-1);
+                    return true;
+
+                case Keys.Down:
+                    MoveThemeHover(1);
+                    return true;
+
+                case Keys.Enter or Keys.Space:
+                    if (_themeHover >= 0 && _themeHover < ThemeOptionCodes.Length)
+                    {
+                        ChooseTheme(ThemeOptionCodes[_themeHover]);
+                    }
+                    else
+                    {
+                        SetThemeOpen(false);
+                    }
+
+                    return true;
+
+                case Keys.Tab or Keys.Shift | Keys.Tab:
+                    SetThemeOpen(false);
+                    MoveFocus(keyData == (Keys.Shift | Keys.Tab) ? -1 : 1);
+                    return true;
+            }
+
+            return true;
+        }
+
+        if (_profileOpen)
+        {
+            switch (keyData)
+            {
+                case Keys.Escape:
+                    SetProfileOpen(false);
+                    return true;
+
+                case Keys.Up:
+                    MoveProfileHover(-1);
+                    return true;
+
+                case Keys.Down:
+                    MoveProfileHover(1);
+                    return true;
+
+                case Keys.Enter or Keys.Space:
+                    if (_profileHover >= 0 && _profileHover < ProfileOptions.Count)
+                    {
+                        ChooseProfile(ProfileOptions[_profileHover]);
+                    }
+                    else
+                    {
+                        SetProfileOpen(false);
+                    }
+
+                    return true;
+
+                case Keys.Tab or Keys.Shift | Keys.Tab:
+                    SetProfileOpen(false);
+                    MoveFocus(keyData == (Keys.Shift | Keys.Tab) ? -1 : 1);
+                    return true;
+            }
+
+            return true;
+        }
+
         if (_languageOpen)
         {
             switch (keyData)
@@ -264,9 +448,9 @@ public sealed class SettingsDialog : Form
                 return true;
 
             case Keys.Enter:
-                if (_focus >= 0 && _rows[_focus].Id == "language")
+                if (_focus >= 0 && _rows[_focus].Kind == RowKind.Choice)
                 {
-                    SetLanguageOpen(true);
+                    OpenChoice(_rows[_focus]);
                     return true;
                 }
 
@@ -274,9 +458,9 @@ public sealed class SettingsDialog : Form
                 return true;
 
             case Keys.Down or Keys.Tab:
-                if (keyData == Keys.Down && _focus >= 0 && _rows[_focus].Id == "language")
+                if (keyData == Keys.Down && _focus >= 0 && _rows[_focus].Kind == RowKind.Choice)
                 {
-                    SetLanguageOpen(true);
+                    OpenChoice(_rows[_focus]);
                     return true;
                 }
 
@@ -290,7 +474,14 @@ public sealed class SettingsDialog : Form
             case Keys.Space:
                 if (_focus >= 0)
                 {
-                    Activate(_rows[_focus]);
+                    if (_rows[_focus].Kind == RowKind.Choice)
+                    {
+                        OpenChoice(_rows[_focus]);
+                    }
+                    else
+                    {
+                        Activate(_rows[_focus]);
+                    }
                 }
 
                 return true;
@@ -305,6 +496,33 @@ public sealed class SettingsDialog : Form
         "50" => "50",
         _ => "full",
     };
+
+    private void OpenChoice(Row row)
+    {
+        if (row.Id == "theme")
+        {
+            SetThemeOpen(true);
+        }
+        else if (row.Id == "profile")
+        {
+            SetProfileOpen(true);
+        }
+        else if (row.Id == "language")
+        {
+            SetLanguageOpen(true);
+        }
+    }
+
+    private static string NormalizeTheme(string? mode) => mode?.Trim().ToLowerInvariant() switch
+    {
+        "light" => "light",
+        "dark" => "dark",
+        _ => "auto",
+    };
+
+    private static string ThemeLabel(string code) => L.T("menu.theme." + code);
+
+    private string ThemeText() => ThemeLabel(ThemeMode);
 
     private string ProfileText() => L.T("profile." + MarkdownProfile);
 
@@ -324,8 +542,10 @@ public sealed class SettingsDialog : Form
         _rows.Add(new Row { Id = "w-50", Kind = RowKind.Radio, Text = L.T("width.50"), Checked = WidthMode == "50" });
         _rows.Add(new Row { Id = "remember", Kind = RowKind.Check, Text = L.T("prefs.rememberMode"), Checked = RememberLastMode });
         _rows.Add(new Row { Id = "outline", Kind = RowKind.Check, Text = L.T("prefs.outline"), Checked = ShowOutline });
+        _rows.Add(new Row { Id = "theme", Kind = RowKind.Choice, Text = ThemeText() });
         _rows.Add(new Row { Id = "profile", Kind = RowKind.Choice, Text = ProfileText() });
         _rows.Add(new Row { Id = "language", Kind = RowKind.Choice, Text = LanguageText() });
+        _rows.Add(new Row { Id = "bindings", Kind = RowKind.Button, Text = L.T("menu.keyBindings") });
         _rows.Add(new Row { Id = "ok", Kind = RowKind.Button, Text = L.T("prefs.ok"), IsPrimary = true });
         _rows.Add(new Row { Id = "cancel", Kind = RowKind.Button, Text = L.T("prefs.cancel") });
     }
@@ -369,10 +589,16 @@ public sealed class SettingsDialog : Form
     {
         bool focused = _focus >= 0 && ReferenceEquals(_rows[_focus], row);
         bool hover = _hover >= 0 && ReferenceEquals(_rows[_hover], row);
+        bool open = row.Id switch
+        {
+            "theme" => _themeOpen,
+            "profile" => _profileOpen,
+            _ => _languageOpen,
+        };
         using (var path = PaintContext.RoundedPath(row.Bounds, S(7f)))
         using (var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.Surface))
         using (var border = new Pen(
-                   _languageOpen || focused ? Colors.Accent : hover ? Colors.BorderStrong : Colors.Border,
+                   open || focused ? Colors.Accent : hover ? Colors.BorderStrong : Colors.Border,
                    MathF.Max(1f, S(1.2f))))
         {
             g.FillPath(fill, path);
@@ -380,7 +606,12 @@ public sealed class SettingsDialog : Form
         }
 
         Font font = Ui(12.2f);
-        string choiceText = row.Id == "profile" ? ProfileText() : L.LanguageName(Language);
+        string choiceText = row.Id switch
+        {
+            "theme" => ThemeText(),
+            "profile" => ProfileText(),
+            _ => L.LanguageName(Language),
+        };
         string label = FitText(choiceText, font, row.Bounds.Width - S(44f));
         float y = row.Bounds.Top + ((row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using (var textBrush = new SolidBrush(Colors.Text))
@@ -390,7 +621,7 @@ public sealed class SettingsDialog : Form
 
         float cx = row.Bounds.Right - S(18f);
         float cy = row.Bounds.Top + (row.Bounds.Height / 2f);
-        using var chevron = new Pen(_languageOpen ? Colors.Accent : Colors.TextMuted, MathF.Max(1.2f, S(1.6f)))
+        using var chevron = new Pen(open ? Colors.Accent : Colors.TextMuted, MathF.Max(1.2f, S(1.6f)))
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,
@@ -403,6 +634,178 @@ public sealed class SettingsDialog : Form
             new PointF(cx, cy + S(2.5f)),
             new PointF(cx + S(4.5f), cy - S(2.2f)),
             ]);
+    }
+
+    private RectangleF ThemeListBounds()
+    {
+        Row row = _rows.First(r => r.Id == "theme");
+        float height = (S(OptionHeight) * ThemeOptionCodes.Length) + S(6f);
+        return new RectangleF(row.Bounds.Left, row.Bounds.Bottom + S(4f), row.Bounds.Width, height);
+    }
+
+    private RectangleF ThemeOptionBounds(int index)
+    {
+        Row row = _rows.First(r => r.Id == "theme");
+        float top = row.Bounds.Bottom + S(4f) + S(3f) + (index * S(OptionHeight));
+        return new RectangleF(row.Bounds.Left + S(3f), top, row.Bounds.Width - S(6f), S(OptionHeight));
+    }
+
+    private int ThemeOptionAt(Point point)
+    {
+        if (!_themeOpen)
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < ThemeOptionCodes.Length; i++)
+        {
+            if (ThemeOptionBounds(i).Contains(point))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void DrawThemeList(Graphics g)
+    {
+        if (!_themeOpen)
+        {
+            return;
+        }
+
+        RectangleF list = ThemeListBounds();
+        using (var path = PaintContext.RoundedPath(list, S(8f)))
+        using (var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.Surface))
+        using (var border = new Pen(Colors.BorderStrong, MathF.Max(1f, S(1.2f))))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(border, path);
+        }
+
+        Font font = Ui(12.2f);
+        for (int i = 0; i < ThemeOptionCodes.Length; i++)
+        {
+            string code = ThemeOptionCodes[i];
+            RectangleF item = ThemeOptionBounds(i);
+            bool selected = code == ThemeMode;
+            bool hovered = i == _themeHover;
+            if (selected || hovered)
+            {
+                using var path = PaintContext.RoundedPath(item, S(6f));
+                using var fill = new SolidBrush(selected ? Colors.AccentSoft : Colors.Hover);
+                g.FillPath(fill, path);
+            }
+
+            Color color = selected ? Colors.Accent : Colors.Text;
+            string label = FitText(ThemeLabel(code), font, item.Width - S(36f));
+            float y = item.Top + ((item.Height - _fonts.Metrics(font).LineSpacing) / 2f);
+            using (var textBrush = new SolidBrush(color))
+            {
+                g.DrawString(label, font, textBrush, item.Left + S(10f), y);
+            }
+
+            if (selected)
+            {
+                using var tick = new Pen(Colors.Accent, MathF.Max(1.4f, S(1.8f))) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                float tx = item.Right - S(20f);
+                float ty = item.Top + (item.Height / 2f);
+                g.DrawLines(
+                    tick,
+                    [
+                    new PointF(tx, ty),
+                    new PointF(tx + S(4f), ty + S(4.5f)),
+                    new PointF(tx + S(11f), ty - S(4.5f)),
+                    ]);
+            }
+        }
+    }
+
+    private RectangleF ProfileListBounds()
+    {
+        Row row = _rows.First(r => r.Id == "profile");
+        float height = (S(OptionHeight) * ProfileOptions.Count) + S(6f);
+        return new RectangleF(row.Bounds.Left, row.Bounds.Bottom + S(4f), row.Bounds.Width, height);
+    }
+
+    private RectangleF ProfileOptionBounds(int index)
+    {
+        Row row = _rows.First(r => r.Id == "profile");
+        float top = row.Bounds.Bottom + S(4f) + S(3f) + (index * S(OptionHeight));
+        return new RectangleF(row.Bounds.Left + S(3f), top, row.Bounds.Width - S(6f), S(OptionHeight));
+    }
+
+    private int ProfileOptionAt(Point point)
+    {
+        if (!_profileOpen)
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < ProfileOptions.Count; i++)
+        {
+            if (ProfileOptionBounds(i).Contains(point))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void DrawProfileList(Graphics g)
+    {
+        if (!_profileOpen)
+        {
+            return;
+        }
+
+        RectangleF list = ProfileListBounds();
+        using (var path = PaintContext.RoundedPath(list, S(8f)))
+        using (var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.Surface))
+        using (var border = new Pen(Colors.BorderStrong, MathF.Max(1f, S(1.2f))))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(border, path);
+        }
+
+        Font font = Ui(12.2f);
+        for (int i = 0; i < ProfileOptions.Count; i++)
+        {
+            string code = ProfileOptions[i];
+            RectangleF item = ProfileOptionBounds(i);
+            bool selected = code == MarkdownProfile;
+            bool hovered = i == _profileHover;
+            if (selected || hovered)
+            {
+                using var path = PaintContext.RoundedPath(item, S(6f));
+                using var fill = new SolidBrush(selected ? Colors.AccentSoft : Colors.Hover);
+                g.FillPath(fill, path);
+            }
+
+            Color color = selected ? Colors.Accent : Colors.Text;
+            string label = FitText(L.T("profile." + code), font, item.Width - S(36f));
+            float y = item.Top + ((item.Height - _fonts.Metrics(font).LineSpacing) / 2f);
+            using (var textBrush = new SolidBrush(color))
+            {
+                g.DrawString(label, font, textBrush, item.Left + S(10f), y);
+            }
+
+            if (selected)
+            {
+                using var tick = new Pen(Colors.Accent, MathF.Max(1.4f, S(1.8f))) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                float tx = item.Right - S(20f);
+                float ty = item.Top + (item.Height / 2f);
+                g.DrawLines(
+                    tick,
+                    [
+                    new PointF(tx, ty),
+                    new PointF(tx + S(4f), ty + S(4.5f)),
+                    new PointF(tx + S(11f), ty - S(4.5f)),
+                    ]);
+            }
+        }
     }
 
     private RectangleF LanguageListBounds()
@@ -519,6 +922,12 @@ public sealed class SettingsDialog : Form
             return;
         }
 
+        if (open)
+        {
+            SetProfileOpen(false);
+            SetThemeOpen(false);
+        }
+
         _languageOpen = open;
         _languageHover = open ? Math.Max(0, Array.IndexOf(L.LanguageCodes, Language)) : -1;
         int extra = open
@@ -537,6 +946,87 @@ public sealed class SettingsDialog : Form
         }
 
         ClientSize = new Size(ClientSize.Width, targetHeight);
+        Invalidate();
+    }
+
+    private void SetProfileOpen(bool open)
+    {
+        if (_profileOpen == open)
+        {
+            return;
+        }
+
+        if (open)
+        {
+            SetLanguageOpen(false);
+            SetThemeOpen(false);
+        }
+
+        _profileOpen = open;
+        int selected = 0;
+        for (int i = 0; i < ProfileOptions.Count; i++)
+        {
+            if (ProfileOptions[i] == MarkdownProfile)
+            {
+                selected = i;
+                break;
+            }
+        }
+
+        _profileHover = open ? selected : -1;
+        Invalidate();
+    }
+
+    private void SetThemeOpen(bool open)
+    {
+        if (_themeOpen == open)
+        {
+            return;
+        }
+
+        if (open)
+        {
+            SetLanguageOpen(false);
+            SetProfileOpen(false);
+        }
+
+        _themeOpen = open;
+        _themeHover = open ? Math.Max(0, Array.IndexOf(ThemeOptionCodes, ThemeMode)) : -1;
+        Invalidate();
+    }
+
+    private void MoveThemeHover(int delta)
+    {
+        int count = ThemeOptionCodes.Length;
+        if (_themeHover < 0)
+        {
+            _themeHover = Math.Max(0, Array.IndexOf(ThemeOptionCodes, ThemeMode));
+        }
+        else
+        {
+            _themeHover = (_themeHover + delta + count) % count;
+        }
+
+        Invalidate();
+    }
+
+    private void MoveProfileHover(int delta)
+    {
+        int count = ProfileOptions.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        if (_profileHover < 0)
+        {
+            _profileHover = 0;
+        }
+        else
+        {
+            _profileHover = (_profileHover + delta + count) % count;
+        }
+
         Invalidate();
     }
 
@@ -572,8 +1062,11 @@ public sealed class SettingsDialog : Form
         float x = ClientSize.Width - margin - S(92f);
         Row cancel = _rows.First(r => r.Id == "cancel");
         Row ok = _rows.First(r => r.Id == "ok");
+        Row bindings = _rows.First(r => r.Id == "bindings");
         cancel.Bounds = new RectangleF(x, bottom, S(92f), S(28f));
         ok.Bounds = new RectangleF(x - S(100f), bottom, S(92f), S(28f));
+        bindings.Bounds = new RectangleF(margin, bottom, S(190f), S(28f));
+        DrawButton(g, bindings);
         DrawButton(g, ok);
         DrawButton(g, cancel);
     }
@@ -683,17 +1176,17 @@ public sealed class SettingsDialog : Form
             case "outline":
                 ShowOutline = !ShowOutline;
                 break;
+            case "theme":
+                SetThemeOpen(true);
+                return;
             case "profile":
-                {
-                    string[] names = MdViewer.Core.Markdown.MarkdownProfiles.Names;
-                    int index = Array.IndexOf(names, MarkdownProfile);
-                    MarkdownProfile = names[(index + 1) % names.Length];
-                    row.Text = ProfileText();
-                    break;
-                }
-
+                SetProfileOpen(true);
+                return;
             case "language":
                 SetLanguageOpen(true);
+                return;
+            case "bindings":
+                OpenKeyBindings();
                 return;
             case "ok":
                 DialogResult = DialogResult.OK;
@@ -725,6 +1218,21 @@ public sealed class SettingsDialog : Form
                 "language" => row.Checked,
                 _ => row.Checked,
             };
+        }
+    }
+
+    private void OpenKeyBindings()
+    {
+        if (_keyMap is null)
+        {
+            return;
+        }
+
+        using var dialog = new KeyBindingsDialog(_keyMap, _theme);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.ResultMap is not null)
+        {
+            _keyMap = KeyMap.FromJson(dialog.ResultMap.ToJson());
+            Invalidate();
         }
     }
 

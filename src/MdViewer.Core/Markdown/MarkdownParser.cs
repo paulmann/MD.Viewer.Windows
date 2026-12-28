@@ -565,6 +565,29 @@ public sealed class MarkdownParser
         }
     }
 
+    private static int CountWords(string text)
+    {
+        int count = 0;
+        bool inWord = false;
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                if (inWord)
+                {
+                    count++;
+                    inWord = false;
+                }
+
+                continue;
+            }
+
+            inWord = true;
+        }
+
+        return inWord ? count + 1 : count;
+    }
+
     // ---------------------------------------------------------- post-pass
     private Block[] PostProcess(
         Block[] blocks,
@@ -670,28 +693,5 @@ public sealed class MarkdownParser
         }
 
         return [.. output];
-    }
-
-    private static int CountWords(string text)
-    {
-        int count = 0;
-        bool inWord = false;
-        foreach (char c in text)
-        {
-            if (char.IsWhiteSpace(c))
-            {
-                if (inWord)
-                {
-                    count++;
-                    inWord = false;
-                }
-
-                continue;
-            }
-
-            inWord = true;
-        }
-
-        return inWord ? count + 1 : count;
     }
 }

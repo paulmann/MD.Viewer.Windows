@@ -105,6 +105,40 @@ public static class ProfileTests
             Harness.Equal("full", new AppSettings().MarkdownProfile, "default setting");
         });
 
+        Harness.Test("settings profile dropdown opens, selects and closes", () =>
+        {
+            using var dialog = new SettingsDialog(new AppSettings { MarkdownProfile = "github" }, "full", ThemeCatalog.Light);
+            Harness.False(dialog.ProfileListOpen, "closed initially");
+            dialog.OpenProfileList();
+            Harness.True(dialog.ProfileListOpen, "list open");
+            dialog.ChooseProfile("obsidian");
+            Harness.Equal("obsidian", dialog.MarkdownProfile, "picked from list");
+            Harness.False(dialog.ProfileListOpen, "closed after pick");
+            dialog.OpenProfileList();
+            dialog.OpenLanguageList();
+            Harness.False(dialog.ProfileListOpen, "language closes profile list");
+            Harness.True(dialog.LanguageListOpen, "language list open");
+            dialog.ChooseLanguage("ru");
+            dialog.OpenProfileList();
+            Harness.False(dialog.LanguageListOpen, "profile closes language list");
+            Harness.True(dialog.ProfileListOpen, "profile list open again");
+        });
+
+        Harness.Test("settings theme dropdown opens, selects and closes", () =>
+        {
+            using var dialog = new SettingsDialog(new AppSettings { Theme = "dark" }, "full", ThemeCatalog.Dark);
+            Harness.Equal("dark", dialog.ThemeMode, "loaded from settings");
+            Harness.Equal(3, dialog.ThemeOptions.Count, "auto, light, dark");
+            Harness.False(dialog.ThemeListOpen, "closed initially");
+            dialog.OpenThemeList();
+            Harness.True(dialog.ThemeListOpen, "list open");
+            dialog.ChooseTheme("light");
+            Harness.Equal("light", dialog.ThemeMode, "picked");
+            Harness.False(dialog.ThemeListOpen, "closed after pick");
+            dialog.ChooseTheme("nonsense");
+            Harness.Equal("auto", dialog.ThemeMode, "unknown falls back to auto");
+        });
+
         Harness.Test("profile labels exist in all six languages", () =>
         {
             try

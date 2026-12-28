@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Forms;
 using MdViewer.App;
 using MdViewer.Render.Theming;
@@ -20,6 +21,18 @@ public static class KeyMapTests
             Harness.Equal(string.Empty, KeyMap.NormalizeChord(string.Empty), "empty");
             Harness.Equal(string.Empty, KeyMap.NormalizeChord(Keys.Control), "modifier only");
             Harness.Equal(string.Empty, KeyMap.NormalizeChord("ctrl+"), "no key");
+        });
+
+        Harness.Test("all default chords are canonical, unique and resolvable", () =>
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyCommand command in KeyMap.Commands)
+            {
+                Harness.Equal(command.DefaultChord, KeyMap.NormalizeChord(command.DefaultChord), $"{command.Id} canonical");
+                Harness.True(seen.Add(command.DefaultChord), $"{command.Id} unique chord");
+                var map = new KeyMap();
+                Harness.Equal(command.DefaultChord, map.ChordFor(command.Id), $"{command.Id} default");
+            }
         });
 
         Harness.Test("defaults resolve and conflicts/unknown commands are rejected", () =>
@@ -93,6 +106,54 @@ public static class KeyMapTests
             Harness.Equal("Ctrl+F", cancelDialog.Working.ChordFor("find"), "reset in dialog");
         });
 
+        Harness.Test("single action can be reset to its default shortcut", () =>
+        {
+            var map = new KeyMap();
+            Harness.True(map.IsDefault("find"), "default initially");
+            Harness.True(map.TryBind("find", "Alt+Shift+G", out _), "custom binding");
+            Harness.False(map.IsDefault("find"), "custom is not default");
+            Harness.Equal("Ctrl+F", map.DefaultChordFor("find"), "default chord exposed");
+            Harness.True(map.TryReset("find", out _), "reset single action");
+            Harness.True(map.IsDefault("find"), "default restored");
+            Harness.Equal("Ctrl+F", map.ChordFor("find"), "chord restored");
+            Harness.False(map.TryReset("madeup", out string error), "unknown action rejected");
+            Harness.Contains(error, "unknown", "reason");
+        });
+
+        Harness.Test("bindings dialog has explicit capture mode and per-action reset", () =>
+        {
+            using var dialog = new KeyBindingsDialog(new KeyMap(), ThemeCatalog.Light);
+            dialog.SelectCommand("find");
+            dialog.BeginCapture();
+            Harness.True(dialog.IsCapturing, "capture mode active");
+            Harness.Contains(dialog.StatusText, L.T("keys.cmd.find"), "prompt names action");
+            dialog.HandleCaptureKey(Keys.Escape);
+            Harness.False(dialog.IsCapturing, "Escape cancels capture");
+            Harness.Equal("Ctrl+F", dialog.Working.ChordFor("find"), "binding unchanged after cancel");
+
+            dialog.BeginCapture();
+            Harness.True(dialog.HandleCaptureKey(Keys.Control | Keys.Alt | Keys.G), "capture consumes key");
+            Harness.False(dialog.IsCapturing, "capture ends after assignment");
+            Harness.Equal("Ctrl+Alt+G", dialog.Working.ChordFor("find"), "new binding captured");
+
+            dialog.ResetSelected();
+            Harness.Equal("Ctrl+F", dialog.Working.ChordFor("find"), "single action reset");
+            Harness.False(dialog.IsCapturing, "still out of capture mode");
+        });
+
+        Harness.Test("bindings dialog captures keys through ProcessCmdKey", () =>
+        {
+            using var dialog = new KeyBindingsDialog(new KeyMap(), ThemeCatalog.Light);
+            dialog.SelectCommand("save");
+            dialog.BeginCapture();
+            MethodInfo processKey = typeof(KeyBindingsDialog).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object?[] args = [default(Message), Keys.Control | Keys.Alt | Keys.S];
+            bool handled = (bool)processKey.Invoke(dialog, args)!;
+            Harness.True(handled, "capture key handled by the form");
+            Harness.False(dialog.IsCapturing, "capture completed");
+            Harness.Equal("Ctrl+Alt+S", dialog.Working.ChordFor("save"), "binding assigned through ProcessCmdKey");
+        });
+
         Harness.Test("MainForm loads persisted key bindings and dispatches commands", () =>
         {
             string? previousOverride = AppSettings.DirectoryOverride;
@@ -125,9 +186,14 @@ public static class KeyMapTests
                 foreach (string language in L.SupportedLanguages)
                 {
                     L.Use(language);
-                    foreach (string key in new[] { "menu.keyBindings", "keys.title", "keys.conflict", "keys.reset", "keys.cmd.find", "keys.cmd.findInFiles" })
+                    foreach (string key in new[] { "menu.keyBindings", "keys.title", "keys.conflict", "keys.reset", "keys.assign", "keys.resetOne", "keys.col.action", "keys.col.current", "keys.col.default" })
                     {
                         Harness.True(L.T(key) != key, $"{language}:{key}");
+                    }
+
+                    foreach (KeyCommand command in KeyMap.Commands)
+                    {
+                        Harness.True(L.T(command.LabelKey) != command.LabelKey, $"{language}:{command.LabelKey}");
                     }
                 }
             }

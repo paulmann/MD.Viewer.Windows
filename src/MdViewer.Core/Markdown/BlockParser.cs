@@ -240,6 +240,45 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return (sawDash && trimmed.Contains('|')) || (sawDash && !trimmed.Contains(' '));
     }
 
+    private static string[] SplitRow(string line)
+    {
+        string trimmed = line.Trim();
+        if (trimmed.StartsWith('|'))
+        {
+            trimmed = trimmed[1..];
+        }
+
+        if (trimmed.EndsWith('|') && !trimmed.EndsWith("\\|", StringComparison.Ordinal))
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        var cells = new List<string>();
+        var sb = new StringBuilder();
+        for (int i = 0; i < trimmed.Length; i++)
+        {
+            char c = trimmed[i];
+            if (c == '\\' && i + 1 < trimmed.Length && trimmed[i + 1] == '|')
+            {
+                sb.Append('|');
+                i++;
+                continue;
+            }
+
+            if (c == '|')
+            {
+                cells.Add(sb.ToString().Trim());
+                sb.Clear();
+                continue;
+            }
+
+            sb.Append(c);
+        }
+
+        cells.Add(sb.ToString().Trim());
+        return [.. cells];
+    }
+
     private Block[] Parse(string[] lines, int start, int end, int depth, int lineOffset)
     {
         var blocks = new List<Block>();
@@ -438,45 +477,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return false;
     }
 
-    private static string[] SplitRow(string line)
-    {
-        string trimmed = line.Trim();
-        if (trimmed.StartsWith('|'))
-        {
-            trimmed = trimmed[1..];
-        }
-
-        if (trimmed.EndsWith('|') && !trimmed.EndsWith("\\|", StringComparison.Ordinal))
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        var cells = new List<string>();
-        var sb = new StringBuilder();
-        for (int i = 0; i < trimmed.Length; i++)
-        {
-            char c = trimmed[i];
-            if (c == '\\' && i + 1 < trimmed.Length && trimmed[i + 1] == '|')
-            {
-                sb.Append('|');
-                i++;
-                continue;
-            }
-
-            if (c == '|')
-            {
-                cells.Add(sb.ToString().Trim());
-                sb.Clear();
-                continue;
-            }
-
-            sb.Append(c);
-        }
-
-        cells.Add(sb.ToString().Trim());
-        return [.. cells];
-    }
-
     // -------------------------------------------------------------- helpers
     private static bool IsBlank(string line) => line.Length == 0 || line.All(c => c == ' ' || c == '\t');
 
@@ -495,6 +495,48 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     {
         int strip = Math.Min(indent, LeadingSpaces(line));
         return line[strip..];
+    }
+
+    private static bool IsBlockStart(string line)
+    {
+        string trimmed = line.TrimStart();
+        if (trimmed.Length == 0)
+        {
+            return false;
+        }
+
+        if (trimmed[0] is '#' or '>')
+        {
+            return true;
+        }
+
+        if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (trimmed.StartsWith("$$", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (trimmed is "[TOC]")
+        {
+            return true;
+        }
+
+        if (TryReadMarker(line, out _, out _, out _, out _))
+        {
+            return true;
+        }
+
+        string t = trimmed.Trim();
+        if (t.Length >= 3 && (t.All(c => c == '-' || c == ' ') || t.All(c => c == '*' || c == ' ') || t.All(c => c == '_' || c == ' ')))
+        {
+            return t.Count(c => c == '-') >= 3 || t.Count(c => c == '*') >= 3 || t.Count(c => c == '_') >= 3;
+        }
+
+        return false;
     }
 
     private HeadingBlock BuildHeading(int level, string text, int lineNumber)
@@ -1402,47 +1444,5 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         block = new DefinitionListBlock { Items = [.. items] };
         nextLine = j;
         return true;
-    }
-
-    private static bool IsBlockStart(string line)
-    {
-        string trimmed = line.TrimStart();
-        if (trimmed.Length == 0)
-        {
-            return false;
-        }
-
-        if (trimmed[0] is '#' or '>')
-        {
-            return true;
-        }
-
-        if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (trimmed.StartsWith("$$", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (trimmed is "[TOC]")
-        {
-            return true;
-        }
-
-        if (TryReadMarker(line, out _, out _, out _, out _))
-        {
-            return true;
-        }
-
-        string t = trimmed.Trim();
-        if (t.Length >= 3 && (t.All(c => c == '-' || c == ' ') || t.All(c => c == '*' || c == ' ') || t.All(c => c == '_' || c == ' ')))
-        {
-            return t.Count(c => c == '-') >= 3 || t.Count(c => c == '*') >= 3 || t.Count(c => c == '_') >= 3;
-        }
-
-        return false;
     }
 }

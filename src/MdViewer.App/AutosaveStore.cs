@@ -138,8 +138,6 @@ public sealed class AutosaveStore
         }
     }
 
-    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
-
     public IReadOnlyList<string> Snapshots(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -170,6 +168,8 @@ public sealed class AutosaveStore
             }
         }
     }
+
+    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
 
     private sealed record DraftRecord(string Path, string Text, string SavedAt);
 }
