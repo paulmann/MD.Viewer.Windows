@@ -40,10 +40,9 @@ instalador 35,5 MB · exe portátil 50.4 MB
 
 PolyForm Noncommercial 1.0.0 — ver [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## Novedades de la 1.11.0
+## Novedades de la 1.11.1
 
-* **Desplegables en Ajustes** — «Compatibilidad de Markdown» ahora es un desplegable real (cuatro perfiles, hover, clic, teclado, cierre fuera de la lista, solo una lista abierta, resaltado activo corregido); el nuevo desplegable **Tema** (**Seguir a Windows / Claro / Oscuro**) funciona igual y se aplica al pulsar Aceptar.
-* **Atajos configurables** — la lista de acciones reasignables crece de 8 a 31; las combinaciones del usuario sustituyen a las predeterminadas, se eliminaron los manejadores `ProcessCmdKey` duplicados y los menús muestran los atajos actuales.
-* **Editor de atajos** — `KeyBindingsDialog` muestra Acción / Asignado / Predeterminado, captura con **Asignar…**, doble clic, Enter o F2, Esc cancela, los conflictos nombran la acción propietaria, permite restablecer una acción o todas y resalta las combinaciones modificadas; Ajustes incluye un botón **Atajos…**.
-* **Localización** — todas las cadenas nuevas están traducidas a los seis idiomas de la interfaz (en/ru/de/es/zh/hi).
-* 608 comprobaciones, 0 advertencias del compilador.
+* **Menús oscuros** — el menú principal y los menús contextuales del documento y del editor se dibujan con la paleta del tema activo (fondo, hover, texto, flechas, marcas, separadores) en lugar del menú claro del sistema.
+* **Correcciones de atajos** — **Personalizar atajos…** está arriba en el menú principal y la lista de F1 es **Referencia de atajos**; la tabla y los botones del editor siguen el tema, los botones desactivados siguen siendo legibles en temas claro y oscuro, el diálogo recibe una barra de título oscura y el botón de Ajustes se ajusta a su etiqueta.
+* **Referencia de atajos** — el diálogo adapta la altura al texto y su botón Aceptar sigue el tema.
+* 611 comprobaciones, 0 advertencias del compilador.

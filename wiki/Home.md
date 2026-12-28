@@ -59,10 +59,9 @@ localized copies with a language suffix (`*.ru.md`, `*.de.md`, `*.es.md`, `*.zh.
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## New in 1.11.0
+## New in 1.11.1
 
-* **Settings dropdowns** — «Markdown compatibility» is now a real dropdown (four profiles, hover, click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme** dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.
-* **Configurable key bindings** — the remappable action list grows from 8 to 31 actions; user bindings replace the built-in shortcuts, the duplicate hard-coded `ProcessCmdKey` handlers were removed, and menu items show the current shortcuts.
-* **Key bindings editor** — `KeyBindingsDialog` shows Action / Assigned / Default, captures via **Assign…**, double-click, Enter or F2, cancels with Esc, names the owning action on conflicts, resets one action or all, and highlights changed bindings; Settings has a **Hotkeys…** button.
-* **Localization** — all new strings are translated into the six interface languages (en/ru/de/es/zh/hi).
-* 608 checks, zero compiler warnings.
+* **Dark-theme menus** — the main menu and the document/editor context menus are painted with the active palette (background, hover, text, arrows, check marks, separators) instead of the light system menu.
+* **Key bindings fixes** — **Customize shortcuts…** sits at the top of the main menu and the F1 list is **Shortcut reference**; the editor table and buttons follow the theme, disabled buttons stay readable in dark and light themes, the dialog has a dark title bar, and the Settings button fits its label.
+* **Shortcut reference dialog** — sizes itself to the text and its OK button follows the theme.
+* 611 checks, zero compiler warnings.

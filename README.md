@@ -20,7 +20,7 @@ no CDN, no telemetry**. One self-contained `mdview.exe` that lays out and paints
 
 ## Contents
 
-- [What's new in 1.11.0](#whats-new-in-1110)
+- [What's new in 1.11.1](#whats-new-in-1111)
 - [What it is](#what-it-is)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
@@ -80,19 +80,17 @@ light and dark mode without a single web asset.
 
 ---
 
-## What's new in 1.11.0
+## What's new in 1.11.1
 
-* **Settings dropdowns** — «Markdown compatibility» is now a real dropdown (four profiles, hover,
-  click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme**
-  dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.
-* **Configurable key bindings** — the remappable action list grows from 8 to 31 actions; user
-  bindings replace the built-in shortcuts, the duplicate hard-coded `ProcessCmdKey` handlers were
-  removed, and menu items show the current shortcuts.
-* **Key bindings editor** — `KeyBindingsDialog` shows Action / Assigned / Default, captures via
-  **Assign…**, double-click, Enter or F2, cancels with Esc, names the owning action on conflicts,
-  resets one action or all, and highlights changed bindings; Settings has a **Hotkeys…** button.
-* **Localization and tests** — all new strings in six languages; 608 checks (602 → 608), zero
-  compiler warnings.
+* **Dark-theme menus** — the main menu and the document/editor context menus are painted with the
+  active palette (background, hover, text, arrows, check marks, separators) instead of the light
+  system menu.
+* **Key bindings fixes** — the customize command is **Customize shortcuts…** at the top of the
+  main menu, while the F1 list is **Shortcut reference**; the editor table and buttons follow the
+  theme, disabled buttons stay readable in dark and light themes, the dialog gets a dark title bar,
+  and the Settings button fits its label.
+* **Shortcut reference dialog** — sizes itself to the text and its OK button follows the theme.
+* **Tests** — 611 checks (608 → 611), zero compiler warnings.
 
 ---
 ## Requirements
@@ -111,7 +109,7 @@ that runtime and 74 KB is the application itself (`src/MdViewer.App/bin/.../mdvi
 
 ## Quick start
 
-**Install** (recommended): run `MD.Viewer-1.11.0-setup.exe` — it puts the viewer into
+**Install** (recommended): run `MD.Viewer-1.11.1-setup.exe` — it puts the viewer into
 `C:\Program Files\Deynekin\MD.Viewer`, adds it to *Installed apps*, offers shortcuts for the Start
 menu, desktop, Quick Launch and Favorites, and registers `.md`. Details and silent switches:
 [docs/INSTALLER.md](docs/INSTALLER.md).

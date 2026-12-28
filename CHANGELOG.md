@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.11.1] — 2026-12-28
+
+### Fixed
+
+- **Dark-theme menus**: the main menu and the context menus of the document view and the editor
+  are painted with the active palette (background, hover, text, arrows, check marks, separators)
+  instead of the light system menu renderer.
+- **Key bindings entry**: the customize command is labelled **Customize shortcuts…** at the top
+  level of the main menu and the F1 list is **Shortcut reference** — previously both read
+  «Hotkeys» and the editor was easy to miss; Settings has a wide enough **Customize shortcuts…**
+  button.
+- **Key bindings editor**: the action table is a themed grid instead of a native `ListView`, the
+  buttons are painted by the theme in every state, disabled captions stay readable on dark and
+  light surfaces (the «Reset action» button was unreadable in the dark theme), and the dialog gets
+  a dark title bar.
+- **Shortcut reference dialog**: sizes itself to the body text, scrolls only when needed, and its
+  OK button follows the theme.
+- Localization (en/ru/de/es/zh/hi): renamed the two menu labels.
+- Tests: 608 → 611 checks; new checks cover the disabled-caption contrast pair and the themed
+  button colour; the csharp-code-review pipeline passes with no production Critical/Blocker
+  findings.
+
 ## [1.11.0] — 2026-12-28
 
 ### Added
@@ -831,7 +853,8 @@ painter — no browser engine, no runtime dependency.
 - Emoji coverage is the ~300 most used shortcodes; unknown codes render literally.
 - No text selection in rendered mode: copy per block, or "Copy all text" from the menu.
 
-[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/paulmann/MD.Viewer.Windows/compare/v1.9.1...v1.10.0

@@ -4,6 +4,13 @@ The canonical history is
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md) (Keep a
 Changelog format).
 
+## 1.11.1 — 2026-12-28
+
+* **Dark-theme menus**: the main menu and the document/editor context menus are painted with the active palette (background, hover, text, arrows, check marks, separators) instead of the light system menu.
+* **Key bindings fixes**: **Customize shortcuts…** is at the top of the main menu and the F1 list is **Shortcut reference**; the editor table and buttons follow the theme, disabled buttons stay readable in dark and light themes, the dialog has a dark title bar, and the Settings button fits its label.
+* **Shortcut reference dialog**: sizes itself to the text and its OK button follows the theme.
+* Tests: 608 → 611 checks.
+
 ## 1.11.0 — 2026-12-28
 
 * **Settings dropdowns**: «Markdown compatibility» is now a real dropdown (four profiles, hover, click, keyboard, close outside, one list open, corrected active highlight), and a new **Theme** dropdown (**Follow Windows / Light / Dark**) works the same way and applies on OK.

@@ -3,6 +3,13 @@
 La historia canónica está en
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.11.1 — 2026-12-28
+
+* **Menús oscuros**: el menú principal y los menús contextuales del documento y del editor se dibujan con la paleta del tema activo (fondo, hover, texto, flechas, marcas, separadores) en lugar del menú claro del sistema.
+* **Correcciones de atajos**: **Personalizar atajos…** está arriba en el menú principal y la lista de F1 es **Referencia de atajos**; la tabla y los botones del editor siguen el tema, los botones desactivados siguen siendo legibles en temas claro y oscuro, el diálogo recibe una barra de título oscura y el botón de Ajustes se ajusta a su etiqueta.
+* **Referencia de atajos**: el diálogo adapta la altura al texto y su botón Aceptar sigue el tema.
+* Pruebas: 608 → 611 comprobaciones.
+
 ## 1.11.0 — 2026-12-28
 
 * **Desplegables en Ajustes**: «Compatibilidad de Markdown» ahora es un desplegable real (cuatro perfiles, hover, clic, teclado, cierre fuera de la lista, solo una lista abierta, resaltado activo corregido); el nuevo desplegable **Tema** (**Seguir a Windows / Claro / Oscuro**) funciona igual y se aplica al pulsar Aceptar.

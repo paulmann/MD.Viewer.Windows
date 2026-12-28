@@ -3,6 +3,13 @@
 Die vollständige Historie steht in
 [CHANGELOG.md](https://github.com/paulmann/MD.Viewer.Windows/blob/main/CHANGELOG.md).
 
+## 1.11.1 — 2026-12-28
+
+* **Dunkle Menüs**: Das Hauptmenü und die Kontextmenüs von Dokument und Editor werden mit der Palette des aktiven Designs gezeichnet (Hintergrund, Hover, Text, Pfeile, Häkchen, Trennlinien) statt mit dem hellen Systemmenü.
+* **Korrekturen an den Tastenkürzeln**: **Tastenkürzel anpassen…** steht oben im Hauptmenü, die F1-Liste heißt **Tastenkürzel-Übersicht**; Tabelle und Schaltflächen des Editors folgen dem Design, deaktivierte Schaltflächen bleiben in dunklem und hellem Design lesbar, der Dialog erhält eine dunkle Titelleiste, und die Schaltfläche in den Einstellungen passt zur Beschriftung.
+* **Tastenkürzel-Übersicht**: Der Dialog passt seine Höhe an den Text an, und die OK-Schaltfläche folgt dem Design.
+* Tests: 608 → 611 Prüfungen.
+
 ## 1.11.0 — 2026-12-28
 
 * **Dropdowns in den Einstellungen**: «Markdown-Kompatibilität» ist jetzt ein echtes Dropdown (vier Profile, Hover, Klick, Tastatur, Schließen außerhalb, immer nur eine Liste offen, korrigierte Hervorhebung); ein neues **Design**-Dropdown (**Windows folgen / Hell / Dunkel**) funktioniert genauso und wird mit OK angewendet.

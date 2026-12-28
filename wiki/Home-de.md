@@ -40,10 +40,9 @@ Installer 35,5 MB · portable EXE 50.4 MB
 
 PolyForm Noncommercial 1.0.0 — siehe [LICENSE](https://github.com/paulmann/MD.Viewer.Windows/blob/main/LICENSE).
 
-## Neu in 1.11.0
+## Neu in 1.11.1
 
-* **Dropdowns in den Einstellungen** — «Markdown-Kompatibilität» ist jetzt ein echtes Dropdown (vier Profile, Hover, Klick, Tastatur, Schließen außerhalb, immer nur eine Liste offen, korrigierte Hervorhebung); ein neues **Design**-Dropdown (**Windows folgen / Hell / Dunkel**) funktioniert genauso und wird mit OK angewendet.
-* **Konfigurierbare Tastenkürzel** — die Liste der änderbaren Aktionen wächst von 8 auf 31; Benutzerbelegungen ersetzen die Standardkürzel, die doppelten fest codierten `ProcessCmdKey`-Handler wurden entfernt, und Menüeinträge zeigen die aktuellen Kürzel.
-* **Tastenkürzel-Editor** — `KeyBindingsDialog` zeigt Aktion / Zugewiesen / Standard, Capture über **Zuweisen…**, Doppelklick, Enter oder F2, Esc bricht ab, Konflikte nennen die besitzende Aktion, Zurücksetzen einer Aktion oder aller, geänderte Belegungen werden hervorgehoben; in den Einstellungen öffnet eine Schaltfläche **Tastenkürzel…** den Editor.
-* **Lokalisierung** — alle neuen Texte sind in die sechs Oberflächensprachen übersetzt (en/ru/de/es/zh/hi).
-* 608 Prüfungen, 0 Compiler-Warnungen.
+* **Dunkle Menüs** — das Hauptmenü und die Kontextmenüs von Dokument und Editor werden mit der Palette des aktiven Designs gezeichnet (Hintergrund, Hover, Text, Pfeile, Häkchen, Trennlinien) statt mit dem hellen Systemmenü.
+* **Korrekturen an den Tastenkürzeln** — **Tastenkürzel anpassen…** steht oben im Hauptmenü, die F1-Liste heißt **Tastenkürzel-Übersicht**; Tabelle und Schaltflächen des Editors folgen dem Design, deaktivierte Schaltflächen bleiben in dunklem und hellem Design lesbar, der Dialog erhält eine dunkle Titelleiste, und die Schaltfläche in den Einstellungen passt zur Beschriftung.
+* **Tastenkürzel-Übersicht** — der Dialog passt seine Höhe an den Text an, und die OK-Schaltfläche folgt dem Design.
+* 611 Prüfungen, 0 Compiler-Warnungen.
