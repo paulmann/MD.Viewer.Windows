@@ -9,32 +9,10 @@ namespace MdViewer.Render.Layout;
 /// <summary>Flowchart drawn natively (no browser): layered layout, boxes, arrows.</summary>
 public sealed class DiagramVisual : BlockLayout
 {
-    private sealed class PlacedNode
-    {
-        public required FlowNode Node { get; init; }
-
-        public RectangleF Box { get; set; }
-
-        public List<(string Text, PointF Position, float Width)> Lines { get; } = [];
-    }
-
-    private sealed class PlacedEdge
-    {
-        public required FlowEdge Edge { get; init; }
-
-        public PointF From { get; set; }
-
-        public PointF To { get; set; }
-
-        public RectangleF LabelBox { get; set; }
-
-        public bool HasLabel { get; set; }
-    }
-
     private readonly List<PlacedNode> _nodes = [];
+
     private readonly List<PlacedEdge> _edges = [];
     private float _fontSize;
-
     public required LayoutContext Ctx { get; init; }
 
     public required Flowchart Chart { get; init; }
@@ -52,6 +30,68 @@ public sealed class DiagramVisual : BlockLayout
         return visual;
     }
 
+
+    public override void Paint(PaintContext ctx)
+    {
+        float scale = Ctx.Scale;
+        Font font = ctx.Fonts.UiFont(_fontSize);
+
+        // edges first so boxes cover their ends
+        foreach (PlacedEdge edge in _edges)
+        {
+            Color color = edge.Edge.Dashed ? Ctx.Colors.TextFaint : Ctx.Colors.BorderStrong;
+            Pen pen = ctx.Pen(color, MathF.Max(1.1f, 1.25f * scale));
+            if (edge.Edge.Dashed)
+            {
+                pen.DashStyle = DashStyle.Dash;
+            }
+
+            float midY = (edge.From.Y + edge.To.Y) / 2f;
+            using var path = new GraphicsPath();
+            path.AddBezier(edge.From, new PointF(edge.From.X, midY), new PointF(edge.To.X, midY), edge.To);
+            ctx.G.DrawPath(pen, path);
+            pen.DashStyle = DashStyle.Solid;
+
+            DrawArrow(ctx, edge.From, edge.To, color, scale);
+
+            if (edge.HasLabel && edge.Edge.Label is { Length: > 0 })
+            {
+                ctx.FillRound(edge.LabelBox, 4f * scale, Ctx.Colors.Surface);
+                ctx.G.DrawString(edge.Edge.Label, font, ctx.Brush(Ctx.Colors.TextMuted), edge.LabelBox.Left + 4f, edge.LabelBox.Top);
+            }
+        }
+
+        foreach (PlacedNode node in _nodes)
+        {
+            PaintNode(ctx, node, scale);
+            foreach ((string text, PointF position, _) in node.Lines)
+            {
+                ctx.G.DrawString(text, font, ctx.Brush(Ctx.Colors.Text), position.X, position.Y);
+            }
+        }
+    }
+
+
+    /// <summary>Point where the segment towards <paramref name="target"/> leaves the box.</summary>
+    private static PointF ExitPoint(RectangleF box, PointF target)
+    {
+        PointF center = DiagramGeometry.Center(box);
+        float dx = target.X - center.X;
+        float dy = target.Y - center.Y;
+        if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f)
+        {
+            return center;
+        }
+
+        float halfWidth = box.Width / 2f;
+        float halfHeight = box.Height / 2f;
+        float scaleX = MathF.Abs(dx) < 0.001f ? float.MaxValue : halfWidth / MathF.Abs(dx);
+        float scaleY = MathF.Abs(dy) < 0.001f ? float.MaxValue : halfHeight / MathF.Abs(dy);
+        float scale = MathF.Min(scaleX, scaleY);
+        return new PointF(center.X + (dx * scale), center.Y + (dy * scale));
+    }
+
+
     private bool Build(float left, float top, float width)
     {
         float scale = Ctx.Scale;
@@ -67,17 +107,17 @@ public sealed class DiagramVisual : BlockLayout
         {
             string[] lines = node.Label.Split('\n');
             float textWidth = lines.Max(l => Ctx.Fonts.Measure(l, font));
-            float nodeHeight = lines.Length * lineHeight + padY * 2f;
-            float boxWidth = textWidth + padX * 2f;
+            float nodeHeight = (lines.Length * lineHeight) + (padY * 2f);
+            float boxWidth = textWidth + (padX * 2f);
 
             switch (node.Shape)
             {
                 case NodeShape.Diamond:
-                    boxWidth = textWidth * 1.5f + padX * 2f;
+                    boxWidth = (textWidth * 1.5f) + (padX * 2f);
                     nodeHeight *= 1.5f;
                     break;
                 case NodeShape.Circle:
-                    float diameter = MathF.Max(boxWidth, nodeHeight) + 10f * scale;
+                    float diameter = MathF.Max(boxWidth, nodeHeight) + (10f * scale);
                     boxWidth = diameter;
                     nodeHeight = diameter;
                     break;
@@ -200,26 +240,26 @@ public sealed class DiagramVisual : BlockLayout
         float fit = diagramWidth > available ? available / diagramWidth : 1f;
         fit = MathF.Min(fit, 1f);
 
-        float offsetX = left + MathF.Max(0f, (available - diagramWidth * fit) / 2f);
-        float offsetY = top + 8f * scale;
+        float offsetX = left + MathF.Max(0f, (available - (diagramWidth * fit)) / 2f);
+        float offsetY = top + (8f * scale);
 
         foreach (PlacedNode node in _nodes)
         {
             RectangleF box = node.Box;
             var scaled = new RectangleF(
-                offsetX + box.X * fit,
-                offsetY + box.Y * fit,
+                offsetX + (box.X * fit),
+                offsetY + (box.Y * fit),
                 box.Width * fit,
                 box.Height * fit);
             node.Box = scaled;
 
             string[] lines = node.Node.Label.Length == 0 ? [] : node.Node.Label.Split('\n');
             float totalText = lines.Length * lineHeight * fit;
-            float lineTop = scaled.Top + (scaled.Height - totalText) / 2f;
+            float lineTop = scaled.Top + ((scaled.Height - totalText) / 2f);
             foreach (string line in lines)
             {
                 float textWidth = Ctx.Fonts.Measure(line, font) * fit;
-                node.Lines.Add((line, new PointF(scaled.Left + (scaled.Width - textWidth) / 2f, lineTop), textWidth));
+                node.Lines.Add((line, new PointF(scaled.Left + ((scaled.Width - textWidth) / 2f), lineTop), textWidth));
                 lineTop += lineHeight * fit;
             }
         }
@@ -251,14 +291,14 @@ public sealed class DiagramVisual : BlockLayout
                 float labelWidth = Ctx.Fonts.Measure(edge.Label, font) * fit;
                 float midX = (boundaryStart.X + boundaryEnd.X) / 2f;
                 float midY = (boundaryStart.Y + boundaryEnd.Y) / 2f;
-                placed.LabelBox = new RectangleF(midX - labelWidth / 2f - 4f, midY - lineHeight * 0.7f, labelWidth + 8f, lineHeight * 1.1f);
+                placed.LabelBox = new RectangleF(midX - (labelWidth / 2f) - 4f, midY - (lineHeight * 0.7f), labelWidth + 8f, lineHeight * 1.1f);
                 placed.HasLabel = true;
             }
 
             _edges.Add(placed);
         }
 
-        float height = diagramHeight * fit + 26f * scale;
+        float height = (diagramHeight * fit) + (26f * scale);
         Left = left;
         Top = top;
         Width = width;
@@ -266,65 +306,6 @@ public sealed class DiagramVisual : BlockLayout
         return true;
     }
 
-
-    /// <summary>Point where the segment towards <paramref name="target"/> leaves the box.</summary>
-    private static PointF ExitPoint(RectangleF box, PointF target)
-    {
-        PointF center = DiagramGeometry.Center(box);
-        float dx = target.X - center.X;
-        float dy = target.Y - center.Y;
-        if (MathF.Abs(dx) < 0.01f && MathF.Abs(dy) < 0.01f)
-        {
-            return center;
-        }
-
-        float halfWidth = box.Width / 2f;
-        float halfHeight = box.Height / 2f;
-        float scaleX = MathF.Abs(dx) < 0.001f ? float.MaxValue : halfWidth / MathF.Abs(dx);
-        float scaleY = MathF.Abs(dy) < 0.001f ? float.MaxValue : halfHeight / MathF.Abs(dy);
-        float scale = MathF.Min(scaleX, scaleY);
-        return new PointF(center.X + dx * scale, center.Y + dy * scale);
-    }
-
-    public override void Paint(PaintContext ctx)
-    {
-        float scale = Ctx.Scale;
-        Font font = ctx.Fonts.UiFont(_fontSize);
-
-        // edges first so boxes cover their ends
-        foreach (PlacedEdge edge in _edges)
-        {
-            Color color = edge.Edge.Dashed ? Ctx.Colors.TextFaint : Ctx.Colors.BorderStrong;
-            Pen pen = ctx.Pen(color, MathF.Max(1.1f, 1.25f * scale));
-            if (edge.Edge.Dashed)
-            {
-                pen.DashStyle = DashStyle.Dash;
-            }
-
-            float midY = (edge.From.Y + edge.To.Y) / 2f;
-            using var path = new GraphicsPath();
-            path.AddBezier(edge.From, new PointF(edge.From.X, midY), new PointF(edge.To.X, midY), edge.To);
-            ctx.G.DrawPath(pen, path);
-            pen.DashStyle = DashStyle.Solid;
-
-            DrawArrow(ctx, edge.From, edge.To, color, scale);
-
-            if (edge.HasLabel && edge.Edge.Label is { Length: > 0 })
-            {
-                ctx.FillRound(edge.LabelBox, 4f * scale, Ctx.Colors.Surface);
-                ctx.G.DrawString(edge.Edge.Label, font, ctx.Brush(Ctx.Colors.TextMuted), edge.LabelBox.Left + 4f, edge.LabelBox.Top);
-            }
-        }
-
-        foreach (PlacedNode node in _nodes)
-        {
-            PaintNode(ctx, node, scale);
-            foreach ((string text, PointF position, _) in node.Lines)
-            {
-                ctx.G.DrawString(text, font, ctx.Brush(Ctx.Colors.Text), position.X, position.Y);
-            }
-        }
-    }
 
     private void PaintNode(PaintContext ctx, PlacedNode node, float scale)
     {
@@ -335,18 +316,18 @@ public sealed class DiagramVisual : BlockLayout
         switch (node.Node.Shape)
         {
             case NodeShape.Diamond:
-            {
-                var points = new[]
                 {
-                    new PointF(box.Left + box.Width / 2f, box.Top),
-                    new PointF(box.Right, box.Top + box.Height / 2f),
-                    new PointF(box.Left + box.Width / 2f, box.Bottom),
-                    new PointF(box.Left, box.Top + box.Height / 2f),
+                    var points = new[]
+                    {
+                    new PointF(box.Left + (box.Width / 2f), box.Top),
+                    new PointF(box.Right, box.Top + (box.Height / 2f)),
+                    new PointF(box.Left + (box.Width / 2f), box.Bottom),
+                    new PointF(box.Left, box.Top + (box.Height / 2f)),
                 };
-                ctx.G.FillPolygon(ctx.Brush(fill), points);
-                ctx.G.DrawPolygon(ctx.Pen(border, MathF.Max(1f, 1.2f * scale)), points);
-                break;
-            }
+                    ctx.G.FillPolygon(ctx.Brush(fill), points);
+                    ctx.G.DrawPolygon(ctx.Pen(border, MathF.Max(1f, 1.2f * scale)), points);
+                    break;
+                }
 
             case NodeShape.Circle:
                 ctx.G.FillEllipse(ctx.Brush(fill), box);
@@ -369,11 +350,12 @@ public sealed class DiagramVisual : BlockLayout
         }
     }
 
+
     private void DrawArrow(PaintContext ctx, PointF from, PointF to, Color color, float scale)
     {
         float dx = to.X - from.X;
         float dy = to.Y - from.Y;
-        float length = MathF.Sqrt(dx * dx + dy * dy);
+        float length = MathF.Sqrt((dx * dx) + (dy * dy));
         if (length < 1f)
         {
             return;
@@ -383,12 +365,32 @@ public sealed class DiagramVisual : BlockLayout
         float uy = dy / length;
         float size = 7f * scale;
         var tip = to;
-        var left = new PointF(tip.X - ux * size - uy * size * 0.55f, tip.Y - uy * size + ux * size * 0.55f);
-        var right = new PointF(tip.X - ux * size + uy * size * 0.55f, tip.Y - uy * size - ux * size * 0.55f);
+        var left = new PointF(tip.X - (ux * size) - (uy * size * 0.55f), tip.Y - (uy * size) + (ux * size * 0.55f));
+        var right = new PointF(tip.X - (ux * size) + (uy * size * 0.55f), tip.Y - (uy * size) - (ux * size * 0.55f));
 
         ctx.G.FillPolygon(ctx.Brush(color), [tip, left, right]);
     }
+
+
+    private sealed class PlacedNode
+    {
+        public required FlowNode Node { get; init; }
+
+        public RectangleF Box { get; set; }
+
+        public List<(string Text, PointF Position, float Width)> Lines { get; } = [];
+    }
+
+    private sealed class PlacedEdge
+    {
+        public required FlowEdge Edge { get; init; }
+
+        public PointF From { get; set; }
+
+        public PointF To { get; set; }
+
+        public RectangleF LabelBox { get; set; }
+
+        public bool HasLabel { get; set; }
+    }
 }
-
-
-

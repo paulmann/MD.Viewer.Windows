@@ -7,22 +7,6 @@ namespace MdViewer.Tests;
 /// <summary>Start-up defaults and the theme gesture, checked on the real form.</summary>
 public static class BehaviourTests
 {
-    private static MainForm CreateForm(Action<AppSettings> configure, LaunchOptions? options = null)
-    {
-        var settings = new AppSettings
-        {
-            Theme = "auto",
-            Mode = "rendered",
-            Zoom = 1f,
-            ReadingWidth = 720f,
-            Outline = true,
-        };
-
-        configure(settings);
-        AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-behaviour-" + Guid.NewGuid().ToString("N"));
-        return new MainForm(settings, options);
-    }
-
     public static void Run()
     {
         Harness.Suite("start-up defaults");
@@ -306,6 +290,23 @@ public static class BehaviourTests
             Harness.True(fitted.Bottom <= 1440, $"bottom {fitted.Bottom}");
             Harness.True(fitted.Top >= 0, "top inside");
         });
+    }
+
+
+    private static MainForm CreateForm(Action<AppSettings> configure, LaunchOptions? options = null)
+    {
+        var settings = new AppSettings
+        {
+            Theme = "auto",
+            Mode = "rendered",
+            Zoom = 1f,
+            ReadingWidth = 720f,
+            Outline = true,
+        };
+
+        configure(settings);
+        AppSettings.DirectoryOverride = Path.Combine(Path.GetTempPath(), "mdview-behaviour-" + Guid.NewGuid().ToString("N"));
+        return new MainForm(settings, options);
     }
 
     private static string WriteTemp(string text)

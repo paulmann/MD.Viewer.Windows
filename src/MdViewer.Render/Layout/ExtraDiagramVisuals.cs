@@ -24,48 +24,6 @@ public sealed class ErVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
-
-        int count = Math.Max(1, Diagram.Entities.Count);
-        int columns = Math.Clamp((int)(width / MathF.Max(1f, Ctx.Px(180f))), 1, count);
-        float gap = Ctx.Px(18f);
-        float boxWidth = (width - gap * (columns - 1)) / columns;
-        Font attrFont = Ctx.Fonts.MonoFont(Ctx.Theme.Type.BaseSize * 0.78f * Ctx.Theme.Scale);
-        float attrLine = Ctx.Fonts.Metrics(attrFont).LineSpacing + Ctx.Px(3f);
-        float header = Ctx.Px(26f);
-
-        float y = top + _titleHeight;
-        int index = 0;
-        while (index < Diagram.Entities.Count)
-        {
-            int rowCount = Math.Min(columns, Diagram.Entities.Count - index);
-            float rowHeight = 0f;
-            for (int c = 0; c < rowCount; c++)
-            {
-                ErEntity entity = Diagram.Entities[index + c];
-                rowHeight = MathF.Max(rowHeight, header + MathF.Max(1, entity.Attributes.Count) * attrLine + Ctx.Px(8f));
-            }
-
-            for (int c = 0; c < rowCount; c++)
-            {
-                ErEntity entity = Diagram.Entities[index + c];
-                float height = header + MathF.Max(1, entity.Attributes.Count) * attrLine + Ctx.Px(8f);
-                _boxes[entity.Name] = new RectangleF(left + c * (boxWidth + gap), y, boxWidth, MathF.Max(height, Ctx.Px(40f)));
-            }
-
-            y += rowHeight + gap;
-            index += rowCount;
-        }
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = y - top;
-    }
-
     public override void Paint(PaintContext ctx)
     {
         float scale = Ctx.Scale;
@@ -73,7 +31,7 @@ public sealed class ErVisual : BlockLayout
         {
             Font titleFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
             float tw = ctx.Fonts.Measure(title, titleFont);
-            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + (Width - tw) / 2f, Top);
+            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + ((Width - tw) / 2f), Top);
         }
 
         Font headerFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.86f * Ctx.Theme.Scale, FontStyle.Bold);
@@ -119,7 +77,7 @@ public sealed class ErVisual : BlockLayout
                 float mx = (a.X + b.X) / 2f;
                 float my = (a.Y + b.Y) / 2f;
                 float lw = ctx.Fonts.Measure(relation.Label, labelFont);
-                var pill = new RectangleF(mx - lw / 2f - Ctx.Px(5f), my - Ctx.Px(9f), lw + Ctx.Px(10f), Ctx.Px(18f));
+                var pill = new RectangleF(mx - (lw / 2f) - Ctx.Px(5f), my - Ctx.Px(9f), lw + Ctx.Px(10f), Ctx.Px(18f));
                 ctx.FillRound(pill, Ctx.Px(4f), Ctx.Colors.Surface);
                 ctx.G.DrawString(relation.Label, labelFont, ctx.Brush(Ctx.Colors.TextMuted), pill.Left + Ctx.Px(5f), pill.Top + Ctx.Px(1f));
             }
@@ -129,7 +87,47 @@ public sealed class ErVisual : BlockLayout
         }
     }
 
+    private void Build(float left, float top, float width)
+    {
+        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
 
+        int count = Math.Max(1, Diagram.Entities.Count);
+        int columns = Math.Clamp((int)(width / MathF.Max(1f, Ctx.Px(180f))), 1, count);
+        float gap = Ctx.Px(18f);
+        float boxWidth = (width - (gap * (columns - 1))) / columns;
+        Font attrFont = Ctx.Fonts.MonoFont(Ctx.Theme.Type.BaseSize * 0.78f * Ctx.Theme.Scale);
+        float attrLine = Ctx.Fonts.Metrics(attrFont).LineSpacing + Ctx.Px(3f);
+        float header = Ctx.Px(26f);
+
+        float y = top + _titleHeight;
+        int index = 0;
+        while (index < Diagram.Entities.Count)
+        {
+            int rowCount = Math.Min(columns, Diagram.Entities.Count - index);
+            float rowHeight = 0f;
+            for (int c = 0; c < rowCount; c++)
+            {
+                ErEntity entity = Diagram.Entities[index + c];
+                rowHeight = MathF.Max(rowHeight, header + (MathF.Max(1, entity.Attributes.Count) * attrLine) + Ctx.Px(8f));
+            }
+
+            for (int c = 0; c < rowCount; c++)
+            {
+                ErEntity entity = Diagram.Entities[index + c];
+                float height = header + (MathF.Max(1, entity.Attributes.Count) * attrLine) + Ctx.Px(8f);
+                _boxes[entity.Name] = new RectangleF(left + (c * (boxWidth + gap)), y, boxWidth, MathF.Max(height, Ctx.Px(40f)));
+            }
+
+            y += rowHeight + gap;
+            index += rowCount;
+        }
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = y - top;
+    }
 }
 
 /// <summary>gitGraph: lanes per branch with commits, merges and tags.</summary>
@@ -151,31 +149,6 @@ public sealed class GitGraphVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        float titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
-        _laneHeight = Ctx.Px(38f);
-        _header = titleHeight + Ctx.Px(22f);
-        _leftPad = Ctx.Px(86f);
-        int lanes = Math.Max(1, Diagram.Branches.Count);
-        int commits = Math.Max(1, Diagram.Commits.Count);
-        float step = MathF.Max(Ctx.Px(46f), MathF.Min(Ctx.Px(92f), (width - _leftPad - Ctx.Px(24f)) / commits));
-        float startX = left + _leftPad + step * 0.5f;
-
-        foreach (GitCommit commit in Diagram.Commits)
-        {
-            float x = startX + commit.Order * step;
-            float y = top + _header + commit.Lane * _laneHeight + _laneHeight / 2f;
-            _points.Add(new PointF(x, y));
-        }
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = _header + lanes * _laneHeight + Ctx.Px(30f);
-    }
-
     public override void Paint(PaintContext ctx)
     {
         float scale = Ctx.Scale;
@@ -183,16 +156,16 @@ public sealed class GitGraphVisual : BlockLayout
         {
             Font titleFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
             float tw = ctx.Fonts.Measure(title, titleFont);
-            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + (Width - tw) / 2f, Top);
+            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + ((Width - tw) / 2f), Top);
         }
 
         Font laneFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.82f * Ctx.Theme.Scale);
         float laneTop = Top + _header;
         for (int i = 0; i < Diagram.Branches.Count; i++)
         {
-            float y = laneTop + i * _laneHeight + _laneHeight / 2f;
+            float y = laneTop + (i * _laneHeight) + (_laneHeight / 2f);
             ctx.G.DrawLine(ctx.Pen(Ctx.Colors.Border, MathF.Max(1f, scale)), Left + _leftPad, y, Left + Width - Ctx.Px(12f), y);
-            ctx.G.DrawString(Diagram.Branches[i], laneFont, ctx.Brush(Ctx.Colors.TextMuted), Left + Ctx.Px(8f), y - ctx.Fonts.Metrics(laneFont).LineSpacing / 2f);
+            ctx.G.DrawString(Diagram.Branches[i], laneFont, ctx.Brush(Ctx.Colors.TextMuted), Left + Ctx.Px(8f), y - (ctx.Fonts.Metrics(laneFont).LineSpacing / 2f));
         }
 
         // lines between commits
@@ -234,17 +207,42 @@ public sealed class GitGraphVisual : BlockLayout
             if (commit.Label.Length > 0)
             {
                 float lw = ctx.Fonts.Measure(commit.Label, labelFont);
-                ctx.G.DrawString(commit.Label, labelFont, ctx.Brush(Ctx.Colors.Text), p.X - lw / 2f, p.Y + radius + Ctx.Px(2f));
+                ctx.G.DrawString(commit.Label, labelFont, ctx.Brush(Ctx.Colors.Text), p.X - (lw / 2f), p.Y + radius + Ctx.Px(2f));
             }
 
             if (commit.Tag is { Length: > 0 } tag)
             {
                 float tw = ctx.Fonts.Measure(tag, labelFont);
-                var pill = new RectangleF(p.X - tw / 2f - Ctx.Px(5f), p.Y - radius - Ctx.Px(21f), tw + Ctx.Px(10f), Ctx.Px(17f));
+                var pill = new RectangleF(p.X - (tw / 2f) - Ctx.Px(5f), p.Y - radius - Ctx.Px(21f), tw + Ctx.Px(10f), Ctx.Px(17f));
                 ctx.FillRound(pill, Ctx.Px(4f), Ctx.Colors.AccentSoft);
                 ctx.G.DrawString(tag, labelFont, ctx.Brush(Ctx.Colors.Accent), pill.Left + Ctx.Px(5f), pill.Top + Ctx.Px(1f));
             }
         }
+    }
+
+    private void Build(float left, float top, float width)
+    {
+        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        float titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
+        _laneHeight = Ctx.Px(38f);
+        _header = titleHeight + Ctx.Px(22f);
+        _leftPad = Ctx.Px(86f);
+        int lanes = Math.Max(1, Diagram.Branches.Count);
+        int commits = Math.Max(1, Diagram.Commits.Count);
+        float step = MathF.Max(Ctx.Px(46f), MathF.Min(Ctx.Px(92f), (width - _leftPad - Ctx.Px(24f)) / commits));
+        float startX = left + _leftPad + (step * 0.5f);
+
+        foreach (GitCommit commit in Diagram.Commits)
+        {
+            float x = startX + (commit.Order * step);
+            float y = top + _header + (commit.Lane * _laneHeight) + (_laneHeight / 2f);
+            _points.Add(new PointF(x, y));
+        }
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = _header + (lanes * _laneHeight) + Ctx.Px(30f);
     }
 }
 
@@ -264,6 +262,35 @@ public sealed class MindmapVisual : BlockLayout
         var visual = new MindmapVisual { Source = source, Ctx = ctx, Diagram = diagram };
         visual.Build(left, top, width);
         return visual;
+    }
+
+    public override void Paint(PaintContext ctx)
+    {
+        float scale = Ctx.Scale;
+        foreach ((RectangleF parent, RectangleF child) in _edges)
+        {
+            float x1 = parent.Right;
+            float y1 = parent.Top + (parent.Height / 2f);
+            float x2 = child.Left;
+            float y2 = child.Top + (child.Height / 2f);
+            float mid = (x1 + x2) / 2f;
+            ctx.G.DrawLines(
+                ctx.Pen(Ctx.Colors.BorderStrong, MathF.Max(1.1f, scale * 1.2f)),
+            [
+                new PointF(x1, y1), new PointF(mid, y1), new PointF(mid, y2), new PointF(x2, y2),
+            ]);
+        }
+
+        Font font = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.9f * Ctx.Theme.Scale);
+        Font rootFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        foreach ((MindNode node, RectangleF box) in _nodes)
+        {
+            bool root = ReferenceEquals(node, Diagram.Root);
+            ctx.FillRound(box, Ctx.Px(8f), root ? Ctx.Colors.AccentSoft : Ctx.Colors.Surface);
+            ctx.StrokeRound(box, Ctx.Px(8f), root ? Ctx.Colors.Accent : Ctx.Colors.BorderStrong, MathF.Max(1f, scale));
+            Font f = root ? rootFont : font;
+            ctx.G.DrawString(node.Text, f, ctx.Brush(root ? Ctx.Colors.Accent : Ctx.Colors.Text), box.Left + Ctx.Px(10f), box.Top + Ctx.Px(4f));
+        }
     }
 
     private void Build(float left, float top, float width)
@@ -287,7 +314,7 @@ public sealed class MindmapVisual : BlockLayout
         void Measure(MindNode node, int depth)
         {
             Font f = depth == 0 ? rootFont : font;
-            float w = Ctx.Fonts.Measure(node.Text, f) + padX * 2f;
+            float w = Ctx.Fonts.Measure(node.Text, f) + (padX * 2f);
             depthWidths[depth] = MathF.Max(depthWidths.GetValueOrDefault(depth), MathF.Min(w, width * 0.42f));
             foreach (MindNode child in node.Children)
             {
@@ -316,7 +343,7 @@ public sealed class MindmapVisual : BlockLayout
             float centerY;
             if (node.Children.Count == 0)
             {
-                centerY = top + leafRow * _rowHeight + _rowHeight / 2f;
+                centerY = top + (leafRow * _rowHeight) + (_rowHeight / 2f);
                 leafRow++;
             }
             else
@@ -338,9 +365,9 @@ public sealed class MindmapVisual : BlockLayout
             }
 
             Font f = depth == 0 ? rootFont : font;
-            float nodeWidth = MathF.Min(Ctx.Fonts.Measure(node.Text, f) + padX * 2f, width * 0.42f);
+            float nodeWidth = MathF.Min(Ctx.Fonts.Measure(node.Text, f) + (padX * 2f), width * 0.42f);
             float nodeHeight = (depth == 0 ? Ctx.Fonts.Metrics(rootFont).LineSpacing : line) + Ctx.Px(10f);
-            var box = new RectangleF(depthX.GetValueOrDefault(depth, left), centerY - nodeHeight / 2f, nodeWidth, nodeHeight);
+            var box = new RectangleF(depthX.GetValueOrDefault(depth, left), centerY - (nodeHeight / 2f), nodeWidth, nodeHeight);
             _nodes.Add((node, box));
             return centerY;
         }
@@ -363,34 +390,6 @@ public sealed class MindmapVisual : BlockLayout
         Width = width;
         Height = MathF.Max(_rowHeight, leafRow * _rowHeight) + Ctx.Px(8f);
     }
-
-    public override void Paint(PaintContext ctx)
-    {
-        float scale = Ctx.Scale;
-        foreach ((RectangleF parent, RectangleF child) in _edges)
-        {
-            float x1 = parent.Right;
-            float y1 = parent.Top + parent.Height / 2f;
-            float x2 = child.Left;
-            float y2 = child.Top + child.Height / 2f;
-            float mid = (x1 + x2) / 2f;
-            ctx.G.DrawLines(ctx.Pen(Ctx.Colors.BorderStrong, MathF.Max(1.1f, scale * 1.2f)),
-            [
-                new PointF(x1, y1), new PointF(mid, y1), new PointF(mid, y2), new PointF(x2, y2),
-            ]);
-        }
-
-        Font font = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.9f * Ctx.Theme.Scale);
-        Font rootFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        foreach ((MindNode node, RectangleF box) in _nodes)
-        {
-            bool root = ReferenceEquals(node, Diagram.Root);
-            ctx.FillRound(box, Ctx.Px(8f), root ? Ctx.Colors.AccentSoft : Ctx.Colors.Surface);
-            ctx.StrokeRound(box, Ctx.Px(8f), root ? Ctx.Colors.Accent : Ctx.Colors.BorderStrong, MathF.Max(1f, scale));
-            Font f = root ? rootFont : font;
-            ctx.G.DrawString(node.Text, f, ctx.Brush(root ? Ctx.Colors.Accent : Ctx.Colors.Text), box.Left + Ctx.Px(10f), box.Top + Ctx.Px(4f));
-        }
-    }
 }
 
 /// <summary>timeline: a vertical rail with period cards and event lines.</summary>
@@ -410,30 +409,6 @@ public sealed class TimelineVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        float titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
-        _labelWidth = MathF.Min(Ctx.Px(130f), width * 0.28f);
-        Font eventFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.88f * Ctx.Theme.Scale);
-        float rowHeight = Ctx.Fonts.Metrics(eventFont).LineSpacing + Ctx.Px(10f);
-
-        float y = top + titleHeight + Ctx.Px(8f);
-        foreach (TimelinePeriod period in Diagram.Periods)
-        {
-            int events = Math.Max(1, period.Events.Count);
-            float height = events * rowHeight + Ctx.Px(8f);
-            _rows.Add((period, y, height));
-            y += height;
-        }
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = y - top + Ctx.Px(8f);
-        _ = rowHeight;
-    }
-
     public override void Paint(PaintContext ctx)
     {
         float scale = Ctx.Scale;
@@ -441,7 +416,7 @@ public sealed class TimelineVisual : BlockLayout
         {
             Font titleFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
             float tw = ctx.Fonts.Measure(title, titleFont);
-            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + (Width - tw) / 2f, Top);
+            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + ((Width - tw) / 2f), Top);
         }
 
         Font periodFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.9f * Ctx.Theme.Scale, FontStyle.Bold);
@@ -474,6 +449,30 @@ public sealed class TimelineVisual : BlockLayout
             _ = height;
         }
     }
+
+    private void Build(float left, float top, float width)
+    {
+        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        float titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
+        _labelWidth = MathF.Min(Ctx.Px(130f), width * 0.28f);
+        Font eventFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.88f * Ctx.Theme.Scale);
+        float rowHeight = Ctx.Fonts.Metrics(eventFont).LineSpacing + Ctx.Px(10f);
+
+        float y = top + titleHeight + Ctx.Px(8f);
+        foreach (TimelinePeriod period in Diagram.Periods)
+        {
+            int events = Math.Max(1, period.Events.Count);
+            float height = (events * rowHeight) + Ctx.Px(8f);
+            _rows.Add((period, y, height));
+            y += height;
+        }
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = y - top + Ctx.Px(8f);
+        _ = rowHeight;
+    }
 }
 
 /// <summary>quadrantChart: a 2×2 plane with labelled points.</summary>
@@ -493,20 +492,6 @@ public sealed class QuadrantVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
-        float size = MathF.Min(width, Ctx.Px(430f));
-        float chartLeft = left + MathF.Max(Ctx.Px(34f), (width - size) / 2f);
-        _chart = new RectangleF(chartLeft, top + _titleHeight + Ctx.Px(10f), size, size);
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = _titleHeight + Ctx.Px(10f) + size + Ctx.Px(36f);
-    }
-
     public override void Paint(PaintContext ctx)
     {
         float scale = Ctx.Scale;
@@ -514,7 +499,7 @@ public sealed class QuadrantVisual : BlockLayout
         {
             Font titleFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
             float tw = ctx.Fonts.Measure(title, titleFont);
-            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + (Width - tw) / 2f, Top);
+            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + ((Width - tw) / 2f), Top);
         }
 
         float half = _chart.Width / 2f;
@@ -580,12 +565,26 @@ public sealed class QuadrantVisual : BlockLayout
         for (int i = 0; i < Diagram.Points.Count; i++)
         {
             QuadrantPoint point = Diagram.Points[i];
-            float px = _chart.Left + point.X * _chart.Width;
-            float py = _chart.Bottom - point.Y * _chart.Height;
+            float px = _chart.Left + (point.X * _chart.Width);
+            float py = _chart.Bottom - (point.Y * _chart.Height);
             Color color = ChartPalette.Get(i, Ctx.Theme.IsDark);
             ctx.G.FillEllipse(ctx.Brush(color), px - r, py - r, r * 2f, r * 2f);
             ctx.G.DrawString(point.Label, pointFont, ctx.Brush(Ctx.Colors.Text), px + r + 3f, py - r - 2f);
         }
+    }
+
+    private void Build(float left, float top, float width)
+    {
+        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
+        float size = MathF.Min(width, Ctx.Px(430f));
+        float chartLeft = left + MathF.Max(Ctx.Px(34f), (width - size) / 2f);
+        _chart = new RectangleF(chartLeft, top + _titleHeight + Ctx.Px(10f), size, size);
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = _titleHeight + Ctx.Px(10f) + size + Ctx.Px(36f);
     }
 }
 
@@ -606,22 +605,6 @@ public sealed class XyChartVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
-        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
-        float plotLeft = left + Ctx.Px(56f);
-        float plotTop = top + _titleHeight + Ctx.Px(12f);
-        float plotWidth = MathF.Max(Ctx.Px(120f), width - Ctx.Px(70f));
-        float plotHeight = Ctx.Px(210f);
-        _plot = new RectangleF(plotLeft, plotTop, plotWidth, plotHeight);
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = _titleHeight + Ctx.Px(12f) + plotHeight + Ctx.Px(48f);
-    }
-
     public override void Paint(PaintContext ctx)
     {
         float scale = Ctx.Scale;
@@ -629,7 +612,7 @@ public sealed class XyChartVisual : BlockLayout
         {
             Font titleFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
             float tw = ctx.Fonts.Measure(title, titleFont);
-            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + (Width - tw) / 2f, Top);
+            ctx.G.DrawString(title, titleFont, ctx.Brush(Ctx.Colors.Text), Left + ((Width - tw) / 2f), Top);
         }
 
         float min = Diagram.Min;
@@ -640,8 +623,8 @@ public sealed class XyChartVisual : BlockLayout
         // grid + y labels
         for (int i = 0; i <= 4; i++)
         {
-            float value = min + range * i / 4f;
-            float y = _plot.Bottom - _plot.Height * i / 4f;
+            float value = min + (range * i / 4f);
+            float y = _plot.Bottom - (_plot.Height * i / 4f);
             ctx.G.DrawLine(ctx.Pen(Ctx.Colors.Border, MathF.Max(1f, scale * 0.8f)), _plot.Left, y, _plot.Right, y);
             string label = value.ToString("0.##", CultureInfo.InvariantCulture);
             float lw = ctx.Fonts.Measure(label, axisFont);
@@ -658,8 +641,8 @@ public sealed class XyChartVisual : BlockLayout
         {
             string category = i < Diagram.Categories.Count ? Diagram.Categories[i] : string.Empty;
             float cw = ctx.Fonts.Measure(category, axisFont);
-            float cx = _plot.Left + slot * (i + 0.5f);
-            ctx.G.DrawString(category, axisFont, ctx.Brush(Ctx.Colors.TextMuted), cx - cw / 2f, _plot.Bottom + Ctx.Px(6f));
+            float cx = _plot.Left + (slot * (i + 0.5f));
+            ctx.G.DrawString(category, axisFont, ctx.Brush(Ctx.Colors.TextMuted), cx - (cw / 2f), _plot.Bottom + Ctx.Px(6f));
         }
 
         if (Diagram.Bars.Count > 0)
@@ -669,7 +652,7 @@ public sealed class XyChartVisual : BlockLayout
             {
                 float value = Math.Clamp(Diagram.Bars[i], min, max);
                 float h = _plot.Height * (value - min) / range;
-                float x = _plot.Left + slot * (i + 0.5f) - barWidth / 2f;
+                float x = _plot.Left + (slot * (i + 0.5f)) - (barWidth / 2f);
                 Color color = ChartPalette.Get(0, Ctx.Theme.IsDark);
                 ctx.FillRound(new RectangleF(x, _plot.Bottom - h, barWidth, MathF.Max(1f, h)), Ctx.Px(3f), color);
             }
@@ -681,8 +664,8 @@ public sealed class XyChartVisual : BlockLayout
             for (int i = 0; i < Diagram.Lines.Count && i < categories; i++)
             {
                 float value = Math.Clamp(Diagram.Lines[i], min, max);
-                float x = _plot.Left + slot * (i + 0.5f);
-                float y = _plot.Bottom - _plot.Height * (value - min) / range;
+                float x = _plot.Left + (slot * (i + 0.5f));
+                float y = _plot.Bottom - (_plot.Height * (value - min) / range);
                 points.Add(new PointF(x, y));
             }
 
@@ -704,6 +687,22 @@ public sealed class XyChartVisual : BlockLayout
             ctx.G.DrawString(yLabel, axisFont, ctx.Brush(Ctx.Colors.TextFaint), _plot.Left - Ctx.Px(46f), _plot.Top - Ctx.Px(16f));
         }
     }
+
+    private void Build(float left, float top, float width)
+    {
+        Font titleFont = Ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * Ctx.Theme.Scale, FontStyle.Bold);
+        _titleHeight = Diagram.Title is { Length: > 0 } ? Ctx.Fonts.Metrics(titleFont).LineSpacing + Ctx.Px(8f) : 0f;
+        float plotLeft = left + Ctx.Px(56f);
+        float plotTop = top + _titleHeight + Ctx.Px(12f);
+        float plotWidth = MathF.Max(Ctx.Px(120f), width - Ctx.Px(70f));
+        float plotHeight = Ctx.Px(210f);
+        _plot = new RectangleF(plotLeft, plotTop, plotWidth, plotHeight);
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = _titleHeight + Ctx.Px(12f) + plotHeight + Ctx.Px(48f);
+    }
 }
 
 /// <summary>block-beta: labelled blocks arranged in a grid.</summary>
@@ -722,38 +721,6 @@ public sealed class BlockGridVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        int columns = Math.Max(1, Diagram.Columns);
-        float gap = Ctx.Px(10f);
-        float cellWidth = (width - gap * (columns - 1)) / columns;
-        float boxHeight = Ctx.Px(46f);
-        float x = left;
-        float y = top;
-        int column = 0;
-
-        foreach (BlockItem item in Diagram.Blocks)
-        {
-            int span = Math.Clamp(item.Span, 1, columns);
-            if (column + span > columns)
-            {
-                column = 0;
-                x = left;
-                y += boxHeight + gap;
-            }
-
-            float w = span * cellWidth + (span - 1) * gap;
-            _cells.Add((item, new RectangleF(x, y, w, boxHeight)));
-            x += w + gap;
-            column += span;
-        }
-
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = y - top + boxHeight;
-    }
-
     public override void Paint(PaintContext ctx)
     {
         Font font = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.88f * Ctx.Theme.Scale);
@@ -769,7 +736,39 @@ public sealed class BlockGridVisual : BlockLayout
                 tw = ctx.Fonts.Measure(text, font);
             }
 
-            ctx.G.DrawString(text, font, ctx.Brush(Ctx.Colors.Text), rect.Left + (rect.Width - tw) / 2f, rect.Top + (rect.Height - ctx.Fonts.Metrics(font).LineSpacing) / 2f);
+            ctx.G.DrawString(text, font, ctx.Brush(Ctx.Colors.Text), rect.Left + ((rect.Width - tw) / 2f), rect.Top + ((rect.Height - ctx.Fonts.Metrics(font).LineSpacing) / 2f));
         }
+    }
+
+    private void Build(float left, float top, float width)
+    {
+        int columns = Math.Max(1, Diagram.Columns);
+        float gap = Ctx.Px(10f);
+        float cellWidth = (width - (gap * (columns - 1))) / columns;
+        float boxHeight = Ctx.Px(46f);
+        float x = left;
+        float y = top;
+        int column = 0;
+
+        foreach (BlockItem item in Diagram.Blocks)
+        {
+            int span = Math.Clamp(item.Span, 1, columns);
+            if (column + span > columns)
+            {
+                column = 0;
+                x = left;
+                y += boxHeight + gap;
+            }
+
+            float w = (span * cellWidth) + ((span - 1) * gap);
+            _cells.Add((item, new RectangleF(x, y, w, boxHeight)));
+            x += w + gap;
+            column += span;
+        }
+
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = y - top + boxHeight;
     }
 }

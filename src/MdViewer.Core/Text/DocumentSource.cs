@@ -29,8 +29,6 @@ public static class DocumentSource
     private static readonly ConcurrentDictionary<string, HostResolution> ResolvedHosts = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan HostCacheTtl = TimeSpan.FromSeconds(30);
 
-    private readonly record struct HostResolution(IPAddress[] Addresses, DateTime ExpiresUtc);
-
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "CON", "PRN", "AUX", "NUL",
@@ -330,21 +328,6 @@ public static class DocumentSource
         return true;
     }
 
-    /// <summary>
-    /// True when the host is loopback, link-local, a private/CGNAT range, multicast/reserved or a
-    /// well-known local-only suffix. Used to keep automatic image loads from probing the local
-    /// network on behalf of an untrusted document.
-    /// </summary>
-    private static string NormalizeHost(string? host)
-    {
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            return string.Empty;
-        }
-
-        return host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
-    }
-
     public static bool IsPrivateHost(string? host)
     {
         string value = NormalizeHost(host);
@@ -613,6 +596,21 @@ public static class DocumentSource
         }
     }
 
+    /// <summary>
+    /// True when the host is loopback, link-local, a private/CGNAT range, multicast/reserved or a
+    /// well-known local-only suffix. Used to keep automatic image loads from probing the local
+    /// network on behalf of an untrusted document.
+    /// </summary>
+    private static string NormalizeHost(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return string.Empty;
+        }
+
+        return host.Trim().TrimStart('[').TrimEnd(']').TrimEnd('.');
+    }
+
     private static string StripFragment(string url)
     {
         int hash = url.IndexOf('#');
@@ -660,4 +658,6 @@ public static class DocumentSource
 
         return clean;
     }
+
+    private readonly record struct HostResolution(IPAddress[] Addresses, DateTime ExpiresUtc);
 }

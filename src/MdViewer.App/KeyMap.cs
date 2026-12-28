@@ -31,6 +31,38 @@ public sealed class KeyMap
 
     public static bool IsKnown(string? id) => id is not null && Commands.Any(c => c.Id == id);
 
+    public static KeyMap FromJson(string? json)
+    {
+        var map = new KeyMap();
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return map;
+        }
+
+        try
+        {
+            Dictionary<string, string>? loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (loaded is null)
+            {
+                return map;
+            }
+
+            foreach (KeyCommand command in Commands)
+            {
+                if (loaded.TryGetValue(command.Id, out string? chord))
+                {
+                    map.TryBind(command.Id, chord, out _);
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // a broken key map falls back to the defaults
+        }
+
+        return map;
+    }
+
     public void Reset()
     {
         _bindings.Clear();
@@ -103,38 +135,6 @@ public sealed class KeyMap
         return JsonSerializer.Serialize(ordered);
     }
 
-    public static KeyMap FromJson(string? json)
-    {
-        var map = new KeyMap();
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return map;
-        }
-
-        try
-        {
-            Dictionary<string, string>? loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-            if (loaded is null)
-            {
-                return map;
-            }
-
-            foreach (KeyCommand command in Commands)
-            {
-                if (loaded.TryGetValue(command.Id, out string? chord))
-                {
-                    map.TryBind(command.Id, chord, out _);
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // a broken key map falls back to the defaults
-        }
-
-        return map;
-    }
-
     public static string NormalizeChord(System.Windows.Forms.Keys keyData)
     {
         int keyCode = (int)(keyData & System.Windows.Forms.Keys.KeyCode);
@@ -155,9 +155,21 @@ public sealed class KeyMap
         }
 
         var parts = new List<string>();
-        if (keyData.HasFlag(System.Windows.Forms.Keys.Control)) parts.Add("Ctrl");
-        if (keyData.HasFlag(System.Windows.Forms.Keys.Alt)) parts.Add("Alt");
-        if (keyData.HasFlag(System.Windows.Forms.Keys.Shift)) parts.Add("Shift");
+        if (keyData.HasFlag(System.Windows.Forms.Keys.Control))
+        {
+            parts.Add("Ctrl");
+        }
+
+        if (keyData.HasFlag(System.Windows.Forms.Keys.Alt))
+        {
+            parts.Add("Alt");
+        }
+
+        if (keyData.HasFlag(System.Windows.Forms.Keys.Shift))
+        {
+            parts.Add("Shift");
+        }
+
         parts.Add(keyName);
         return string.Join('+', parts);
     }
@@ -199,9 +211,21 @@ public sealed class KeyMap
         }
 
         var parts = new List<string>();
-        if (ctrl) parts.Add("Ctrl");
-        if (alt) parts.Add("Alt");
-        if (shift) parts.Add("Shift");
+        if (ctrl)
+        {
+            parts.Add("Ctrl");
+        }
+
+        if (alt)
+        {
+            parts.Add("Alt");
+        }
+
+        if (shift)
+        {
+            parts.Add("Shift");
+        }
+
         parts.Add(key);
         return string.Join('+', parts);
     }

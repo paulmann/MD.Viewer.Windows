@@ -29,7 +29,8 @@ public static class UiLayoutTests
                     for (int j = i + 1; j < controls.Length; j++)
                     {
                         Rectangle overlap = Rectangle.Intersect(controls[i], controls[j]);
-                        Harness.True(overlap.Width <= 0 || overlap.Height <= 0,
+                        Harness.True(
+                            overlap.Width <= 0 || overlap.Height <= 0,
                             $"controls {i} and {j} overlap at {width}: {controls[i]} / {controls[j]}");
                     }
                 }
@@ -38,7 +39,8 @@ public static class UiLayoutTests
                 {
                     foreach (Rectangle control in controls)
                     {
-                        Harness.False(title.IntersectsWith(control),
+                        Harness.False(
+                            title.IntersectsWith(control),
                             $"title overlaps a control at {width}: {title} / {control}");
                     }
                 }

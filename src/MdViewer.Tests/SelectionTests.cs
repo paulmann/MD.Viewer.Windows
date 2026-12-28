@@ -9,15 +9,6 @@ namespace MdViewer.Tests;
 /// <summary>Selection, copy and hit-testing of the rendered document view.</summary>
 public static class SelectionTests
 {
-    private static (MarkdownRenderer Renderer, DocumentView View) MakeView(string markdown)
-    {
-        var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
-        renderer.SetDocument(new MarkdownParser().Parse(markdown));
-        var view = new DocumentView { Renderer = renderer, Size = new Size(1000, 700) };
-        view.RebindLayout();
-        return (renderer, view);
-    }
-
     public static void Run()
     {
         Harness.Suite("selection");
@@ -47,7 +38,7 @@ public static class SelectionTests
             {
                 var map = view.SelectionMap!;
                 var line = map.Lines.Single(l => l.Text.Contains("Hello"));
-                int offset = view.HitTestText(new PointF(line.Left + 1f, line.Top + line.Height / 2f));
+                int offset = view.HitTestText(new PointF(line.Left + 1f, line.Top + (line.Height / 2f)));
                 Harness.Equal(line.Start, offset, "click at line start");
                 view.SelectRange(offset, offset + 5);
                 Harness.Equal("Hello", view.SelectedText, "word selection");
@@ -107,11 +98,14 @@ public static class SelectionTests
                 int start = view.SelectionMap!.Text.IndexOf("please", StringComparison.Ordinal);
                 view.SelectRange(start, start + 6);
                 Harness.True(view.CopySelection(), "copied");
-                string copied = "";
+                string copied = string.Empty;
                 for (int attempt = 0; attempt < 40 && copied.Length == 0; attempt++)
                 {
                     copied = Clipboard.GetText(TextDataFormat.UnicodeText);
-                    if (copied.Length == 0) Thread.Sleep(25);
+                    if (copied.Length == 0)
+                    {
+                        Thread.Sleep(25);
+                    }
                 }
 
                 Harness.Equal("please", copied, "clipboard text");
@@ -125,5 +119,15 @@ public static class SelectionTests
                 renderer.Dispose();
             }
         });
+    }
+
+
+    private static (MarkdownRenderer Renderer, DocumentView View) MakeView(string markdown)
+    {
+        var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
+        renderer.SetDocument(new MarkdownParser().Parse(markdown));
+        var view = new DocumentView { Renderer = renderer, Size = new Size(1000, 700) };
+        view.RebindLayout();
+        return (renderer, view);
     }
 }

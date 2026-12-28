@@ -81,7 +81,7 @@ public static class HtmlToMarkdown
             bool closing = tag[0] == '/';
             string body = closing ? tag[1..].Trim() : tag;
             int nameEnd = 0;
-            while (nameEnd < body.Length && (char.IsLetterOrDigit(body[nameEnd])))
+            while (nameEnd < body.Length && char.IsLetterOrDigit(body[nameEnd]))
             {
                 nameEnd++;
             }
@@ -135,7 +135,11 @@ public static class HtmlToMarkdown
                         output.Append('\n');
                         break;
                     case "ul" or "ol":
-                        if (lists.Count > 0) lists.Pop();
+                        if (lists.Count > 0)
+                        {
+                            lists.Pop();
+                        }
+
                         EnsureNewLine(output);
                         break;
                 }
@@ -184,48 +188,51 @@ public static class HtmlToMarkdown
                     lists.Push((name == "ol", 0));
                     break;
                 case "li":
-                {
-                    EnsureNewLine(output);
-                    if (lists.Count > 0)
                     {
-                        (bool ordered, int counter) = lists.Pop();
-                        if (ordered)
+                        EnsureNewLine(output);
+                        if (lists.Count > 0)
                         {
-                            counter++;
-                            output.Append(counter).Append(". ");
+                            (bool ordered, int counter) = lists.Pop();
+                            if (ordered)
+                            {
+                                counter++;
+                                output.Append(counter).Append(". ");
+                            }
+                            else
+                            {
+                                output.Append("- ");
+                            }
+
+                            lists.Push((ordered, counter));
                         }
                         else
                         {
                             output.Append("- ");
                         }
 
-                        lists.Push((ordered, counter));
-                    }
-                    else
-                    {
-                        output.Append("- ");
+                        break;
                     }
 
-                    break;
-                }
                 case "a":
-                {
-                    string href = ExtractAttribute(attributes, "href");
-                    links.Push((output.Length, href));
-                    break;
-                }
-                case "img":
-                {
-                    string src = ExtractAttribute(attributes, "src");
-                    string alt = ExtractAttribute(attributes, "alt");
-                    string url = SafeTarget(src, allowDataImage: true);
-                    if (url.Length > 0)
                     {
-                        output.Append("![").Append(alt).Append("](").Append(url).Append(')');
+                        string href = ExtractAttribute(attributes, "href");
+                        links.Push((output.Length, href));
+                        break;
                     }
 
-                    break;
-                }
+                case "img":
+                    {
+                        string src = ExtractAttribute(attributes, "src");
+                        string alt = ExtractAttribute(attributes, "alt");
+                        string url = SafeTarget(src, allowDataImage: true);
+                        if (url.Length > 0)
+                        {
+                            output.Append("![").Append(alt).Append("](").Append(url).Append(')');
+                        }
+
+                        break;
+                    }
+
                 case "td" or "th":
                     output.Append(' ');
                     break;

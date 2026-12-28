@@ -11,20 +11,6 @@ public enum CompletionKind
     Command,
 }
 
-public sealed record CompletionItem(string Label, string Insert, CompletionKind Kind);
-
-public sealed record CompletionState(int Start, string Prefix, CompletionKind Kind, IReadOnlyList<CompletionItem> Items);
-
-/// <summary>Sources for editor completion supplied by the host window.</summary>
-public sealed class CompletionContext
-{
-    public IReadOnlyList<string> Anchors { get; init; } = [];
-
-    public IReadOnlyList<string> Files { get; init; } = [];
-
-    public static CompletionContext Empty { get; } = new();
-}
-
 /// <summary>
 /// W13: completion model for the Markdown editor. Triggers:
 /// <c>](</c> link target → document anchors (<c>#id</c>) and local files,
@@ -178,4 +164,18 @@ public static class EditorCompletion
 
         return null;
     }
+}
+
+public sealed record CompletionItem(string Label, string Insert, CompletionKind Kind);
+
+public sealed record CompletionState(int Start, string Prefix, CompletionKind Kind, IReadOnlyList<CompletionItem> Items);
+
+/// <summary>Sources for editor completion supplied by the host window.</summary>
+public sealed class CompletionContext
+{
+    public static CompletionContext Empty { get; } = new();
+
+    public IReadOnlyList<string> Anchors { get; init; } = [];
+
+    public IReadOnlyList<string> Files { get; init; } = [];
 }

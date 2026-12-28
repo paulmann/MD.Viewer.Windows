@@ -83,7 +83,7 @@ public static class ProfileTests
         Harness.Test("--profile is accepted by the CLI and rejects unknown profiles", () =>
         {
             LaunchOptions good = LaunchOptions.Parse(["doc.md", "--profile", "github"]);
-            Harness.Equal("github", good.Profile ?? "", "profile parsed");
+            Harness.Equal("github", good.Profile ?? string.Empty, "profile parsed");
             Harness.Equal(0, good.Errors.Count, "no errors");
 
             LaunchOptions bad = LaunchOptions.Parse(["doc.md", "--profile", "madeup"]);

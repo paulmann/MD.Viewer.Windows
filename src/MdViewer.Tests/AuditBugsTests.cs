@@ -17,7 +17,7 @@ internal static class AuditBugsTests
         {
             const string huge = "gantt\n dateFormat YYYY-MM-DD\n section S\n task t :a1, 2020-01-01, 99999999999999999999d";
             Harness.False(MermaidDiagrams.TryParse(huge, out _, out string? error), "overflow duration rejected");
-            Harness.Contains(error ?? "", "bad duration", "reason");
+            Harness.Contains(error ?? string.Empty, "bad duration", "reason");
             const string years = "gantt\n dateFormat YYYY-MM-DD\n section S\n task t :a1, 2020-01-01, 99999y";
             Harness.False(MermaidDiagrams.TryParse(years, out _, out _), "out-of-range years rejected");
 
@@ -29,7 +29,7 @@ internal static class AuditBugsTests
         Harness.Test("B02 pie refuses NaN and infinity", () =>
         {
             Harness.False(MermaidPie.TryParse("pie\n \"A\" : NaN", out _, out string? error), "NaN rejected");
-            Harness.Contains(error ?? "", "bad value", "NaN reason");
+            Harness.Contains(error ?? string.Empty, "bad value", "NaN reason");
             Harness.False(MermaidPie.TryParse("pie\n \"A\" : Infinity", out _, out _), "Infinity rejected");
             Harness.False(MermaidPie.TryParse("pie\n \"A\" : -5", out _, out _), "negative rejected");
             Harness.True(MermaidPie.TryParse("pie\n \"A\" : 5\n \"B\" : 2", out PieDiagram? pie, out _), "valid parsed");

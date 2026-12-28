@@ -1,7 +1,7 @@
 using System.Drawing;
 using MdViewer.Core.Markdown;
-using MdViewer.Render.Media;
 using MdViewer.Render.Formulas;
+using MdViewer.Render.Media;
 using MdViewer.Render.Rendering;
 using MdViewer.Render.Text;
 using MdViewer.Render.Theming;
@@ -24,9 +24,9 @@ public sealed class LayoutContext
     /// <summary>Multiplier from theme DIP to device pixels.</summary>
     public float Scale => Theme.Scale * Fonts.DpiScale;
 
-    public float Px(float dip) => dip * Scale;
-
     public Palette Colors => Theme.Colors;
+
+    public float Px(float dip) => dip * Scale;
 }
 
 /// <summary>Paragraph-like block: shaped lines painted on a baseline grid.</summary>
@@ -153,14 +153,14 @@ public sealed class HeadingVisual : TextVisual
                 Color = Ctx.Colors.TextFaint,
             };
             var run = new Run { Text = Number, Style = style, X = 0, Width = ctx.Fonts.Measure(Number, numberFont), Height = ctx.Fonts.Metrics(numberFont).LineSpacing, Ascent = ctx.Fonts.Metrics(numberFont).Ascent };
-            ctx.DrawRun(run, GutterLeft + 8f * scale, Top);
+            ctx.DrawRun(run, GutterLeft + (8f * scale), Top);
         }
 
         bool hovered = string.Equals(ctx.HoverControl, "anchor:" + AnchorId, StringComparison.Ordinal);
         if (hovered)
         {
             Font anchorFont = ctx.Fonts.MonoFont(Ctx.Theme.Type.BaseSize * 0.8f * Ctx.Theme.Scale);
-            ctx.G.DrawString("#", anchorFont, ctx.Brush(Ctx.Colors.Accent), GutterLeft + 8f * scale, Top);
+            ctx.G.DrawString("#", anchorFont, ctx.Brush(Ctx.Colors.Accent), GutterLeft + (8f * scale), Top);
         }
 
         if (ShowRule)
@@ -177,7 +177,7 @@ public sealed class DividerVisual : BlockLayout
 
     public override void Paint(PaintContext ctx)
     {
-        float y = Top + Height / 2f;
+        float y = Top + (Height / 2f);
         ctx.G.DrawLine(ctx.Pen(Ctx.Colors.Border, MathF.Max(1f, Ctx.Scale)), Left, y, Left + Width, y);
     }
 }
@@ -223,7 +223,7 @@ public sealed class MathBlockVisual : BlockLayout
                 Height = ctx.Fonts.Metrics(tagFont).LineSpacing,
                 Ascent = ctx.Fonts.Metrics(tagFont).Ascent,
             };
-            float tagTop = Top + (Height - run.Height) / 2f;
+            float tagTop = Top + ((Height - run.Height) / 2f);
             ctx.DrawRun(run, Left + Width - Padding - tagWidth, tagTop);
         }
     }
@@ -274,14 +274,14 @@ public sealed class ChainVisual : BlockLayout
             var rect = part.Bounds;
             if (part.IsArrow)
             {
-                float y = rect.Top + rect.Height / 2f;
+                float y = rect.Top + (rect.Height / 2f);
                 float arrowSize = Ctx.Px(5f);
                 ctx.G.DrawLine(ctx.Pen(Ctx.Colors.TextFaint, MathF.Max(1f, Ctx.Scale)), rect.Left + 4, y, rect.Right - arrowSize - 2, y);
                 var head = new[]
                 {
-                    new PointF(rect.Right - arrowSize - 2, y - arrowSize * 0.7f),
+                    new PointF(rect.Right - arrowSize - 2, y - (arrowSize * 0.7f)),
                     new PointF(rect.Right - 2, y),
-                    new PointF(rect.Right - arrowSize - 2, y + arrowSize * 0.7f),
+                    new PointF(rect.Right - arrowSize - 2, y + (arrowSize * 0.7f)),
                 };
                 ctx.G.FillPolygon(ctx.Brush(Ctx.Colors.TextFaint), head);
                 continue;
@@ -310,10 +310,8 @@ public sealed class ChainVisual : BlockLayout
                 Height = ctx.Fonts.Metrics(font).LineSpacing,
                 Ascent = ctx.Fonts.Metrics(font).Ascent,
             };
-            float textY = rect.Top + (rect.Height - run.Height) / 2f;
-            ctx.DrawRun(run, rect.Left + (rect.Width - run.Width) / 2f, textY);
+            float textY = rect.Top + ((rect.Height - run.Height) / 2f);
+            ctx.DrawRun(run, rect.Left + ((rect.Width - run.Width) / 2f), textY);
         }
     }
 }
-
-

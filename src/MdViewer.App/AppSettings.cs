@@ -7,6 +7,45 @@ namespace MdViewer.App;
 /// <summary>Persisted preferences and session (one JSON file in %APPDATA%).</summary>
 public sealed class AppSettings
 {
+    /// <summary>Marker file next to mdview.exe that switches the portable mode on automatically.</summary>
+    public const string PortableMarkerName = "mdview.portable";
+
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>Test hook: keeps integration runs out of the real profile.</summary>
+    public static string? DirectoryOverride { get; set; }
+
+    public static bool Portable { get; private set; }
+
+    /// <summary>Where the settings actually come from (shown by <c>--diagnostics</c>).</summary>
+    public static string SettingsSource { get; private set; } = "user profile";
+
+    public static string PortableMarkerPath => Path.Combine(AppContext.BaseDirectory, PortableMarkerName);
+
+    public static string SettingsDirectory
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(DirectoryOverride))
+            {
+                return DirectoryOverride;
+            }
+
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            if (string.IsNullOrEmpty(appData))
+            {
+                appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Roaming");
+            }
+
+            return Path.Combine(appData, "MD.Viewer");
+        }
+    }
+
+
     public string Theme { get; set; } = "auto";
 
     public string Mode { get; set; } = "render";
@@ -97,11 +136,6 @@ public sealed class AppSettings
 
     public List<string> Session { get; set; } = [];
 
-    /// <summary>Non-empty session entries: local files, SMB paths and http/https URLs.</summary>
-    public IReadOnlyList<string> SessionPaths() =>
-        Session.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
-
-
     public string? LastFile { get; set; }
 
     [JsonIgnore]
@@ -109,19 +143,6 @@ public sealed class AppSettings
 
     [JsonIgnore]
     public string FilePath { get; private set; } = string.Empty;
-
-    /// <summary>Test hook: keeps integration runs out of the real profile.</summary>
-    public static string? DirectoryOverride { get; set; }
-
-    /// <summary>Marker file next to mdview.exe that switches the portable mode on automatically.</summary>
-    public const string PortableMarkerName = "mdview.portable";
-
-    public static bool Portable { get; private set; }
-
-    /// <summary>Where the settings actually come from (shown by <c>--diagnostics</c>).</summary>
-    public static string SettingsSource { get; private set; } = "user profile";
-
-    public static string PortableMarkerPath => Path.Combine(AppContext.BaseDirectory, PortableMarkerName);
 
     /// <summary>
     /// <c>--portable</c> or a marker file beside the executable keeps settings.json next to the exe.
@@ -143,25 +164,6 @@ public sealed class AppSettings
             Portable = true;
             DirectoryOverride = AppContext.BaseDirectory;
             SettingsSource = "portable (marker)";
-        }
-    }
-
-    public static string SettingsDirectory
-    {
-        get
-        {
-            if (!string.IsNullOrEmpty(DirectoryOverride))
-            {
-                return DirectoryOverride;
-            }
-
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            if (string.IsNullOrEmpty(appData))
-            {
-                appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Roaming");
-            }
-
-            return Path.Combine(appData, "MD.Viewer");
         }
     }
 
@@ -193,11 +195,9 @@ public sealed class AppSettings
         return settings;
     }
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
+    /// <summary>Non-empty session entries: local files, SMB paths and http/https URLs.</summary>
+    public IReadOnlyList<string> SessionPaths() =>
+        Session.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
 
     public void Save()
     {
@@ -281,7 +281,3 @@ public sealed class AppSettings
         Maximized = false;
     }
 }
-
-
-
-

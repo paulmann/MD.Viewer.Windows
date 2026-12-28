@@ -2,12 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace MdViewer.App;
 
-/// <summary>Options for literal and regular-expression search.</summary>
-public sealed record SearchOptions(bool CaseSensitive = false, bool WholeWord = false, bool Regex = false)
-{
-    public static SearchOptions Default { get; } = new();
-}
-
 public readonly record struct SearchMatch(int Start, int Length)
 {
     public int End => Start + Length;
@@ -147,4 +141,10 @@ public static class SearchMatcher
         int end = start + length;
         return end >= text.Length || !WordChar(text[end]);
     }
+}
+
+/// <summary>Options for literal and regular-expression search.</summary>
+public sealed record SearchOptions(bool CaseSensitive = false, bool WholeWord = false, bool Regex = false)
+{
+    public static SearchOptions Default { get; } = new();
 }

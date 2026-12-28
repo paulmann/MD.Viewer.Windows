@@ -36,7 +36,7 @@ public sealed class DocumentView : Control
     private int _selCaret = -1;
     private bool _mouseSelecting;
     private Point _selectDownPoint;
-    private ContextMenuStrip? _contextMenu;
+    private readonly ContextMenuStrip? _contextMenu;
     private int _focusedLinkIndex = -1;
 
     public DocumentView()
@@ -53,8 +53,6 @@ public sealed class DocumentView : Control
         ContextMenuStrip = _contextMenu;
     }
 
-    public MarkdownRenderer? Renderer { get; set; }
-
     public event EventHandler<string>? LinkActivated;
 
     public event EventHandler<int>? ZoomRequested;
@@ -64,12 +62,17 @@ public sealed class DocumentView : Control
     /// <summary>A plain click on the page; the argument is the layout Y coordinate.</summary>
     public event EventHandler<float>? PositionClicked;
 
+    /// <summary>Raised with a short message for the status toast.</summary>
+    public event EventHandler<string>? Toast;
+
+    public MarkdownRenderer? Renderer { get; set; }
+
     /// <summary>Focus mode dims everything except the block in the viewport centre.</summary>
     public bool FocusMode { get; set; }
 
     /// <summary>The block currently in focus (the one crossing the viewport centre), or null.</summary>
     public BlockLayout? FocusBlock => FocusMode && Renderer?.Layout is { } layout
-        ? layout.FindBlock(_scroll.Value + ClientSize.Height / 2f)
+        ? layout.FindBlock(_scroll.Value + (ClientSize.Height / 2f))
         : null;
 
     // ------------------------------------------------------------- accessibility
@@ -79,57 +82,6 @@ public sealed class DocumentView : Control
         _focusedLinkIndex >= 0 && Renderer?.Layout is { } layout && _focusedLinkIndex < layout.Links.Count
             ? layout.Links[_focusedLinkIndex]
             : null;
-
-    /// <summary>Moves keyboard focus to the next (or previous) link and scrolls it into view.</summary>
-    public LinkRegion? FocusNextLink(int direction = 1)
-    {
-        if (Renderer?.Layout is not { Links.Count: > 0 } layout)
-        {
-            return null;
-        }
-
-        _focusedLinkIndex = ((_focusedLinkIndex + direction) % layout.Links.Count + layout.Links.Count) % layout.Links.Count;
-        LinkRegion link = layout.Links[_focusedLinkIndex];
-        ScrollTo(MathF.Max(0f, link.Bounds.Top - ClientSize.Height * 0.3f), animate: false);
-        Invalidate();
-        return link;
-    }
-
-    /// <summary>Activates the keyboard-focused link (Enter).</summary>
-    public void ActivateFocusedLink()
-    {
-        if (FocusedLink is { } link)
-        {
-            LinkActivated?.Invoke(this, link.Target);
-        }
-    }
-
-    protected override bool ProcessDialogKey(Keys keyData)
-    {
-        Keys key = keyData & Keys.KeyCode;
-        if (key == Keys.Tab && Renderer?.Layout is { Links.Count: > 0 })
-        {
-            FocusNextLink((keyData & Keys.Shift) != 0 ? -1 : 1);
-            return true;
-        }
-
-        return base.ProcessDialogKey(keyData);
-    }
-
-    protected override AccessibleObject CreateAccessibilityInstance() => new DocumentAccessibleObject(this);
-
-    private sealed class DocumentAccessibleObject(DocumentView owner) : AccessibleObject
-    {
-        public override AccessibleRole Role => AccessibleRole.Document;
-
-        public override string Name => L.T("a11y.document");
-
-        public override string Value => owner.SelectionMap?.Text ?? string.Empty;
-
-        public override string Description => L.T("a11y.document.hint");
-
-        public override AccessibleStates State => AccessibleStates.ReadOnly | AccessibleStates.Focusable | AccessibleStates.Selectable;
-    }
 
     public float ScrollY => _scroll.Value;
 
@@ -152,43 +104,135 @@ public sealed class DocumentView : Control
 
     public Palette Colors => Renderer?.Theme.Colors ?? ThemeCatalog.Light.Colors;
 
+    // ------------------------------------------------------------- selection
+
+    /// <summary>Flattened selectable text of the current layout (built lazily).</summary>
+    public TextSelectionMap? SelectionMap
+    {
+        get
+        {
+            DocumentLayout? layout = Renderer?.Layout;
+            if (layout is null)
+            {
+                _textMap = null;
+                _textMapLayout = null;
+                return null;
+            }
+
+            if (!ReferenceEquals(layout, _textMapLayout) || _textMap is null)
+            {
+                _textMap = TextSelectionMap.Build(layout);
+                _textMapLayout = layout;
+                _selAnchor = -1;
+                _selCaret = -1;
+            }
+
+            return _textMap;
+        }
+    }
+
+    public bool HasSelection => _selAnchor >= 0 && _selCaret >= 0 && _selAnchor != _selCaret;
+
+    public (int Start, int End) SelectionRange => _selAnchor <= _selCaret ? (_selAnchor, _selCaret) : (_selCaret, _selAnchor);
+
+    public string SelectedText
+    {
+        get
+        {
+            if (!HasSelection || SelectionMap is not { } map)
+            {
+                return string.Empty;
+            }
+
+            var (start, end) = SelectionRange;
+            start = Math.Clamp(start, 0, map.Length);
+            end = Math.Clamp(end, 0, map.Length);
+            return end > start ? map.Text[start..end] : string.Empty;
+        }
+    }
+
+    public RectangleF SheetRect => new(SheetLeft, -_scroll.Value, SheetWidth, ContentHeight);
+
+    public float MeasuredContentWidth => ContentWidth;
+
+    public float MeasuredSheetLeft => SheetLeft;
+
+    // ------------------------------------------------------------- geometry
+    private float DpiScale => DeviceDpi / 96f;
+
+    private float PaddingX => (Renderer?.Theme.Type.PagePaddingX ?? 56f) * (Renderer?.Theme.Scale ?? 1f) * DpiScale;
+
+    private float ContentWidth
+    {
+        get
+        {
+            Theme theme = Renderer?.Theme ?? ThemeCatalog.Light;
+            float available = MathF.Max(240f, ClientSize.Width - (2f * PaddingX) - (40f * DpiScale));
+
+            if (ReadingWidthOverride is float fixedWidth)
+            {
+                // An explicit width (--width) still wins, but it never overflows the pane.
+                float scaled = fixedWidth * theme.Scale * DpiScale;
+                return MathF.Max(240f, MathF.Min(scaled, available));
+            }
+
+            float fraction = WidthFraction <= 0f ? 1f : MathF.Min(1f, WidthFraction);
+            return MathF.Max(240f, available * fraction);
+        }
+    }
+
+    private float SheetWidth => ContentWidth + (2f * PaddingX);
+
+    private float SheetLeft => MathF.Max(0f, (ClientSize.Width - SheetWidth) / 2f);
+
+    public static string NumberedCode(string text)
+    {
+        string[] lines = text.Length == 0 ? [string.Empty] : text.Split('\n');
+        int width = lines.Length.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        var sb = new System.Text.StringBuilder(text.Length + (lines.Length * (width + 2)));
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width))
+                .Append("  ")
+                .Append(lines[i]);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>Moves keyboard focus to the next (or previous) link and scrolls it into view.</summary>
+    public LinkRegion? FocusNextLink(int direction = 1)
+    {
+        if (Renderer?.Layout is not { Links.Count: > 0 } layout)
+        {
+            return null;
+        }
+
+        _focusedLinkIndex = (((_focusedLinkIndex + direction) % layout.Links.Count) + layout.Links.Count) % layout.Links.Count;
+        LinkRegion link = layout.Links[_focusedLinkIndex];
+        ScrollTo(MathF.Max(0f, link.Bounds.Top - (ClientSize.Height * 0.3f)), animate: false);
+        Invalidate();
+        return link;
+    }
+
+    /// <summary>Activates the keyboard-focused link (Enter).</summary>
+    public void ActivateFocusedLink()
+    {
+        if (FocusedLink is { } link)
+        {
+            LinkActivated?.Invoke(this, link.Target);
+        }
+    }
+
     public void RefreshTheme()
     {
         BackColor = Colors.Canvas;
         Invalidate();
-    }
-
-    /// <summary>Veils the sheet above and below <see cref="FocusBlock"/> (focus mode).</summary>
-    private void PaintFocusVeil(Graphics g)
-    {
-        if (Renderer?.Layout is not { } layout)
-        {
-            return;
-        }
-
-        float height = ClientSize.Height;
-        float top = 0f;
-        float bottom = height;
-        if (layout.FindBlock(_scroll.Value + height / 2f) is { } focus)
-        {
-            top = MathF.Max(0f, focus.Top - _scroll.Value - 12f * DpiScale);
-            bottom = MathF.Min(height, focus.Bottom - _scroll.Value + 12f * DpiScale);
-        }
-
-        GraphicsState state = g.Save();
-        g.ResetTransform();
-        using var veil = new SolidBrush(Color.FromArgb(150, Colors.Surface));
-        if (top > 0f)
-        {
-            g.FillRectangle(veil, 0f, 0f, ClientSize.Width, top);
-        }
-
-        if (bottom < height)
-        {
-            g.FillRectangle(veil, 0f, bottom, ClientSize.Width, height - bottom);
-        }
-
-        g.Restore(state);
     }
 
     public void OnLayoutChanged()
@@ -251,7 +295,7 @@ public sealed class DocumentView : Control
         if (current >= 0 && current < hits.Count)
         {
             var hit = hits[current];
-            float target = hit.Top - ClientSize.Height * 0.4f;
+            float target = hit.Top - (ClientSize.Height * 0.4f);
             ScrollTo(target, animate: true);
         }
 
@@ -263,53 +307,6 @@ public sealed class DocumentView : Control
         _searchHits = [];
         _searchCurrent = -1;
         Invalidate();
-    }
-
-    // ------------------------------------------------------------- selection
-
-    /// <summary>Flattened selectable text of the current layout (built lazily).</summary>
-    public TextSelectionMap? SelectionMap
-    {
-        get
-        {
-            DocumentLayout? layout = Renderer?.Layout;
-            if (layout is null)
-            {
-                _textMap = null;
-                _textMapLayout = null;
-                return null;
-            }
-
-            if (!ReferenceEquals(layout, _textMapLayout) || _textMap is null)
-            {
-                _textMap = TextSelectionMap.Build(layout);
-                _textMapLayout = layout;
-                _selAnchor = -1;
-                _selCaret = -1;
-            }
-
-            return _textMap;
-        }
-    }
-
-    public bool HasSelection => _selAnchor >= 0 && _selCaret >= 0 && _selAnchor != _selCaret;
-
-    public (int Start, int End) SelectionRange => _selAnchor <= _selCaret ? (_selAnchor, _selCaret) : (_selCaret, _selAnchor);
-
-    public string SelectedText
-    {
-        get
-        {
-            if (!HasSelection || SelectionMap is not { } map)
-            {
-                return string.Empty;
-            }
-
-            var (start, end) = SelectionRange;
-            start = Math.Clamp(start, 0, map.Length);
-            end = Math.Clamp(end, 0, map.Length);
-            return end > start ? map.Text[start..end] : string.Empty;
-        }
     }
 
     public void SelectRange(int anchor, int caret)
@@ -385,92 +382,6 @@ public sealed class DocumentView : Control
         return line.Start + LocalCharOffset(line, content.X);
     }
 
-    private int LocalCharOffset(SelectableLine line, float x)
-    {
-        if (line.Runs.Count == 0)
-        {
-            return 0;
-        }
-
-        FontBook? fonts = Renderer?.Fonts;
-        foreach (SelectableRun sr in line.Runs)
-        {
-            if (x <= sr.X)
-            {
-                return sr.Start;
-            }
-
-            if (x < sr.End)
-            {
-                Run run = sr.Run;
-                if (run.Math is not null || fonts is null || run.Text.Length == 0)
-                {
-                    return sr.Start + (x >= sr.X + sr.Width / 2f ? run.Text.Length : 0);
-                }
-
-                int lo = 0;
-                int hi = run.Text.Length;
-                while (lo < hi)
-                {
-                    int mid = (lo + hi + 1) / 2;
-                    float width = fonts.Measure(run.Text[..mid], run.Style.Font);
-                    if (sr.X + width <= x)
-                    {
-                        lo = mid;
-                    }
-                    else
-                    {
-                        hi = mid - 1;
-                    }
-                }
-
-                return sr.Start + lo;
-            }
-        }
-
-        return line.Text.Length;
-    }
-
-    private float XAt(SelectableLine line, int charIndex)
-    {
-        if (line.Runs.Count == 0)
-        {
-            return line.Left;
-        }
-
-        FontBook? fonts = Renderer?.Fonts;
-        foreach (SelectableRun sr in line.Runs)
-        {
-            if (charIndex < sr.Start)
-            {
-                return sr.X;
-            }
-
-            if (charIndex <= sr.Start + sr.Run.Text.Length)
-            {
-                int inside = charIndex - sr.Start;
-                if (inside <= 0)
-                {
-                    return sr.X;
-                }
-
-                if (inside >= sr.Run.Text.Length)
-                {
-                    return sr.End;
-                }
-
-                if (sr.Run.Math is not null || fonts is null)
-                {
-                    return sr.X + sr.Width * inside / Math.Max(1, sr.Run.Text.Length);
-                }
-
-                return sr.X + fonts.Measure(sr.Run.Text[..inside], sr.Run.Style.Font);
-            }
-        }
-
-        return line.Runs[^1].End;
-    }
-
     /// <summary>Rectangles in layout coordinates covering a character range (one per line).</summary>
     public IReadOnlyList<RectangleF> RectanglesForRange(int start, int end)
     {
@@ -531,204 +442,6 @@ public sealed class DocumentView : Control
         return RectanglesForRange(start, end);
     }
 
-    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '\'';
-
-    private void SelectWordAt(int offset)
-    {
-        if (SelectionMap is not { } map || map.Length == 0)
-        {
-            return;
-        }
-
-        string text = map.Text;
-        offset = Math.Clamp(offset, 0, text.Length - 1);
-        int start = offset;
-        int end = offset;
-        if (IsWordChar(text[offset]))
-        {
-            while (start > 0 && IsWordChar(text[start - 1]))
-            {
-                start--;
-            }
-
-            end = offset + 1;
-            while (end < text.Length && IsWordChar(text[end]))
-            {
-                end++;
-            }
-        }
-        else
-        {
-            end = offset + 1;
-        }
-
-        _selAnchor = start;
-        _selCaret = end;
-        Invalidate();
-    }
-
-    private void SelectLineAt(int offset)
-    {
-        if (SelectionMap is not { Lines.Count: > 0 } map)
-        {
-            return;
-        }
-
-        int index = map.LineIndexAt(Math.Clamp(offset, 0, map.Length));
-        SelectableLine line = map.Lines[index];
-        _selAnchor = line.Start;
-        _selCaret = line.End;
-        Invalidate();
-    }
-
-    private void ExtendSelection(Keys key, bool ctrl)
-    {
-        if (SelectionMap is not { Lines.Count: > 0 } map)
-        {
-            return;
-        }
-
-        if (_selAnchor < 0)
-        {
-            _selAnchor = _selCaret < 0 ? 0 : _selCaret;
-            _selCaret = _selAnchor;
-        }
-
-        string text = map.Text;
-        int caret = Math.Clamp(_selCaret, 0, map.Length);
-        int lineIndex = map.LineIndexAt(caret);
-        SelectableLine line = map.Lines[lineIndex];
-
-        switch (key)
-        {
-            case Keys.Left:
-                caret = ctrl ? PreviousWordStart(text, caret) : Math.Max(0, caret - 1);
-                break;
-            case Keys.Right:
-                caret = ctrl ? NextWordEnd(text, caret) : Math.Min(map.Length, caret + 1);
-                break;
-            case Keys.Home:
-                caret = line.Start;
-                break;
-            case Keys.End:
-                caret = line.End;
-                break;
-            case Keys.Up:
-            case Keys.Down:
-            {
-                int targetIndex = Math.Clamp(lineIndex + (key == Keys.Up ? -1 : 1), 0, map.Lines.Count - 1);
-                SelectableLine target = map.Lines[targetIndex];
-                float x = XAt(line, caret - line.Start);
-                caret = target.Start + LocalCharOffset(target, x);
-                break;
-            }
-        }
-
-        _selCaret = Math.Clamp(caret, 0, map.Length);
-        Invalidate();
-    }
-
-    private static int PreviousWordStart(string text, int offset)
-    {
-        int i = Math.Clamp(offset, 0, text.Length);
-        while (i > 0 && char.IsWhiteSpace(text[i - 1]))
-        {
-            i--;
-        }
-
-        while (i > 0 && !char.IsWhiteSpace(text[i - 1]))
-        {
-            i--;
-        }
-
-        return i;
-    }
-
-    private static int NextWordEnd(string text, int offset)
-    {
-        int i = Math.Clamp(offset, 0, text.Length);
-        while (i < text.Length && char.IsWhiteSpace(text[i]))
-        {
-            i++;
-        }
-
-        while (i < text.Length && !char.IsWhiteSpace(text[i]))
-        {
-            i++;
-        }
-
-        return i;
-    }
-
-    private void OnContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
-    {
-        if (_contextMenu is null)
-        {
-            return;
-        }
-
-        _contextMenu.Items.Clear();
-        Point client = PointToClient(Cursor.Position);
-        PointF content = new(client.X - SheetLeft - PaddingX, client.Y + _scroll.Value);
-        LinkRegion? link = Renderer?.Layout?.HitTestLink(content);
-
-        if (HasSelection)
-        {
-            var copy = new ToolStripMenuItem(L.T("ctx.copy"));
-            copy.Click += (_, _) => CopySelection();
-            _contextMenu.Items.Add(copy);
-        }
-
-        if (link is not null)
-        {
-            var copyLink = new ToolStripMenuItem(L.T("ctx.copyLink"));
-            copyLink.Click += (_, _) => CopyLink(link.Target);
-            _contextMenu.Items.Add(copyLink);
-        }
-
-        if (Renderer?.Layout?.FindBlock(content.Y) is CodeVisual code)
-        {
-            var copyCode = new ToolStripMenuItem(L.T("ctx.copyCode"));
-            copyCode.Click += (_, _) => CopyCode(code);
-            _contextMenu.Items.Add(copyCode);
-
-            var copyNumbered = new ToolStripMenuItem(L.T("ctx.copyCodeNumbers"));
-            copyNumbered.Click += (_, _) => CopyCodeWithNumbers(code);
-            _contextMenu.Items.Add(copyNumbered);
-
-            if (code.Collapsible)
-            {
-                var expand = new ToolStripMenuItem(L.T("ctx.expandCode"));
-                expand.Click += (_, _) => ToggleCode(code);
-                _contextMenu.Items.Add(expand);
-            }
-            else if (code.CanCollapse && Renderer?.Settings.CollapseCode == true)
-            {
-                var collapse = new ToolStripMenuItem(L.T("ctx.collapseCode"));
-                collapse.Click += (_, _) => ToggleCode(code);
-                _contextMenu.Items.Add(collapse);
-            }
-        }
-
-        var selectAll = new ToolStripMenuItem(L.T("ctx.selectAll"));
-        selectAll.Enabled = SelectionMap is { Lines.Count: > 0 };
-        selectAll.Click += (_, _) => SelectAll();
-        _contextMenu.Items.Add(selectAll);
-    }
-
-    private void CopyLink(string target)
-    {
-        try
-        {
-            Clipboard.SetText(target, TextDataFormat.UnicodeText);
-            Toast?.Invoke(this, L.T("toast.copiedLink"));
-        }
-        catch
-        {
-            // clipboard busy — ignore
-        }
-    }
-
     /// <summary>Terms from two-column tables: hovering them shows the definition.</summary>
     public void SetGlossary(IReadOnlyDictionary<string, string> glossary)
     {
@@ -743,117 +456,6 @@ public sealed class DocumentView : Control
     public string? ProbeGlossary(PointF content) =>
         Renderer?.Layout is null ? null : FindGlossaryAt(Renderer.Layout, content);
 
-    private void ClearTip()
-    {
-        if (_tipTerm is null && _tipText is null)
-        {
-            return;
-        }
-
-        _tipTerm = null;
-        _tipText = null;
-        Invalidate();
-    }
-
-    /// <summary>Finds a glossary term under the point (case-insensitive, multi-word aware).</summary>
-    private string? FindGlossaryAt(DocumentLayout layout, PointF content)
-    {
-        if (_terms.Count == 0 || layout.FindBlock(content.Y) is not TextVisual text)
-        {
-            return null;
-        }
-
-        float y = text.Top;
-        foreach (ShapedLine line in text.Lines)
-        {
-            if (content.Y < y || content.Y > y + line.Height)
-            {
-                y += line.Height;
-                continue;
-            }
-
-            var builder = new System.Text.StringBuilder();
-            var spans = new List<(int Start, int Length, Run Run)>(line.Runs.Count);
-            foreach (Run run in line.Runs)
-            {
-                spans.Add((builder.Length, run.Text.Length, run));
-                builder.Append(run.Text);
-            }
-
-            string lineText = builder.ToString();
-            float localX = content.X - text.Left;
-
-            foreach (string term in _terms)
-            {
-                int index = 0;
-                while (index <= lineText.Length - term.Length)
-                {
-                    int found = lineText.IndexOf(term, index, StringComparison.CurrentCultureIgnoreCase);
-                    if (found < 0)
-                    {
-                        break;
-                    }
-
-                    float x1 = XInLine(spans, found);
-                    float x2 = XInLine(spans, found + term.Length);
-                    if (localX >= x1 && localX <= x2)
-                    {
-                        return _glossary.TryGetValue(term, out string? definition) ? definition : null;
-                    }
-
-                    index = found + Math.Max(1, term.Length);
-                }
-            }
-
-            return null;
-        }
-
-        return null;
-    }
-
-    private float XInLine(List<(int Start, int Length, Run Run)> spans, int charIndex)
-    {
-        foreach ((int start, int length, Run run) in spans)
-        {
-            if (charIndex <= start + length)
-            {
-                int inside = Math.Clamp(charIndex - start, 0, length);
-                return run.X + (inside == 0 ? 0f : Renderer!.Fonts.Measure(run.Text[..inside], run.Style.Font));
-            }
-        }
-
-        return spans.Count == 0 ? 0f : spans[^1].Run.X + spans[^1].Run.Width;
-    }
-
-    // ------------------------------------------------------------- geometry
-
-    private float DpiScale => DeviceDpi / 96f;
-
-    private float PaddingX => (Renderer?.Theme.Type.PagePaddingX ?? 56f) * (Renderer?.Theme.Scale ?? 1f) * DpiScale;
-
-    private float ContentWidth
-    {
-        get
-        {
-            Theme theme = Renderer?.Theme ?? ThemeCatalog.Light;
-            float available = MathF.Max(240f, ClientSize.Width - 2f * PaddingX - 40f * DpiScale);
-
-            if (ReadingWidthOverride is float fixedWidth)
-            {
-                // An explicit width (--width) still wins, but it never overflows the pane.
-                float scaled = fixedWidth * theme.Scale * DpiScale;
-                return MathF.Max(240f, MathF.Min(scaled, available));
-            }
-
-            float fraction = WidthFraction <= 0f ? 1f : MathF.Min(1f, WidthFraction);
-            return MathF.Max(240f, available * fraction);
-        }
-    }
-
-    private float SheetWidth => ContentWidth + 2f * PaddingX;
-
-    private float SheetLeft => MathF.Max(0f, (ClientSize.Width - SheetWidth) / 2f);
-
     public void RebindLayout()
     {
         if (Renderer?.Document is null)
@@ -866,14 +468,21 @@ public sealed class DocumentView : Control
         OnLayoutChanged();
     }
 
-    public RectangleF SheetRect => new(SheetLeft, -_scroll.Value, SheetWidth, ContentHeight);
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        Keys key = keyData & Keys.KeyCode;
+        if (key == Keys.Tab && Renderer?.Layout is { Links.Count: > 0 })
+        {
+            FocusNextLink((keyData & Keys.Shift) != 0 ? -1 : 1);
+            return true;
+        }
 
-    public float MeasuredContentWidth => ContentWidth;
+        return base.ProcessDialogKey(keyData);
+    }
 
-    public float MeasuredSheetLeft => SheetLeft;
+    protected override AccessibleObject CreateAccessibilityInstance() => new DocumentAccessibleObject(this);
 
     // --------------------------------------------------------------- painting
-
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
@@ -976,76 +585,7 @@ public sealed class DocumentView : Control
         PaintScrollbar(g);
     }
 
-    private void PaintSheetShadow(Graphics g, RectangleF sheet)
-    {
-        for (int i = 6; i >= 1; i--)
-        {
-            int alpha = (int)(Colors.Shadow.A * 0.16f / i);
-            using var pen = new Pen(Color.FromArgb(Math.Max(2, alpha), Colors.Shadow), i * 1.2f);
-            g.DrawRectangle(pen, sheet.X - i, sheet.Y - i, sheet.Width + i * 2, sheet.Height + i * 2);
-        }
-    }
-
-    private void PaintEmptyState(Graphics g)
-    {
-        Theme theme = Renderer?.Theme ?? ThemeCatalog.Light;
-        Font title = new(theme.SerifReading ? "Georgia" : "Segoe UI", 17f * theme.Scale, FontStyle.Bold);
-        Font hint = new("Segoe UI", 10.5f * theme.Scale);
-        try
-        {
-            string text = EmptyTitle ?? L.T("empty.title");
-            string sub = EmptyHint ?? L.T("empty.hint");
-            SizeF size = g.MeasureString(text, title, int.MaxValue, TextFormat.Typographic);
-            SizeF size2 = g.MeasureString(sub, hint, int.MaxValue, TextFormat.Typographic);
-            float cx = ClientSize.Width / 2f;
-            float cy = ClientSize.Height / 2f - 30f;
-
-            using (var brush = new SolidBrush(Color.FromArgb(26, Colors.Text)))
-            {
-                var docRect = new RectangleF(cx - 22f, cy - 92f, 44f, 54f);
-                g.FillRoundRect(brush, docRect, 7f);
-            }
-
-            using (var brush = new SolidBrush(Colors.Text))
-            using (var brush2 = new SolidBrush(Colors.TextMuted))
-            {
-                g.DrawString(text, title, brush, cx - size.Width / 2f, cy);
-                g.DrawString(sub, hint, brush2, cx - size2.Width / 2f, cy + size.Height + 10f);
-            }
-        }
-        finally
-        {
-            title.Dispose();
-            hint.Dispose();
-        }
-    }
-
-    private void PaintScrollbar(Graphics g)
-    {
-        float contentHeight = ContentHeight;
-        if (contentHeight <= ClientSize.Height + 4 || _scroll.Max <= 0)
-        {
-            return;
-        }
-
-        const float width = 8f;
-        float x = ClientSize.Width - width - 3f;
-        float trackTop = 6f;
-        float trackHeight = ClientSize.Height - 12f;
-        float viewport = ClientSize.Height;
-        float thumbHeight = MathF.Max(40f, trackHeight * (viewport / contentHeight));
-        float progress = _scroll.Max <= 0 ? 0f : Math.Clamp(_scroll.Value / _scroll.Max, 0f, 1f);
-        float thumbTop = trackTop + (trackHeight - thumbHeight) * progress;
-
-        Color color = _draggingScrollbar ? Colors.ScrollThumbHover : Colors.ScrollThumb;
-        using var brush = new SolidBrush(Color.FromArgb(_draggingScrollbar ? 230 : 170, color));
-        var rect = new RectangleF(x, thumbTop, width, thumbHeight);
-        using GraphicsPath path = PaintContext.RoundedPath(rect, width / 2f);
-        g.FillPath(brush, path);
-    }
-
     // ----------------------------------------------------------------- input
-
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         if (ModifierKeys.HasFlag(Keys.Control))
@@ -1169,7 +709,7 @@ public sealed class DocumentView : Control
             float trackHeight = ClientSize.Height - 12f;
             float thumbHeight = MathF.Max(40f, trackHeight * (ClientSize.Height / MathF.Max(1f, contentHeight)));
             float progress = _scroll.Max <= 0 ? 0f : Math.Clamp(_scroll.Value / _scroll.Max, 0f, 1f);
-            float thumbTop = 6f + (trackHeight - thumbHeight) * progress;
+            float thumbTop = 6f + ((trackHeight - thumbHeight) * progress);
             _dragOffset = e.Y >= thumbTop && e.Y <= thumbTop + thumbHeight ? e.Y - thumbTop : thumbHeight / 2f;
             if (e.Y < thumbTop || e.Y > thumbTop + thumbHeight)
             {
@@ -1299,79 +839,6 @@ public sealed class DocumentView : Control
         PositionClicked?.Invoke(this, content.Y);
     }
 
-    private void CopyCode(CodeVisual code)
-    {
-        if (code.Source is not MdViewer.Core.Markdown.CodeBlock block)
-        {
-            return;
-        }
-
-        try
-        {
-            Clipboard.SetText(block.Text);
-            Toast?.Invoke(this, L.T("toast.copiedCode"));
-        }
-        catch
-        {
-            // clipboard busy — ignore
-        }
-    }
-
-    /// <summary>Copies the source with right-aligned 1-based line numbers in front of each line.</summary>
-    private void CopyCodeWithNumbers(CodeVisual code)
-    {
-        if (code.Source is not MdViewer.Core.Markdown.CodeBlock block)
-        {
-            return;
-        }
-
-        try
-        {
-            Clipboard.SetText(NumberedCode(block.Text));
-            Toast?.Invoke(this, L.T("toast.copiedCodeNumbers"));
-        }
-        catch
-        {
-            // clipboard busy — ignore
-        }
-    }
-
-    public static string NumberedCode(string text)
-    {
-        string[] lines = text.Length == 0 ? [string.Empty] : text.Split('\n');
-        int width = lines.Length.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
-        var sb = new System.Text.StringBuilder(text.Length + lines.Length * (width + 2));
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (i > 0)
-            {
-                sb.Append('\n');
-            }
-
-            sb.Append((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(width))
-                .Append("  ")
-                .Append(lines[i]);
-        }
-
-        return sb.ToString();
-    }
-
-    private void ToggleCode(CodeVisual code)
-    {
-        if (Renderer is null || code.AnchorId is not { Length: > 0 } anchor)
-        {
-            return;
-        }
-
-        Renderer.ToggleCodeExpanded(anchor);
-        RebindLayout();
-        _hoverControl = null;
-        Invalidate();
-    }
-
-    /// <summary>Raised with a short message for the status toast.</summary>
-    public event EventHandler<string>? Toast;
-
     protected override bool IsInputKey(Keys keyData) => (keyData & Keys.KeyCode) switch
     {
         Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Space => true,
@@ -1470,6 +937,533 @@ public sealed class DocumentView : Control
         }
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _scrollTimer.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '\'';
+
+    private static int PreviousWordStart(string text, int offset)
+    {
+        int i = Math.Clamp(offset, 0, text.Length);
+        while (i > 0 && char.IsWhiteSpace(text[i - 1]))
+        {
+            i--;
+        }
+
+        while (i > 0 && !char.IsWhiteSpace(text[i - 1]))
+        {
+            i--;
+        }
+
+        return i;
+    }
+
+    private static int NextWordEnd(string text, int offset)
+    {
+        int i = Math.Clamp(offset, 0, text.Length);
+        while (i < text.Length && char.IsWhiteSpace(text[i]))
+        {
+            i++;
+        }
+
+        while (i < text.Length && !char.IsWhiteSpace(text[i]))
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    /// <summary>Veils the sheet above and below <see cref="FocusBlock"/> (focus mode).</summary>
+    private void PaintFocusVeil(Graphics g)
+    {
+        if (Renderer?.Layout is not { } layout)
+        {
+            return;
+        }
+
+        float height = ClientSize.Height;
+        float top = 0f;
+        float bottom = height;
+        if (layout.FindBlock(_scroll.Value + (height / 2f)) is { } focus)
+        {
+            top = MathF.Max(0f, focus.Top - _scroll.Value - (12f * DpiScale));
+            bottom = MathF.Min(height, focus.Bottom - _scroll.Value + (12f * DpiScale));
+        }
+
+        GraphicsState state = g.Save();
+        g.ResetTransform();
+        using var veil = new SolidBrush(Color.FromArgb(150, Colors.Surface));
+        if (top > 0f)
+        {
+            g.FillRectangle(veil, 0f, 0f, ClientSize.Width, top);
+        }
+
+        if (bottom < height)
+        {
+            g.FillRectangle(veil, 0f, bottom, ClientSize.Width, height - bottom);
+        }
+
+        g.Restore(state);
+    }
+
+    private int LocalCharOffset(SelectableLine line, float x)
+    {
+        if (line.Runs.Count == 0)
+        {
+            return 0;
+        }
+
+        FontBook? fonts = Renderer?.Fonts;
+        foreach (SelectableRun sr in line.Runs)
+        {
+            if (x <= sr.X)
+            {
+                return sr.Start;
+            }
+
+            if (x < sr.End)
+            {
+                Run run = sr.Run;
+                if (run.Math is not null || fonts is null || run.Text.Length == 0)
+                {
+                    return sr.Start + (x >= sr.X + (sr.Width / 2f) ? run.Text.Length : 0);
+                }
+
+                int lo = 0;
+                int hi = run.Text.Length;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi + 1) / 2;
+                    float width = fonts.Measure(run.Text[..mid], run.Style.Font);
+                    if (sr.X + width <= x)
+                    {
+                        lo = mid;
+                    }
+                    else
+                    {
+                        hi = mid - 1;
+                    }
+                }
+
+                return sr.Start + lo;
+            }
+        }
+
+        return line.Text.Length;
+    }
+
+    private float XAt(SelectableLine line, int charIndex)
+    {
+        if (line.Runs.Count == 0)
+        {
+            return line.Left;
+        }
+
+        FontBook? fonts = Renderer?.Fonts;
+        foreach (SelectableRun sr in line.Runs)
+        {
+            if (charIndex < sr.Start)
+            {
+                return sr.X;
+            }
+
+            if (charIndex <= sr.Start + sr.Run.Text.Length)
+            {
+                int inside = charIndex - sr.Start;
+                if (inside <= 0)
+                {
+                    return sr.X;
+                }
+
+                if (inside >= sr.Run.Text.Length)
+                {
+                    return sr.End;
+                }
+
+                if (sr.Run.Math is not null || fonts is null)
+                {
+                    return sr.X + (sr.Width * inside / Math.Max(1, sr.Run.Text.Length));
+                }
+
+                return sr.X + fonts.Measure(sr.Run.Text[..inside], sr.Run.Style.Font);
+            }
+        }
+
+        return line.Runs[^1].End;
+    }
+
+    private void SelectWordAt(int offset)
+    {
+        if (SelectionMap is not { } map || map.Length == 0)
+        {
+            return;
+        }
+
+        string text = map.Text;
+        offset = Math.Clamp(offset, 0, text.Length - 1);
+        int start = offset;
+        int end = offset;
+        if (IsWordChar(text[offset]))
+        {
+            while (start > 0 && IsWordChar(text[start - 1]))
+            {
+                start--;
+            }
+
+            end = offset + 1;
+            while (end < text.Length && IsWordChar(text[end]))
+            {
+                end++;
+            }
+        }
+        else
+        {
+            end = offset + 1;
+        }
+
+        _selAnchor = start;
+        _selCaret = end;
+        Invalidate();
+    }
+
+    private void SelectLineAt(int offset)
+    {
+        if (SelectionMap is not { Lines.Count: > 0 } map)
+        {
+            return;
+        }
+
+        int index = map.LineIndexAt(Math.Clamp(offset, 0, map.Length));
+        SelectableLine line = map.Lines[index];
+        _selAnchor = line.Start;
+        _selCaret = line.End;
+        Invalidate();
+    }
+
+    private void ExtendSelection(Keys key, bool ctrl)
+    {
+        if (SelectionMap is not { Lines.Count: > 0 } map)
+        {
+            return;
+        }
+
+        if (_selAnchor < 0)
+        {
+            _selAnchor = _selCaret < 0 ? 0 : _selCaret;
+            _selCaret = _selAnchor;
+        }
+
+        string text = map.Text;
+        int caret = Math.Clamp(_selCaret, 0, map.Length);
+        int lineIndex = map.LineIndexAt(caret);
+        SelectableLine line = map.Lines[lineIndex];
+
+        switch (key)
+        {
+            case Keys.Left:
+                caret = ctrl ? PreviousWordStart(text, caret) : Math.Max(0, caret - 1);
+                break;
+            case Keys.Right:
+                caret = ctrl ? NextWordEnd(text, caret) : Math.Min(map.Length, caret + 1);
+                break;
+            case Keys.Home:
+                caret = line.Start;
+                break;
+            case Keys.End:
+                caret = line.End;
+                break;
+            case Keys.Up:
+            case Keys.Down:
+                {
+                    int targetIndex = Math.Clamp(lineIndex + (key == Keys.Up ? -1 : 1), 0, map.Lines.Count - 1);
+                    SelectableLine target = map.Lines[targetIndex];
+                    float x = XAt(line, caret - line.Start);
+                    caret = target.Start + LocalCharOffset(target, x);
+                    break;
+                }
+        }
+
+        _selCaret = Math.Clamp(caret, 0, map.Length);
+        Invalidate();
+    }
+
+    private void OnContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_contextMenu is null)
+        {
+            return;
+        }
+
+        _contextMenu.Items.Clear();
+        Point client = PointToClient(Cursor.Position);
+        PointF content = new(client.X - SheetLeft - PaddingX, client.Y + _scroll.Value);
+        LinkRegion? link = Renderer?.Layout?.HitTestLink(content);
+
+        if (HasSelection)
+        {
+            var copy = new ToolStripMenuItem(L.T("ctx.copy"));
+            copy.Click += (_, _) => CopySelection();
+            _contextMenu.Items.Add(copy);
+        }
+
+        if (link is not null)
+        {
+            var copyLink = new ToolStripMenuItem(L.T("ctx.copyLink"));
+            copyLink.Click += (_, _) => CopyLink(link.Target);
+            _contextMenu.Items.Add(copyLink);
+        }
+
+        if (Renderer?.Layout?.FindBlock(content.Y) is CodeVisual code)
+        {
+            var copyCode = new ToolStripMenuItem(L.T("ctx.copyCode"));
+            copyCode.Click += (_, _) => CopyCode(code);
+            _contextMenu.Items.Add(copyCode);
+
+            var copyNumbered = new ToolStripMenuItem(L.T("ctx.copyCodeNumbers"));
+            copyNumbered.Click += (_, _) => CopyCodeWithNumbers(code);
+            _contextMenu.Items.Add(copyNumbered);
+
+            if (code.Collapsible)
+            {
+                var expand = new ToolStripMenuItem(L.T("ctx.expandCode"));
+                expand.Click += (_, _) => ToggleCode(code);
+                _contextMenu.Items.Add(expand);
+            }
+            else if (code.CanCollapse && Renderer?.Settings.CollapseCode == true)
+            {
+                var collapse = new ToolStripMenuItem(L.T("ctx.collapseCode"));
+                collapse.Click += (_, _) => ToggleCode(code);
+                _contextMenu.Items.Add(collapse);
+            }
+        }
+
+        var selectAll = new ToolStripMenuItem(L.T("ctx.selectAll"));
+        selectAll.Enabled = SelectionMap is { Lines.Count: > 0 };
+        selectAll.Click += (_, _) => SelectAll();
+        _contextMenu.Items.Add(selectAll);
+    }
+
+    private void CopyLink(string target)
+    {
+        try
+        {
+            Clipboard.SetText(target, TextDataFormat.UnicodeText);
+            Toast?.Invoke(this, L.T("toast.copiedLink"));
+        }
+        catch
+        {
+            // clipboard busy — ignore
+        }
+    }
+
+    private void ClearTip()
+    {
+        if (_tipTerm is null && _tipText is null)
+        {
+            return;
+        }
+
+        _tipTerm = null;
+        _tipText = null;
+        Invalidate();
+    }
+
+    /// <summary>Finds a glossary term under the point (case-insensitive, multi-word aware).</summary>
+    private string? FindGlossaryAt(DocumentLayout layout, PointF content)
+    {
+        if (_terms.Count == 0 || layout.FindBlock(content.Y) is not TextVisual text)
+        {
+            return null;
+        }
+
+        float y = text.Top;
+        foreach (ShapedLine line in text.Lines)
+        {
+            if (content.Y < y || content.Y > y + line.Height)
+            {
+                y += line.Height;
+                continue;
+            }
+
+            var builder = new System.Text.StringBuilder();
+            var spans = new List<(int Start, int Length, Run Run)>(line.Runs.Count);
+            foreach (Run run in line.Runs)
+            {
+                spans.Add((builder.Length, run.Text.Length, run));
+                builder.Append(run.Text);
+            }
+
+            string lineText = builder.ToString();
+            float localX = content.X - text.Left;
+
+            foreach (string term in _terms)
+            {
+                int index = 0;
+                while (index <= lineText.Length - term.Length)
+                {
+                    int found = lineText.IndexOf(term, index, StringComparison.CurrentCultureIgnoreCase);
+                    if (found < 0)
+                    {
+                        break;
+                    }
+
+                    float x1 = XInLine(spans, found);
+                    float x2 = XInLine(spans, found + term.Length);
+                    if (localX >= x1 && localX <= x2)
+                    {
+                        return _glossary.TryGetValue(term, out string? definition) ? definition : null;
+                    }
+
+                    index = found + Math.Max(1, term.Length);
+                }
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
+    private float XInLine(List<(int Start, int Length, Run Run)> spans, int charIndex)
+    {
+        foreach ((int start, int length, Run run) in spans)
+        {
+            if (charIndex <= start + length)
+            {
+                int inside = Math.Clamp(charIndex - start, 0, length);
+                return run.X + (inside == 0 ? 0f : Renderer!.Fonts.Measure(run.Text[..inside], run.Style.Font));
+            }
+        }
+
+        return spans.Count == 0 ? 0f : spans[^1].Run.X + spans[^1].Run.Width;
+    }
+
+    private void PaintSheetShadow(Graphics g, RectangleF sheet)
+    {
+        for (int i = 6; i >= 1; i--)
+        {
+            int alpha = (int)(Colors.Shadow.A * 0.16f / i);
+            using var pen = new Pen(Color.FromArgb(Math.Max(2, alpha), Colors.Shadow), i * 1.2f);
+            g.DrawRectangle(pen, sheet.X - i, sheet.Y - i, sheet.Width + (i * 2), sheet.Height + (i * 2));
+        }
+    }
+
+    private void PaintEmptyState(Graphics g)
+    {
+        Theme theme = Renderer?.Theme ?? ThemeCatalog.Light;
+        Font title = new(theme.SerifReading ? "Georgia" : "Segoe UI", 17f * theme.Scale, FontStyle.Bold);
+        Font hint = new("Segoe UI", 10.5f * theme.Scale);
+        try
+        {
+            string text = EmptyTitle ?? L.T("empty.title");
+            string sub = EmptyHint ?? L.T("empty.hint");
+            SizeF size = g.MeasureString(text, title, int.MaxValue, TextFormat.Typographic);
+            SizeF size2 = g.MeasureString(sub, hint, int.MaxValue, TextFormat.Typographic);
+            float cx = ClientSize.Width / 2f;
+            float cy = (ClientSize.Height / 2f) - 30f;
+
+            using (var brush = new SolidBrush(Color.FromArgb(26, Colors.Text)))
+            {
+                var docRect = new RectangleF(cx - 22f, cy - 92f, 44f, 54f);
+                g.FillRoundRect(brush, docRect, 7f);
+            }
+
+            using (var brush = new SolidBrush(Colors.Text))
+            using (var brush2 = new SolidBrush(Colors.TextMuted))
+            {
+                g.DrawString(text, title, brush, cx - (size.Width / 2f), cy);
+                g.DrawString(sub, hint, brush2, cx - (size2.Width / 2f), cy + size.Height + 10f);
+            }
+        }
+        finally
+        {
+            title.Dispose();
+            hint.Dispose();
+        }
+    }
+
+    private void PaintScrollbar(Graphics g)
+    {
+        float contentHeight = ContentHeight;
+        if (contentHeight <= ClientSize.Height + 4 || _scroll.Max <= 0)
+        {
+            return;
+        }
+
+        const float width = 8f;
+        float x = ClientSize.Width - width - 3f;
+        float trackTop = 6f;
+        float trackHeight = ClientSize.Height - 12f;
+        float viewport = ClientSize.Height;
+        float thumbHeight = MathF.Max(40f, trackHeight * (viewport / contentHeight));
+        float progress = _scroll.Max <= 0 ? 0f : Math.Clamp(_scroll.Value / _scroll.Max, 0f, 1f);
+        float thumbTop = trackTop + ((trackHeight - thumbHeight) * progress);
+
+        Color color = _draggingScrollbar ? Colors.ScrollThumbHover : Colors.ScrollThumb;
+        using var brush = new SolidBrush(Color.FromArgb(_draggingScrollbar ? 230 : 170, color));
+        var rect = new RectangleF(x, thumbTop, width, thumbHeight);
+        using GraphicsPath path = PaintContext.RoundedPath(rect, width / 2f);
+        g.FillPath(brush, path);
+    }
+
+    private void CopyCode(CodeVisual code)
+    {
+        if (code.Source is not MdViewer.Core.Markdown.CodeBlock block)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(block.Text);
+            Toast?.Invoke(this, L.T("toast.copiedCode"));
+        }
+        catch
+        {
+            // clipboard busy — ignore
+        }
+    }
+
+    /// <summary>Copies the source with right-aligned 1-based line numbers in front of each line.</summary>
+    private void CopyCodeWithNumbers(CodeVisual code)
+    {
+        if (code.Source is not MdViewer.Core.Markdown.CodeBlock block)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(NumberedCode(block.Text));
+            Toast?.Invoke(this, L.T("toast.copiedCodeNumbers"));
+        }
+        catch
+        {
+            // clipboard busy — ignore
+        }
+    }
+
+    private void ToggleCode(CodeVisual code)
+    {
+        if (Renderer is null || code.AnchorId is not { Length: > 0 } anchor)
+        {
+            return;
+        }
+
+        Renderer.ToggleCodeExpanded(anchor);
+        RebindLayout();
+        _hoverControl = null;
+        Invalidate();
+    }
+
     /// <summary>Floating definition card for a glossary term.</summary>
     private void PaintTooltip(Graphics g)
     {
@@ -1491,7 +1485,7 @@ public sealed class DocumentView : Control
             foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 string candidate = current.Length == 0 ? word : current + " " + word;
-                if (Renderer.Fonts.Measure(candidate, font) <= maxWidth - padX * 2f || current.Length == 0)
+                if (Renderer.Fonts.Measure(candidate, font) <= maxWidth - (padX * 2f) || current.Length == 0)
                 {
                     current = candidate;
                     continue;
@@ -1510,10 +1504,10 @@ public sealed class DocumentView : Control
         }
 
         float lineHeight = Renderer.Fonts.Metrics(font).LineSpacing;
-        float width = lines.Max(l => Renderer.Fonts.Measure(l, font)) + padX * 2f;
-        float height = lines.Count * lineHeight + padY * 2f;
-        float x = _tipAt.X + 16f * scale;
-        float y = _tipAt.Y + 22f * scale;
+        float width = lines.Max(l => Renderer.Fonts.Measure(l, font)) + (padX * 2f);
+        float height = (lines.Count * lineHeight) + (padY * 2f);
+        float x = _tipAt.X + (16f * scale);
+        float y = _tipAt.Y + (22f * scale);
 
         if (x + width > ClientSize.Width - 8f)
         {
@@ -1522,7 +1516,7 @@ public sealed class DocumentView : Control
 
         if (y + height > ClientSize.Height - 8f)
         {
-            y = _tipAt.Y - height - 12f * scale;
+            y = _tipAt.Y - height - (12f * scale);
         }
 
         x = MathF.Max(8f, x);
@@ -1569,14 +1563,17 @@ public sealed class DocumentView : Control
         ScrollChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    protected override void Dispose(bool disposing)
+    private sealed class DocumentAccessibleObject(DocumentView owner) : AccessibleObject
     {
-        if (disposing)
-        {
-            _scrollTimer.Dispose();
-        }
+        public override AccessibleRole Role => AccessibleRole.Document;
 
-        base.Dispose(disposing);
+        public override string Name => L.T("a11y.document");
+
+        public override string Value => owner.SelectionMap?.Text ?? string.Empty;
+
+        public override string Description => L.T("a11y.document.hint");
+
+        public override AccessibleStates State => AccessibleStates.ReadOnly | AccessibleStates.Focusable | AccessibleStates.Selectable;
     }
 
     private sealed class ScrollState
@@ -1595,8 +1592,3 @@ internal static class GraphicsExtensions
         g.FillPath(brush, path);
     }
 }
-
-
-
-
-

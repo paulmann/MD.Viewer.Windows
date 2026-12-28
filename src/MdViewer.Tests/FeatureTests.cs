@@ -11,6 +11,19 @@ namespace MdViewer.Tests;
 /// <summary>Tests for the clipboard, encoding, navigation, statistics and navigation features.</summary>
 public static class FeatureTests
 {
+    public static void Run()
+    {
+        CfHtmlTests();
+        EncodingTests();
+        CopyTests();
+        NavigationTests();
+        StatisticsTests();
+        RecentTests();
+        ExternalEditorTests();
+        PortableTests();
+    }
+
+
     private static MainForm CreateForm(Action<AppSettings>? configure = null)
     {
         var settings = new AppSettings { Theme = "auto", Mode = "rendered", Zoom = 1f, ReadingWidth = 720f, Outline = true };
@@ -63,18 +76,6 @@ public static class FeatureTests
         }
 
         return Clipboard.GetText(TextDataFormat.Html);
-    }
-
-    public static void Run()
-    {
-        CfHtmlTests();
-        EncodingTests();
-        CopyTests();
-        NavigationTests();
-        StatisticsTests();
-        RecentTests();
-        ExternalEditorTests();
-        PortableTests();
     }
 
     private static void CfHtmlTests()
@@ -167,6 +168,7 @@ public static class FeatureTests
         Harness.Test("Windows-1251 Russian bytes decode as 1251", () =>
         {
             byte[] bytes = [0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]; // Привет
+
             // decode as cp1251 without a provider is impossible, so use the TextFile encoder
             byte[] encoded = TextFile.Encode("Привет", TextEncodingKind.Windows1251);
             Harness.Equal(bytes.Length, encoded.Length, "byte count");
@@ -470,7 +472,7 @@ public static class FeatureTests
 
         Harness.Test("system association is the default", () =>
         {
-            System.Diagnostics.ProcessStartInfo start = ExternalEditor.StartInfo(@"C:\docs\file with spaces.md", "");
+            System.Diagnostics.ProcessStartInfo start = ExternalEditor.StartInfo(@"C:\docs\file with spaces.md", string.Empty);
             Harness.True(start.UseShellExecute, "shell execute");
             Harness.Equal(@"C:\docs\file with spaces.md", start.FileName, "file as target");
         });

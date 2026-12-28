@@ -21,26 +21,6 @@ public sealed class MoreDiagramVisual : BlockLayout
         return visual;
     }
 
-    private void Build(float left, float top, float width)
-    {
-        Top = top;
-        Left = left;
-        Width = width;
-        Height = Diagram switch
-        {
-            SankeyDiagram sankey => Ctx.Px(Math.Max(3, Math.Max(sankey.Nodes.Count, 2)) * 26f + 20f),
-            RadarDiagram => Ctx.Px(250f),
-            TreemapDiagram => Ctx.Px(180f),
-            KanbanDiagram kanban => Ctx.Px(44f + Math.Max(1, kanban.Columns.Count == 0 ? 1 : kanban.Columns.Max(c => c.Cards.Count)) * 26f + 12f),
-            PacketDiagram => Ctx.Px(96f),
-            RequirementDiagram req => Ctx.Px(Math.Max(1, req.Items.Count) * 42f + 16f),
-            ArchitectureDiagram arch => Ctx.Px(Math.Max(2, (arch.Services.Count + 1) / 2) * 34f + Math.Max(2, arch.Edges.Count) * 16f + 16f),
-            C4Diagram c4 => Ctx.Px(Math.Max(1, c4.Nodes.Count) * 42f + Math.Max(1, c4.Edges.Count) * 16f + 16f),
-            ZenUmlDiagram zen => Ctx.Px(40f + Math.Max(1, zen.Steps.Count) * 24f + 10f),
-            _ => Ctx.Px(60f),
-        };
-    }
-
     public override void Paint(PaintContext ctx)
     {
         switch (Diagram)
@@ -75,6 +55,26 @@ public sealed class MoreDiagramVisual : BlockLayout
         }
     }
 
+    private void Build(float left, float top, float width)
+    {
+        Top = top;
+        Left = left;
+        Width = width;
+        Height = Diagram switch
+        {
+            SankeyDiagram sankey => Ctx.Px((Math.Max(3, Math.Max(sankey.Nodes.Count, 2)) * 26f) + 20f),
+            RadarDiagram => Ctx.Px(250f),
+            TreemapDiagram => Ctx.Px(180f),
+            KanbanDiagram kanban => Ctx.Px(44f + (Math.Max(1, kanban.Columns.Count == 0 ? 1 : kanban.Columns.Max(c => c.Cards.Count)) * 26f) + 12f),
+            PacketDiagram => Ctx.Px(96f),
+            RequirementDiagram req => Ctx.Px((Math.Max(1, req.Items.Count) * 42f) + 16f),
+            ArchitectureDiagram arch => Ctx.Px((Math.Max(2, (arch.Services.Count + 1) / 2) * 34f) + (Math.Max(2, arch.Edges.Count) * 16f) + 16f),
+            C4Diagram c4 => Ctx.Px((Math.Max(1, c4.Nodes.Count) * 42f) + (Math.Max(1, c4.Edges.Count) * 16f) + 16f),
+            ZenUmlDiagram zen => Ctx.Px(40f + (Math.Max(1, zen.Steps.Count) * 24f) + 10f),
+            _ => Ctx.Px(60f),
+        };
+    }
+
     private Font LabelFont(PaintContext ctx, float factor = 0.78f, FontStyle style = FontStyle.Regular) =>
         ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * factor * Ctx.Theme.Scale, style);
 
@@ -90,7 +90,7 @@ public sealed class MoreDiagramVisual : BlockLayout
 
         Font font = TitleFont(ctx);
         float w = ctx.Fonts.Measure(title, font);
-        ctx.G.DrawString(title, font, ctx.Brush(Ctx.Colors.Text), Left + (Width - w) / 2f, Top);
+        ctx.G.DrawString(title, font, ctx.Brush(Ctx.Colors.Text), Left + ((Width - w) / 2f), Top);
     }
 
     private void PaintSankey(PaintContext ctx, SankeyDiagram diagram)
@@ -99,8 +99,15 @@ public sealed class MoreDiagramVisual : BlockLayout
         var targets = new List<string>();
         foreach (SankeyLink link in diagram.Links)
         {
-            if (!sources.Contains(link.From)) sources.Add(link.From);
-            if (!targets.Contains(link.To)) targets.Add(link.To);
+            if (!sources.Contains(link.From))
+            {
+                sources.Add(link.From);
+            }
+
+            if (!targets.Contains(link.To))
+            {
+                targets.Add(link.To);
+            }
         }
 
         if (sources.Count == 0)
@@ -115,12 +122,12 @@ public sealed class MoreDiagramVisual : BlockLayout
         var targetBoxes = new Dictionary<string, RectangleF>(StringComparer.Ordinal);
         for (int i = 0; i < sources.Count; i++)
         {
-            sourceBoxes[sources[i]] = new RectangleF(Left, top + i * rowHeight, boxWidth, Ctx.Px(20f));
+            sourceBoxes[sources[i]] = new RectangleF(Left, top + (i * rowHeight), boxWidth, Ctx.Px(20f));
         }
 
         for (int i = 0; i < targets.Count; i++)
         {
-            targetBoxes[targets[i]] = new RectangleF(Left + Width - boxWidth, top + i * rowHeight, boxWidth, Ctx.Px(20f));
+            targetBoxes[targets[i]] = new RectangleF(Left + Width - boxWidth, top + (i * rowHeight), boxWidth, Ctx.Px(20f));
         }
 
         double max = diagram.Links.Count > 0 ? Math.Max(1, diagram.Links.Max(l => l.Value)) : 1;
@@ -135,10 +142,10 @@ public sealed class MoreDiagramVisual : BlockLayout
             float thickness = MathF.Max(1.5f, (float)(link.Value / max) * Ctx.Px(10f));
             Color color = ChartPalette.Get(diagram.Links.IndexOf(link), Ctx.Theme.IsDark);
             using var pen = new Pen(Color.FromArgb(150, color), thickness);
-            var a = new PointF(from.Right, from.Top + from.Height / 2f);
-            var b = new PointF(to.Left, to.Top + to.Height / 2f);
-            PointF c1 = new(a.X + (b.X - a.X) * 0.45f, a.Y);
-            PointF c2 = new(a.X + (b.X - a.X) * 0.55f, b.Y);
+            var a = new PointF(from.Right, from.Top + (from.Height / 2f));
+            var b = new PointF(to.Left, to.Top + (to.Height / 2f));
+            PointF c1 = new(a.X + ((b.X - a.X) * 0.45f), a.Y);
+            PointF c2 = new(a.X + ((b.X - a.X) * 0.55f), b.Y);
             ctx.G.DrawBezier(pen, a, c1, c2, b);
         }
 
@@ -162,7 +169,7 @@ public sealed class MoreDiagramVisual : BlockLayout
         PaintTitle(ctx, diagram.Title);
         int axes = Math.Max(3, diagram.Axes.Count);
         float size = MathF.Min(Width, Height - Ctx.Px(26f));
-        var center = new PointF(Left + Width / 2f, Top + (Height + Ctx.Px(26f)) / 2f + Ctx.Px(6f));
+        var center = new PointF(Left + (Width / 2f), Top + ((Height + Ctx.Px(26f)) / 2f) + Ctx.Px(6f));
         float radius = MathF.Max(Ctx.Px(20f), size * 0.4f);
         Font font = LabelFont(ctx, 0.74f);
 
@@ -171,9 +178,9 @@ public sealed class MoreDiagramVisual : BlockLayout
             PointF[] ringPoints = new PointF[axes];
             for (int i = 0; i < axes; i++)
             {
-                float angle = -MathF.PI / 2f + i * 2f * MathF.PI / axes;
+                float angle = (-MathF.PI / 2f) + (i * 2f * MathF.PI / axes);
                 float r = radius * ring / 3f;
-                ringPoints[i] = new PointF(center.X + MathF.Cos(angle) * r, center.Y + MathF.Sin(angle) * r);
+                ringPoints[i] = new PointF(center.X + (MathF.Cos(angle) * r), center.Y + (MathF.Sin(angle) * r));
             }
 
             ctx.G.DrawPolygon(ctx.Pen(Ctx.Colors.Border, MathF.Max(1f, Ctx.Scale)), ringPoints);
@@ -182,13 +189,16 @@ public sealed class MoreDiagramVisual : BlockLayout
         double max = 1;
         foreach (RadarSeries series in diagram.Series)
         {
-            if (series.Values.Count > 0) max = Math.Max(max, series.Values.Max());
+            if (series.Values.Count > 0)
+            {
+                max = Math.Max(max, series.Values.Max());
+            }
         }
 
         for (int i = 0; i < axes; i++)
         {
-            float angle = -MathF.PI / 2f + i * 2f * MathF.PI / axes;
-            PointF end = new(center.X + MathF.Cos(angle) * radius, center.Y + MathF.Sin(angle) * radius);
+            float angle = (-MathF.PI / 2f) + (i * 2f * MathF.PI / axes);
+            PointF end = new(center.X + (MathF.Cos(angle) * radius), center.Y + (MathF.Sin(angle) * radius));
             ctx.G.DrawLine(ctx.Pen(Ctx.Colors.Border, MathF.Max(1f, Ctx.Scale)), center, end);
             string label = i < diagram.Axes.Count ? diagram.Axes[i] : (i + 1).ToString(CultureInfo.InvariantCulture);
             ctx.G.DrawString(label, font, ctx.Brush(Ctx.Colors.TextMuted), end.X + 3f, end.Y - 8f);
@@ -205,10 +215,10 @@ public sealed class MoreDiagramVisual : BlockLayout
             PointF[] points = new PointF[axes];
             for (int i = 0; i < axes; i++)
             {
-                float angle = -MathF.PI / 2f + i * 2f * MathF.PI / axes;
+                float angle = (-MathF.PI / 2f) + (i * 2f * MathF.PI / axes);
                 double value = series.Values[i % series.Values.Count];
                 float r = radius * (float)(Math.Clamp(value, 0, max) / max);
-                points[i] = new PointF(center.X + MathF.Cos(angle) * r, center.Y + MathF.Sin(angle) * r);
+                points[i] = new PointF(center.X + (MathF.Cos(angle) * r), center.Y + (MathF.Sin(angle) * r));
             }
 
             Color color = ChartPalette.Get(s, Ctx.Theme.IsDark);
@@ -233,8 +243,12 @@ public sealed class MoreDiagramVisual : BlockLayout
         {
             TreemapItem item = diagram.Items[i];
             float w = MathF.Max(Ctx.Px(24f), Width * (float)(Math.Max(0.01, item.Value) / total));
-            if (x + w > Left + Width) w = MathF.Max(4f, Left + Width - x);
-            var rect = new RectangleF(x + pad / 2f, Top + pad / 2f, MathF.Max(2f, w - pad), Height - pad);
+            if (x + w > Left + Width)
+            {
+                w = MathF.Max(4f, Left + Width - x);
+            }
+
+            var rect = new RectangleF(x + (pad / 2f), Top + (pad / 2f), MathF.Max(2f, w - pad), Height - pad);
             Color color = ChartPalette.Get(i, Ctx.Theme.IsDark);
             ctx.FillRound(rect, Ctx.Px(4f), Color.FromArgb(60, color));
             ctx.StrokeRound(rect, Ctx.Px(4f), color, MathF.Max(1f, Ctx.Scale));
@@ -251,14 +265,14 @@ public sealed class MoreDiagramVisual : BlockLayout
         }
 
         float gap = Ctx.Px(8f);
-        float columnWidth = (Width - gap * (diagram.Columns.Count - 1)) / diagram.Columns.Count;
+        float columnWidth = (Width - (gap * (diagram.Columns.Count - 1))) / diagram.Columns.Count;
         Font header = LabelFont(ctx, 0.8f, FontStyle.Bold);
         Font cardFont = LabelFont(ctx, 0.74f);
         float cardHeight = Ctx.Px(22f);
         for (int c = 0; c < diagram.Columns.Count; c++)
         {
             KanbanColumn column = diagram.Columns[c];
-            float x = Left + c * (columnWidth + gap);
+            float x = Left + (c * (columnWidth + gap));
             var body = new RectangleF(x, Top, columnWidth, Height);
             ctx.FillRound(body, Ctx.Px(6f), Ctx.Colors.Surface);
             ctx.StrokeRound(body, Ctx.Px(6f), Ctx.Colors.Border, MathF.Max(1f, Ctx.Scale));
@@ -294,7 +308,11 @@ public sealed class MoreDiagramVisual : BlockLayout
         {
             PacketField field = diagram.Fields[i];
             float w = MathF.Max(Ctx.Px(20f), Width * field.Bits / totalBits);
-            if (x + w > Left + Width) w = MathF.Max(4f, Left + Width - x);
+            if (x + w > Left + Width)
+            {
+                w = MathF.Max(4f, Left + Width - x);
+            }
+
             var rect = new RectangleF(x, y, w, height);
             Color color = ChartPalette.Get(i, Ctx.Theme.IsDark);
             ctx.FillRound(rect, Ctx.Px(3f), Color.FromArgb(36, color));
@@ -333,7 +351,7 @@ public sealed class MoreDiagramVisual : BlockLayout
         PaintTitle(ctx, null);
         int columns = Math.Clamp((int)(Width / MathF.Max(1f, Ctx.Px(180f))), 1, 2);
         float gap = Ctx.Px(10f);
-        float boxWidth = (Width - gap * (columns - 1)) / columns;
+        float boxWidth = (Width - (gap * (columns - 1))) / columns;
         float boxHeight = Ctx.Px(24f);
         Font font = LabelFont(ctx, 0.76f);
         var boxes = new Dictionary<string, RectangleF>(StringComparer.Ordinal);
@@ -341,14 +359,14 @@ public sealed class MoreDiagramVisual : BlockLayout
         {
             int col = i % columns;
             int row = i / columns;
-            var rect = new RectangleF(Left + col * (boxWidth + gap), Top + row * (boxHeight + Ctx.Px(16f)), boxWidth, boxHeight);
+            var rect = new RectangleF(Left + (col * (boxWidth + gap)), Top + (row * (boxHeight + Ctx.Px(16f))), boxWidth, boxHeight);
             boxes[diagram.Services[i].Id] = rect;
             ctx.FillRound(rect, Ctx.Px(4f), Ctx.Colors.AccentSoft);
             ctx.StrokeRound(rect, Ctx.Px(4f), Ctx.Colors.BorderStrong, MathF.Max(1f, Ctx.Scale));
             ctx.G.DrawString(Clip(diagram.Services[i].Label, ctx, font, boxWidth - 8f), font, ctx.Brush(Ctx.Colors.Text), rect.Left + 4f, rect.Top + 4f);
         }
 
-        float baseY = Top + Math.Max(1, (diagram.Services.Count + columns - 1) / columns) * (boxHeight + Ctx.Px(16f));
+        float baseY = Top + (Math.Max(1, (diagram.Services.Count + columns - 1) / columns) * (boxHeight + Ctx.Px(16f)));
         foreach (ArchEdge edge in diagram.Edges)
         {
             if (!boxes.TryGetValue(edge.From, out RectangleF from) || !boxes.TryGetValue(edge.To, out RectangleF to))
@@ -356,8 +374,8 @@ public sealed class MoreDiagramVisual : BlockLayout
                 continue;
             }
 
-            PointF a = new(from.Left + from.Width / 2f, from.Bottom);
-            PointF b = new(to.Left + to.Width / 2f, to.Bottom);
+            PointF a = new(from.Left + (from.Width / 2f), from.Bottom);
+            PointF b = new(to.Left + (to.Width / 2f), to.Bottom);
             ctx.G.DrawLine(ctx.Pen(Ctx.Colors.BorderStrong, MathF.Max(1f, Ctx.Scale)), a, b);
             string label = $"{edge.From} → {edge.To}";
             ctx.G.DrawString(label, font, ctx.Brush(Ctx.Colors.TextMuted), Left + Ctx.Px(4f), baseY);
@@ -403,9 +421,9 @@ public sealed class MoreDiagramVisual : BlockLayout
         var columns = new Dictionary<string, float>(StringComparer.Ordinal);
         for (int i = 0; i < diagram.Participants.Count; i++)
         {
-            float x = Left + step * i + step / 2f;
+            float x = Left + (step * i) + (step / 2f);
             columns[diagram.Participants[i]] = x;
-            var rect = new RectangleF(x - step / 2f + Ctx.Px(4f), y, step - Ctx.Px(8f), Ctx.Px(20f));
+            var rect = new RectangleF(x - (step / 2f) + Ctx.Px(4f), y, step - Ctx.Px(8f), Ctx.Px(20f));
             ctx.FillRound(rect, Ctx.Px(4f), Ctx.Colors.AccentSoft);
             ctx.StrokeRound(rect, Ctx.Px(4f), Ctx.Colors.Border, MathF.Max(1f, Ctx.Scale));
             ctx.G.DrawString(Clip(diagram.Participants[i], ctx, font, rect.Width - 4f), font, ctx.Brush(Ctx.Colors.Text), rect.Left + 3f, rect.Top + 2f);

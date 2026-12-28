@@ -89,7 +89,7 @@ public static class SlashCommands
             "link" => ("[text](url)", 1),
             "quote" => ("> ", 2),
             "table" => (BuildTable(Math.Clamp(rows, 1, 50), Math.Clamp(cols, 1, 20)), 2),
-            _ => ("", 0),
+            _ => (string.Empty, 0),
         };
     }
 
@@ -100,7 +100,7 @@ public static class SlashCommands
         sb.Append("| ").Append(string.Join(" | ", Enumerable.Repeat("---", cols))).Append(" |");
         for (int row = 1; row < rows; row++)
         {
-            sb.Append("\n| ").Append(string.Join(" | ", Enumerable.Repeat("", cols))).Append(" |");
+            sb.Append("\n| ").Append(string.Join(" | ", Enumerable.Repeat(string.Empty, cols))).Append(" |");
         }
 
         return sb.ToString();

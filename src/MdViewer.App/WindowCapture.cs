@@ -10,17 +10,13 @@ namespace MdViewer.App;
 /// </summary>
 public static partial class WindowCapture
 {
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
-
     public static void Save(Form form, string path, bool clientOnly = false)
     {
         Size size = clientOnly ? form.ClientSize : form.Size;
         using var bitmap = new Bitmap(Math.Max(1, size.Width), Math.Max(1, size.Height));
         using (Graphics graphics = Graphics.FromImage(bitmap))
         {
-            IntPtr hdc = graphics.GetHdc();
+            nint hdc = graphics.GetHdc();
             try
             {
                 PrintWindow(form.Handle, hdc, clientOnly ? 1u : 2u);
@@ -33,6 +29,9 @@ public static partial class WindowCapture
 
         bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
     }
+
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PrintWindow(nint hwnd, nint hdc, uint flags);
 }
-
-

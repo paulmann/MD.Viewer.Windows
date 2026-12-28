@@ -12,13 +12,6 @@ namespace MdViewer.Tests;
 /// <summary>П.18: reader typography, user palette JSON, focus mode and column width.</summary>
 public static class ReadingSettingsTests
 {
-    private static float BlockHeight(Theme theme, string markdown, float width = 600f)
-    {
-        using var renderer = new MarkdownRenderer(theme, 1f);
-        renderer.SetDocument(new MarkdownParser().Parse(markdown));
-        return renderer.EnsureLayout(width)!.Blocks[0].Height;
-    }
-
     public static void Run()
     {
         Harness.Suite("reading settings");
@@ -43,7 +36,7 @@ public static class ReadingSettingsTests
             Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, "{\"Bogus\":\"#ffffff\"}")), "unknown key ignored");
             Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, "{\"Surface\":\"nope\"}")), "bad colour ignored");
             Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, "[1,2,3]")), "non-object ignored");
-            Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, "")), "empty ignored");
+            Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, string.Empty)), "empty ignored");
             Harness.True(ReferenceEquals(ThemeCatalog.Light, ThemeCatalog.ApplyPaletteJson(ThemeCatalog.Light, "{\"WithAlpha\":\"#123456\"}")), "methods are not palette entries");
         });
 
@@ -54,9 +47,9 @@ public static class ReadingSettingsTests
             Harness.True(MathF.Abs(big.Type.BaseSize - 20f) < 0.001f, "base size");
             Harness.True(MathF.Abs(big.Type.LineHeight - 1.9f) < 0.001f, "line height");
             float ratio = 20f / 16f;
-            Harness.True(MathF.Abs(big.Type.MonoSize - ThemeCatalog.Light.Type.MonoSize * ratio) < 0.01f, "mono size scaled");
-            Harness.True(MathF.Abs(big.Type.HeadingSizes[0] - ThemeCatalog.Light.Type.HeadingSizes[0] * ratio) < 0.01f, "headings scaled");
-            Harness.True(MathF.Abs(big.Type.ParagraphGap - ThemeCatalog.Light.Type.ParagraphGap * ratio) < 0.01f, "spacing scaled");
+            Harness.True(MathF.Abs(big.Type.MonoSize - (ThemeCatalog.Light.Type.MonoSize * ratio)) < 0.01f, "mono size scaled");
+            Harness.True(MathF.Abs(big.Type.HeadingSizes[0] - (ThemeCatalog.Light.Type.HeadingSizes[0] * ratio)) < 0.01f, "headings scaled");
+            Harness.True(MathF.Abs(big.Type.ParagraphGap - (ThemeCatalog.Light.Type.ParagraphGap * ratio)) < 0.01f, "spacing scaled");
             Harness.True(big.Colors == ThemeCatalog.Light.Colors, "palette kept");
             Harness.True(MathF.Abs(big.Scale - 1.25f) < 0.001f, "zoom kept");
             Harness.True(MathF.Abs(ThemeCatalog.Light.WithReading(100f, 99f).Type.BaseSize - 28f) < 0.001f, "size is clamped");
@@ -122,11 +115,11 @@ public static class ReadingSettingsTests
                 view.FocusMode = true;
                 DocumentLayout layout = renderer.Layout!;
                 Harness.True(view.FocusBlock is not null, "focus block exists");
-                BlockLayout expected = layout.FindBlock(view.ScrollY + view.ClientSize.Height / 2f)!;
+                BlockLayout expected = layout.FindBlock(view.ScrollY + (view.ClientSize.Height / 2f))!;
                 Harness.True(ReferenceEquals(expected, view.FocusBlock), "focus block is the block at the viewport centre");
 
                 BlockLayout middle = layout.Blocks[4];
-                float desiredScroll = middle.Top + middle.Height / 2f - view.ClientSize.Height / 2f;
+                float desiredScroll = middle.Top + (middle.Height / 2f) - (view.ClientSize.Height / 2f);
                 view.ScrollTo(desiredScroll, animate: false);
                 Harness.True(ReferenceEquals(middle, view.FocusBlock), "focus follows scrolling");
 
@@ -169,5 +162,13 @@ public static class ReadingSettingsTests
                 renderer.Dispose();
             }
         });
+    }
+
+
+    private static float BlockHeight(Theme theme, string markdown, float width = 600f)
+    {
+        using var renderer = new MarkdownRenderer(theme, 1f);
+        renderer.SetDocument(new MarkdownParser().Parse(markdown));
+        return renderer.EnsureLayout(width)!.Blocks[0].Height;
     }
 }

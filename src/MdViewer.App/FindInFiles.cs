@@ -4,30 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace MdViewer.App;
 
-public sealed record FindInFilesOptions(
-    string Root,
-    string Query,
-    bool CaseSensitive = false,
-    bool WholeWord = false,
-    bool Regex = false,
-    string? FilePattern = null,
-    int MaxResults = 500,
-    int MaxFileBytes = 2_000_000,
-    int MaxTimeMs = 5000);
-
-public sealed record FindInFilesHit(string Path, int Line, int Column, string Text);
-
-public sealed class FindInFilesResult
-{
-    public List<FindInFilesHit> Hits { get; } = [];
-
-    public bool Truncated { get; set; }
-
-    public bool Canceled { get; set; }
-
-    public int FilesScanned { get; set; }
-}
-
 /// <summary>
 /// W11: folder search engine. Skips binary and oversized files, honours the file
 /// filter, stops at the result/time limit and cooperates with cancellation.
@@ -167,4 +143,28 @@ public static class FindInFiles
         return fileName.EndsWith(pattern, StringComparison.OrdinalIgnoreCase)
             || string.Equals(fileName, pattern, StringComparison.OrdinalIgnoreCase);
     }
+}
+
+public sealed record FindInFilesOptions(
+    string Root,
+    string Query,
+    bool CaseSensitive = false,
+    bool WholeWord = false,
+    bool Regex = false,
+    string? FilePattern = null,
+    int MaxResults = 500,
+    int MaxFileBytes = 2_000_000,
+    int MaxTimeMs = 5000);
+
+public sealed record FindInFilesHit(string Path, int Line, int Column, string Text);
+
+public sealed class FindInFilesResult
+{
+    public List<FindInFilesHit> Hits { get; } = [];
+
+    public bool Truncated { get; set; }
+
+    public bool Canceled { get; set; }
+
+    public int FilesScanned { get; set; }
 }

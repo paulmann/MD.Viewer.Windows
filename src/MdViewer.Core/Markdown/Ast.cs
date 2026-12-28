@@ -4,12 +4,6 @@
 
 namespace MdViewer.Core.Markdown;
 
-/// <summary>Root of the block-level Markdown AST.</summary>
-public closed class Block;
-
-/// <summary>Root of the inline-level Markdown AST.</summary>
-public closed class Inline;
-
 public enum AlertKind
 {
     None,
@@ -45,8 +39,13 @@ public enum InlineStyle
     Superscript,
 }
 
-// ------------------------------------------------------------------ inlines
+/// <summary>Root of the block-level Markdown AST.</summary>
+public closed class Block;
 
+/// <summary>Root of the inline-level Markdown AST.</summary>
+public closed class Inline;
+
+// ------------------------------------------------------------------ inlines
 public sealed class TextInline(string text) : Inline
 {
     public string Text { get; } = text;
@@ -113,7 +112,6 @@ public sealed class KbdInline(string text) : Inline
 }
 
 // ------------------------------------------------------------------- blocks
-
 public sealed class HeadingBlock : Block
 {
     public required int Level { get; init; }

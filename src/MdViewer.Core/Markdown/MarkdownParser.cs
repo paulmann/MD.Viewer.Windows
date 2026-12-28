@@ -2,6 +2,96 @@ using System.Text;
 
 namespace MdViewer.Core.Markdown;
 
+/// <summary>MD.Scribe v2 "universal pattern chain": <c>(A) --&gt; [label] --&gt; (B)</c>.</summary>
+public static class PatternChain
+{
+    private static readonly string[] Arrows = ["-->", "==>", "->", "=>", "→", "⟶", "<-", "<--"];
+
+    public static bool TryParse(string text, out ChainPart[]? parts)
+    {
+        parts = null;
+        if (text.Length is < 5 or > 240)
+        {
+            return false;
+        }
+
+        string candidate = text.Trim();
+        if (!Arrows.Any(a => candidate.Contains(a, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        var tokens = new List<string>();
+        var arrows = new List<string>();
+        int cursor = 0;
+
+        while (cursor < candidate.Length)
+        {
+            int nearest = -1;
+            string? matched = null;
+            foreach (string arrow in Arrows)
+            {
+                int idx = candidate.IndexOf(arrow, cursor, StringComparison.Ordinal);
+                if (idx < 0)
+                {
+                    continue;
+                }
+
+                if (nearest < 0 || idx < nearest || (idx == nearest && arrow.Length > matched!.Length))
+                {
+                    nearest = idx;
+                    matched = arrow;
+                }
+            }
+
+            if (nearest < 0 || matched is null)
+            {
+                break;
+            }
+
+            tokens.Add(candidate[cursor..nearest]);
+            arrows.Add(matched);
+            cursor = nearest + matched.Length;
+        }
+
+        tokens.Add(candidate[cursor..]);
+
+        if (arrows.Count < 1 || tokens.Count != arrows.Count + 1)
+        {
+            return false;
+        }
+
+        var result = new List<ChainPart>(tokens.Count + arrows.Count);
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            string token = tokens[i].Trim();
+            if (token.Length == 0 || token.Length > 60 || token.Contains('\n'))
+            {
+                return false;
+            }
+
+            bool isNode = (token.StartsWith('(') && token.EndsWith(')'))
+                || (token.StartsWith('[') && token.EndsWith(']'))
+                || (token.StartsWith('{') && token.EndsWith('}'));
+
+            string label = isNode ? token[1..^1].Trim() : token;
+            if (label.Length == 0)
+            {
+                return false;
+            }
+
+            result.Add(new ChainPart(label, isNode, false));
+            if (i < arrows.Count)
+            {
+                result.Add(new ChainPart(arrows[i], false, true));
+            }
+        }
+
+        parts = [.. result];
+        return true;
+    }
+}
+
 public sealed record HeadingInfo(int Level, string Text, string Id, string? Number, int BlockIndex, int Line);
 
 public sealed record MarkdownDiagnostic(string Message, int Line, string Severity = "info");
@@ -84,7 +174,7 @@ public sealed class MarkdownParser
                 continue;
             }
 
-            if (string.IsNullOrEmpty(heading.Id) || heading.ExplicitId is false && heading.Id.Length == 0)
+            if (string.IsNullOrEmpty(heading.Id) || (!heading.ExplicitId && heading.Id.Length == 0))
             {
                 heading.Id = slugger.Slug(heading.Text);
             }
@@ -142,7 +232,6 @@ public sealed class MarkdownParser
     }
 
     // ------------------------------------------------------------ pre-pass
-
     private static Dictionary<string, LinkReference> CollectLinkReferences(string[] lines, int start)
     {
         var map = new Dictionary<string, LinkReference>(StringComparer.Ordinal);
@@ -339,114 +428,6 @@ public sealed class MarkdownParser
         return i;
     }
 
-    // ---------------------------------------------------------- post-pass
-
-    private Block[] PostProcess(
-        Block[] blocks,
-        MarkdownOptions options,
-        FootnoteRegistry registry,
-        Dictionary<string, string> footnoteTexts,
-        List<MarkdownDiagnostic> diagnostics,
-        bool topLevel = false)
-    {
-        List<Block> output = [with(capacity: blocks.Length + 2)];
-
-        foreach (Block block in blocks)
-        {
-            switch (block)
-            {
-                case ParagraphBlock paragraph when paragraph.Inlines.Length == 1 && paragraph.Inlines[0] is ImageInline image:
-                    output.Add(new ImageBlock
-                    {
-                        Url = image.Url,
-                        Alt = image.Alt,
-                        Title = image.Title,
-                        Width = image.Width,
-                    });
-                    continue;
-
-                case ParagraphBlock paragraph when options.PatternChains
-                    && paragraph.Inlines.Length == 1
-                    && paragraph.Inlines[0] is CodeInline code
-                    && PatternChain.TryParse(code.Text, out ChainPart[]? parts):
-                    output.Add(new ChainBlock { Parts = parts! });
-                    continue;
-
-                case QuoteBlock quote:
-                    output.Add(new QuoteBlock { Children = PostProcess(quote.Children, options, registry, footnoteTexts, diagnostics) });
-                    continue;
-
-                case AlertBlock alert:
-                    output.Add(new AlertBlock
-                    {
-                        Kind = alert.Kind,
-                        Children = PostProcess(alert.Children, options, registry, footnoteTexts, diagnostics),
-                    });
-                    continue;
-
-                case DetailsBlock details:
-                    output.Add(new DetailsBlock
-                    {
-                        Summary = details.Summary,
-                        Children = PostProcess(details.Children, options, registry, footnoteTexts, diagnostics),
-                    });
-                    continue;
-
-                case ListBlock list:
-                {
-                    var items = new List<ListItem>(list.Items.Length);
-                    foreach (ListItem item in list.Items)
-                    {
-                        items.Add(new ListItem(item.Task, PostProcess(item.Children, options, registry, footnoteTexts, diagnostics), item.LineNumber));
-                    }
-
-                    output.Add(new ListBlock
-                    {
-                        Ordered = list.Ordered,
-                        Start = list.Start,
-                        Items = [.. items],
-                        Tight = list.Tight,
-                        LineNumber = list.LineNumber,
-                    });
-                    continue;
-                }
-
-                default:
-                    output.Add(block);
-                    continue;
-            }
-        }
-
-        if (topLevel && registry.Entries.Count > 0)
-        {
-            var notes = new List<FootnoteNote>(registry.Entries.Count);
-            var inlineParser = new InlineParser(options, new Dictionary<string, LinkReference>(), registry);
-            var blockParser = new BlockParser(options, inlineParser);
-            FootnoteEntry[] entries = [.. registry.Entries];
-
-            foreach (FootnoteEntry entry in entries)
-            {
-                string text = entry.Text ?? string.Empty;
-                if (entry.Text is null && footnoteTexts.TryGetValue(entry.Label, out string? defined))
-                {
-                    text = defined;
-                    registry.Define(entry.Label, defined, entry.Line);
-                }
-
-                SourceText source = SourceText.Parse(text);
-                Block[] children = text.Length == 0
-                    ? []
-                    : blockParser.Parse(source.Lines, 0, source.LineCount);
-
-                notes.Add(new FootnoteNote(entry.Index, entry.Label, children));
-            }
-
-            output.Add(new FootnoteSectionBlock { Notes = [.. notes] });
-        }
-
-        return [.. output];
-    }
-
     // --------------------------------------------------------------- glossary
 
     /// <summary>
@@ -502,8 +483,114 @@ public sealed class MarkdownParser
         return glossary;
     }
 
-    // ------------------------------------------------------------- metrics
+    // ---------------------------------------------------------- post-pass
+    private Block[] PostProcess(
+        Block[] blocks,
+        MarkdownOptions options,
+        FootnoteRegistry registry,
+        Dictionary<string, string> footnoteTexts,
+        List<MarkdownDiagnostic> diagnostics,
+        bool topLevel = false)
+    {
+        List<Block> output = [with(capacity: blocks.Length + 2)];
 
+        foreach (Block block in blocks)
+        {
+            switch (block)
+            {
+                case ParagraphBlock paragraph when paragraph.Inlines.Length == 1 && paragraph.Inlines[0] is ImageInline image:
+                    output.Add(new ImageBlock
+                    {
+                        Url = image.Url,
+                        Alt = image.Alt,
+                        Title = image.Title,
+                        Width = image.Width,
+                    });
+                    continue;
+
+                case ParagraphBlock paragraph when options.PatternChains
+                    && paragraph.Inlines.Length == 1
+                    && paragraph.Inlines[0] is CodeInline code
+                    && PatternChain.TryParse(code.Text, out ChainPart[]? parts):
+                    output.Add(new ChainBlock { Parts = parts! });
+                    continue;
+
+                case QuoteBlock quote:
+                    output.Add(new QuoteBlock { Children = PostProcess(quote.Children, options, registry, footnoteTexts, diagnostics) });
+                    continue;
+
+                case AlertBlock alert:
+                    output.Add(new AlertBlock
+                    {
+                        Kind = alert.Kind,
+                        Children = PostProcess(alert.Children, options, registry, footnoteTexts, diagnostics),
+                    });
+                    continue;
+
+                case DetailsBlock details:
+                    output.Add(new DetailsBlock
+                    {
+                        Summary = details.Summary,
+                        Children = PostProcess(details.Children, options, registry, footnoteTexts, diagnostics),
+                    });
+                    continue;
+
+                case ListBlock list:
+                    {
+                        var items = new List<ListItem>(list.Items.Length);
+                        foreach (ListItem item in list.Items)
+                        {
+                            items.Add(new ListItem(item.Task, PostProcess(item.Children, options, registry, footnoteTexts, diagnostics), item.LineNumber));
+                        }
+
+                        output.Add(new ListBlock
+                        {
+                            Ordered = list.Ordered,
+                            Start = list.Start,
+                            Items = [.. items],
+                            Tight = list.Tight,
+                            LineNumber = list.LineNumber,
+                        });
+                        continue;
+                    }
+
+                default:
+                    output.Add(block);
+                    continue;
+            }
+        }
+
+        if (topLevel && registry.Entries.Count > 0)
+        {
+            var notes = new List<FootnoteNote>(registry.Entries.Count);
+            var inlineParser = new InlineParser(options, new Dictionary<string, LinkReference>(), registry);
+            var blockParser = new BlockParser(options, inlineParser);
+            FootnoteEntry[] entries = [.. registry.Entries];
+
+            foreach (FootnoteEntry entry in entries)
+            {
+                string text = entry.Text ?? string.Empty;
+                if (entry.Text is null && footnoteTexts.TryGetValue(entry.Label, out string? defined))
+                {
+                    text = defined;
+                    registry.Define(entry.Label, defined, entry.Line);
+                }
+
+                SourceText source = SourceText.Parse(text);
+                Block[] children = text.Length == 0
+                    ? []
+                    : blockParser.Parse(source.Lines, 0, source.LineCount);
+
+                notes.Add(new FootnoteNote(entry.Index, entry.Label, children));
+            }
+
+            output.Add(new FootnoteSectionBlock { Notes = [.. notes] });
+        }
+
+        return [.. output];
+    }
+
+    // ------------------------------------------------------------- metrics
     private static string PlainText(Block[] blocks)
     {
         var sb = new StringBuilder();
@@ -608,95 +695,3 @@ public sealed class MarkdownParser
         return inWord ? count + 1 : count;
     }
 }
-
-/// <summary>MD.Scribe v2 "universal pattern chain": <c>(A) --&gt; [label] --&gt; (B)</c>.</summary>
-public static class PatternChain
-{
-    private static readonly string[] Arrows = ["-->", "==>", "->", "=>", "→", "⟶", "<-", "<--"];
-
-    public static bool TryParse(string text, out ChainPart[]? parts)
-    {
-        parts = null;
-        if (text.Length is < 5 or > 240)
-        {
-            return false;
-        }
-
-        string candidate = text.Trim();
-        if (!Arrows.Any(a => candidate.Contains(a, StringComparison.Ordinal)))
-        {
-            return false;
-        }
-
-        var tokens = new List<string>();
-        var arrows = new List<string>();
-        int cursor = 0;
-
-        while (cursor < candidate.Length)
-        {
-            int nearest = -1;
-            string? matched = null;
-            foreach (string arrow in Arrows)
-            {
-                int idx = candidate.IndexOf(arrow, cursor, StringComparison.Ordinal);
-                if (idx < 0)
-                {
-                    continue;
-                }
-
-                if (nearest < 0 || idx < nearest || idx == nearest && arrow.Length > matched!.Length)
-                {
-                    nearest = idx;
-                    matched = arrow;
-                }
-            }
-
-            if (nearest < 0 || matched is null)
-            {
-                break;
-            }
-
-            tokens.Add(candidate[cursor..nearest]);
-            arrows.Add(matched);
-            cursor = nearest + matched.Length;
-        }
-
-        tokens.Add(candidate[cursor..]);
-
-        if (arrows.Count < 1 || tokens.Count != arrows.Count + 1)
-        {
-            return false;
-        }
-
-        var result = new List<ChainPart>(tokens.Count + arrows.Count);
-        for (int i = 0; i < tokens.Count; i++)
-        {
-            string token = tokens[i].Trim();
-            if (token.Length == 0 || token.Length > 60 || token.Contains('\n'))
-            {
-                return false;
-            }
-
-            bool isNode = (token.StartsWith('(') && token.EndsWith(')'))
-                || (token.StartsWith('[') && token.EndsWith(']'))
-                || (token.StartsWith('{') && token.EndsWith('}'));
-
-            string label = isNode ? token[1..^1].Trim() : token;
-            if (label.Length == 0)
-            {
-                return false;
-            }
-
-            result.Add(new ChainPart(label, isNode, false));
-            if (i < arrows.Count)
-            {
-                result.Add(new ChainPart(arrows[i], false, true));
-            }
-        }
-
-        parts = [.. result];
-        return true;
-    }
-}
-
-

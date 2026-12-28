@@ -50,23 +50,6 @@ public static class Emoji
 
     private static readonly Dictionary<string, string> Map = BuildMap();
 
-    private static Dictionary<string, string> BuildMap()
-    {
-        var map = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (string entry in Table.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            int equals = entry.IndexOf('=');
-            if (equals <= 0)
-            {
-                continue;
-            }
-
-            map[entry[..equals]] = entry[(equals + 1)..];
-        }
-
-        return map;
-    }
-
     public static int Count => Map.Count;
 
     /// <summary>All emoji names (without colons), e.g. for editor completion.</summary>
@@ -109,5 +92,22 @@ public static class Emoji
 
         index = close + 1;
         return true;
+    }
+
+    private static Dictionary<string, string> BuildMap()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string entry in Table.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int equals = entry.IndexOf('=');
+            if (equals <= 0)
+            {
+                continue;
+            }
+
+            map[entry[..equals]] = entry[(equals + 1)..];
+        }
+
+        return map;
     }
 }

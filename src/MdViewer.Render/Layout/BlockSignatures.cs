@@ -18,7 +18,7 @@ public static class BlockSignatures
         TableBlock table => "t|" + string.Join('\u001f', table.Headers) + "|"
             + string.Join(',', table.Aligns) + "|"
             + string.Join('\u001e', table.Rows.Select(r => string.Join('\u001f', r))) + "|"
-            + (table.IsGlossary ? "g" : ""),
+            + (table.IsGlossary ? "g" : string.Empty),
         MathBlock math => "m|" + math.Tex,
         HtmlBlock html => "x|" + html.Html,
         ThematicBreakBlock => "hr",
@@ -54,7 +54,7 @@ public static class BlockSignatures
                     sb.Append(']');
                     break;
                 case LinkInline link:
-                    sb.Append('l').Append(link.Url).Append('|').Append(link.Title ?? string.Empty).Append(link.Missing ? "!" : "").Append('[');
+                    sb.Append('l').Append(link.Url).Append('|').Append(link.Title ?? string.Empty).Append(link.Missing ? "!" : string.Empty).Append('[');
                     AppendInlines(link.Children, sb);
                     sb.Append(']');
                     break;

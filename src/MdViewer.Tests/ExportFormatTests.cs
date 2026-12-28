@@ -44,7 +44,7 @@ public static class ExportFormatTests
                 if (xhtml.EndsWith("content.xhtml", StringComparison.Ordinal))
                 {
                     Harness.Contains(content, "data:image/png;base64,", "rendered formula/diagram images embedded");
-                    Harness.Contains(content, "<br />", "void tags self-closed") ;
+                    Harness.Contains(content, "<br />", "void tags self-closed");
                 }
             }
         });
@@ -77,7 +77,7 @@ public static class ExportFormatTests
             using var scaled = new MarkdownRenderer(MdViewer.Render.Theming.ThemeCatalog.Light, 2f);
             scaled.SetDocument(document);
             using System.Drawing.Bitmap two = scaled.RenderToBitmap(800f);
-            Harness.True(Math.Abs(two.Width - one.Width * 2) <= 2, $"width {two.Width} vs {one.Width * 2}");
+            Harness.True(Math.Abs(two.Width - (one.Width * 2)) <= 2, $"width {two.Width} vs {one.Width * 2}");
             Harness.True(two.Height > one.Height * 1.5, "height grows with scale");
         });
     }

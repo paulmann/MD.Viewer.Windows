@@ -3,8 +3,157 @@ using System.Text;
 
 namespace MdViewer.Core.Diagrams;
 
-// ------------------------------------------------------------------ models
+// ----------------------------------------------------------------- parsers
 
+/// <summary>erDiagram: entities with attributes and labelled relationships.</summary>
+public static class MermaidEr
+{
+    public static bool TryParse(string source, out ErDiagram? diagram, out string? error)
+    {
+        diagram = null;
+        error = null;
+        var result = new ErDiagram();
+        bool sawHeader = false;
+        ErEntity? current = null;
+
+        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!sawHeader)
+            {
+                if (!line.StartsWith("erDiagram", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "not an erDiagram";
+                    return false;
+                }
+
+                sawHeader = true;
+                continue;
+            }
+
+            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Title = MermaidDiagrams.Clean(line[6..]);
+                continue;
+            }
+
+            if (current is not null)
+            {
+                if (line == "}")
+                {
+                    current = null;
+                    continue;
+                }
+
+                ParseAttribute(line, current);
+                continue;
+            }
+
+            if (line.EndsWith('{'))
+            {
+                string name = line[..^1].Trim();
+                if (name.Length > 0)
+                {
+                    current = result.Entity(name);
+                }
+
+                continue;
+            }
+
+            int colon = line.IndexOf(':');
+            string left = colon >= 0 ? line[..colon].Trim() : line;
+            string label = colon >= 0 ? MermaidDiagrams.Clean(line[(colon + 1)..]) : string.Empty;
+
+            int connector = left.IndexOf("--", StringComparison.Ordinal);
+            int dotted = left.IndexOf("..", StringComparison.Ordinal);
+            if (connector < 0 || (dotted >= 0 && dotted < connector))
+            {
+                connector = dotted;
+            }
+
+            if (connector < 0)
+            {
+                continue;
+            }
+
+            string[] leftParts = left[..connector].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string[] rightParts = left[(connector + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (leftParts.Length == 0 || rightParts.Length == 0)
+            {
+                continue;
+            }
+
+            string from = leftParts[0];
+            string fromCard = leftParts.Length > 1 ? Cardinality(leftParts[^1]) : "1";
+            string to = rightParts[^1];
+            string toCard = rightParts.Length > 1 ? Cardinality(rightParts[0]) : "1";
+            result.Entity(from);
+            result.Entity(to);
+            result.Relations.Add(new ErRelation(from, to, fromCard, toCard, label));
+        }
+
+        if (!sawHeader || result.Entities.Count == 0)
+        {
+            error = sawHeader ? "no entities" : "not an erDiagram";
+            return false;
+        }
+
+        diagram = result;
+        return true;
+    }
+
+    internal static string Cardinality(string token)
+    {
+        bool many = token.Contains('{') || token.Contains('}');
+        bool zero = token.Contains('o');
+        if (many)
+        {
+            return zero ? "0..N" : "1..N";
+        }
+
+        return zero ? "0..1" : "1";
+    }
+
+    private static void ParseAttribute(string line, ErEntity entity)
+    {
+        string comment = string.Empty;
+        int quote = line.IndexOf('"');
+        if (quote >= 0)
+        {
+            int close = line.IndexOf('"', quote + 1);
+            comment = close > quote ? line[(quote + 1)..close] : line[(quote + 1)..];
+            line = line[..quote].Trim();
+        }
+
+        string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return;
+        }
+
+        string type = parts[0];
+        string name = parts.Length > 1 ? parts[1] : type;
+        string key = string.Empty;
+        for (int i = 2; i < parts.Length; i++)
+        {
+            string token = parts[i].Trim('"').ToUpperInvariant();
+            if (token is "PK" or "FK" or "UK" or "PK,FK")
+            {
+                key = token;
+                break;
+            }
+        }
+
+        entity.Attributes.Add(new ErAttribute(type, name, key, comment.Length > 0 ? comment : null));
+    }
+}
+
+// ------------------------------------------------------------------ models
 public sealed class ErDiagram : MermaidDiagram
 {
     public string? Title { get; set; }
@@ -174,156 +323,6 @@ public sealed class BlockItem(string id, string label, int span)
     public string Label { get; } = label;
 
     public int Span { get; } = Math.Clamp(span, 1, 12);
-}
-
-// ----------------------------------------------------------------- parsers
-
-/// <summary>erDiagram: entities with attributes and labelled relationships.</summary>
-public static class MermaidEr
-{
-    public static bool TryParse(string source, out ErDiagram? diagram, out string? error)
-    {
-        diagram = null;
-        error = null;
-        var result = new ErDiagram();
-        bool sawHeader = false;
-        ErEntity? current = null;
-
-        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
-        {
-            string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!sawHeader)
-            {
-                if (!line.StartsWith("erDiagram", StringComparison.OrdinalIgnoreCase))
-                {
-                    error = "not an erDiagram";
-                    return false;
-                }
-
-                sawHeader = true;
-                continue;
-            }
-
-            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
-            {
-                result.Title = MermaidDiagrams.Clean(line[6..]);
-                continue;
-            }
-
-            if (current is not null)
-            {
-                if (line == "}")
-                {
-                    current = null;
-                    continue;
-                }
-
-                ParseAttribute(line, current);
-                continue;
-            }
-
-            if (line.EndsWith('{'))
-            {
-                string name = line[..^1].Trim();
-                if (name.Length > 0)
-                {
-                    current = result.Entity(name);
-                }
-
-                continue;
-            }
-
-            int colon = line.IndexOf(':');
-            string left = colon >= 0 ? line[..colon].Trim() : line;
-            string label = colon >= 0 ? MermaidDiagrams.Clean(line[(colon + 1)..]) : string.Empty;
-
-            int connector = left.IndexOf("--", StringComparison.Ordinal);
-            int dotted = left.IndexOf("..", StringComparison.Ordinal);
-            if (connector < 0 || (dotted >= 0 && dotted < connector))
-            {
-                connector = dotted;
-            }
-
-            if (connector < 0)
-            {
-                continue;
-            }
-
-            string[] leftParts = left[..connector].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            string[] rightParts = left[(connector + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (leftParts.Length == 0 || rightParts.Length == 0)
-            {
-                continue;
-            }
-
-            string from = leftParts[0];
-            string fromCard = leftParts.Length > 1 ? Cardinality(leftParts[^1]) : "1";
-            string to = rightParts[^1];
-            string toCard = rightParts.Length > 1 ? Cardinality(rightParts[0]) : "1";
-            result.Entity(from);
-            result.Entity(to);
-            result.Relations.Add(new ErRelation(from, to, fromCard, toCard, label));
-        }
-
-        if (!sawHeader || result.Entities.Count == 0)
-        {
-            error = sawHeader ? "no entities" : "not an erDiagram";
-            return false;
-        }
-
-        diagram = result;
-        return true;
-    }
-
-    private static void ParseAttribute(string line, ErEntity entity)
-    {
-        string comment = string.Empty;
-        int quote = line.IndexOf('"');
-        if (quote >= 0)
-        {
-            int close = line.IndexOf('"', quote + 1);
-            comment = close > quote ? line[(quote + 1)..close] : line[(quote + 1)..];
-            line = line[..quote].Trim();
-        }
-
-        string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0)
-        {
-            return;
-        }
-
-        string type = parts[0];
-        string name = parts.Length > 1 ? parts[1] : type;
-        string key = string.Empty;
-        for (int i = 2; i < parts.Length; i++)
-        {
-            string token = parts[i].Trim('"').ToUpperInvariant();
-            if (token is "PK" or "FK" or "UK" or "PK,FK")
-            {
-                key = token;
-                break;
-            }
-        }
-
-        entity.Attributes.Add(new ErAttribute(type, name, key, comment.Length > 0 ? comment : null));
-    }
-
-    internal static string Cardinality(string token)
-    {
-        bool many = token.Contains('{') || token.Contains('}');
-        bool zero = token.Contains('o');
-        if (many)
-        {
-            return zero ? "0..N" : "1..N";
-        }
-
-        return zero ? "0..1" : "1";
-    }
 }
 
 /// <summary>gitGraph: branches, commits, merges and tags.</summary>

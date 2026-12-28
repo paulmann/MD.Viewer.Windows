@@ -8,12 +8,6 @@ namespace MdViewer.Tests;
 /// <summary>Safe HTML subset (kbd, mark, sub, sup, br, details) becomes native nodes.</summary>
 public static class SafeHtmlTests
 {
-    private static Inline[] Inlines(string markdown)
-    {
-        MarkdownDocument document = new MarkdownParser().Parse(markdown);
-        return document.Blocks.OfType<ParagraphBlock>().First().Inlines;
-    }
-
     public static void Run()
     {
         Harness.Suite("safe html subset");
@@ -88,5 +82,12 @@ public static class SafeHtmlTests
             MarkdownDocument document = new MarkdownParser().Parse("<div onclick=\"x\">danger</div>\n");
             Harness.True(document.Blocks.OfType<HtmlBlock>().Any(), "raw html stays a source card");
         });
+    }
+
+
+    private static Inline[] Inlines(string markdown)
+    {
+        MarkdownDocument document = new MarkdownParser().Parse(markdown);
+        return document.Blocks.OfType<ParagraphBlock>().First().Inlines;
     }
 }

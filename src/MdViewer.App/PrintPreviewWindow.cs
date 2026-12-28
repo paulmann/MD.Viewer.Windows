@@ -25,53 +25,8 @@ namespace MdViewer.App;
 /// </summary>
 public sealed class PrintPreviewWindow : Form
 {
-    private enum ZoomMode
-    {
-        FitPage,
-        FitWidth,
-    }
-
-    private enum RowKind
-    {
-        Section,
-        Choice,
-        Button,
-        Check,
-        Radio,
-        Range,
-        Number,
-    }
-
-    private sealed class Row
-    {
-        public required RowKind Kind { get; init; }
-        public required string Id { get; init; }
-        public string Label { get; set; } = string.Empty;
-        public string Value { get; set; } = string.Empty;
-        public bool Checked { get; set; }
-        public bool Enabled { get; set; } = true;
-        public float Height { get; set; }
-        public RectangleF Bounds { get; set; }
-        public RectangleF Field { get; set; }
-        public string[] Options { get; set; } = [];
-        public int Selected { get; set; }
-    }
-
-    private readonly record struct PreviewFrame(RectangleF Paper, float Scale, float MaxScroll);
-
-    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool OpenPrinter(string printerName, out IntPtr handle, IntPtr defaults);
-
-    [DllImport("winspool.drv", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ClosePrinter(IntPtr handle);
-
-    [DllImport("winspool.drv", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PrinterProperties(IntPtr window, IntPtr handle);
-
     private readonly MarkdownDocument _document;
+
     private readonly Theme _theme;
     private readonly FontBook _fonts;
     private readonly bool _allowRemoteImages;
@@ -83,8 +38,8 @@ public sealed class PrintPreviewWindow : Form
     private readonly List<PaperSource> _paperSources = [];
     private readonly List<PrinterResolution> _resolutions = [];
     private List<Row> _rows = [];
-
     private PrintPageGeometry _geometry = PrintPageGeometry.Fallback;
+
     private int _pageIndex;
     private int _pageCount;
     private int _selectedPrinterIndex = -1;
@@ -113,12 +68,12 @@ public sealed class PrintPreviewWindow : Form
     private int _choiceScroll;
     private float _sidebarScroll;
     private float _maxSidebarScroll;
-
     private Bitmap? _pageBitmap;
+
     private int _bitmapPage = -1;
     private Size _bitmapSize;
-
     private RectangleF _sidebarRect;
+
     private RectangleF _sidebarContentRect;
     private RectangleF _sidebarBottomRect;
     private RectangleF _previewRect;
@@ -134,7 +89,6 @@ public sealed class PrintPreviewWindow : Form
     private RectangleF _pageLabelRect;
     private RectangleF _fitPageRect;
     private RectangleF _fitWidthRect;
-
     public PrintPreviewWindow(string? title, MarkdownDocument document, Theme theme, bool allowRemoteImages = false)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -167,6 +121,24 @@ public sealed class PrintPreviewWindow : Form
         UpdateGeometry(resetPage: true);
     }
 
+
+    private enum ZoomMode
+    {
+        FitPage,
+        FitWidth,
+    }
+
+    private enum RowKind
+    {
+        Section,
+        Choice,
+        Button,
+        Check,
+        Radio,
+        Range,
+        Number,
+    }
+
     /// <summary>True once a print job was sent successfully.</summary>
     public bool Printed { get; private set; }
 
@@ -194,7 +166,11 @@ public sealed class PrintPreviewWindow : Form
     /// <summary>True when the page is fitted to the pane width and can be scrolled vertically.</summary>
     public bool FitWidthMode
     {
-        get => _zoomMode == ZoomMode.FitWidth;
+        get
+        {
+            return _zoomMode == ZoomMode.FitWidth;
+        }
+
         set
         {
             ZoomMode mode = value ? ZoomMode.FitWidth : ZoomMode.FitPage;
@@ -212,7 +188,11 @@ public sealed class PrintPreviewWindow : Form
     /// <summary>True when printing is limited to a page range instead of the whole document.</summary>
     public bool RangeMode
     {
-        get => _rangeSome;
+        get
+        {
+            return _rangeSome;
+        }
+
         set
         {
             _rangeSome = value;
@@ -245,7 +225,11 @@ public sealed class PrintPreviewWindow : Form
     /// <summary>Whether copies are collated.</summary>
     public bool Collate
     {
-        get => _collate;
+        get
+        {
+            return _collate;
+        }
+
         set
         {
             _collate = value;
@@ -259,6 +243,14 @@ public sealed class PrintPreviewWindow : Form
 
     /// <summary>Path used by print-to-file.</summary>
     public string PrintFilePath => _printFilePath;
+
+    private float Dpi => DeviceDpi / 96f;
+
+    private Palette Colors => _theme.Colors;
+
+    private float SidebarWidth => MathF.Min(S(340f), MathF.Max(S(280f), ClientSize.Width * 0.32f));
+
+    private float SidebarMargin => S(18f);
 
     /// <summary>Test hook: switches the orientation as the dialog's choice row does.</summary>
     public void SetLandscape(bool landscape)
@@ -373,6 +365,48 @@ public sealed class PrintPreviewWindow : Form
         return true;
     }
 
+    /// <summary>Test hook: applies a printer the way Page setup does after OK.</summary>
+    public bool AdoptPrinter(string printerName)
+    {
+        if (string.IsNullOrWhiteSpace(printerName))
+        {
+            return false;
+        }
+
+        try
+        {
+            // The PrinterName setter stores the string without validating it, so a
+            // phantom name would pollute the list and still look adopted.
+            bool installed = false;
+            foreach (string name in PrinterSettings.InstalledPrinters)
+            {
+                if (string.Equals(name, printerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    installed = true;
+                    break;
+                }
+            }
+
+            if (!installed)
+            {
+                return false;
+            }
+
+            _printDocument.PrinterSettings.PrinterName = printerName;
+
+            // DefaultPageSettings caches a PageSettings copy and does not follow a
+            // PrinterName change; reset it so the preview matches the adopted device.
+            _printDocument.DefaultPageSettings = new PageSettings(_printDocument.PrinterSettings);
+        }
+        catch (Exception ex) when (IsPrinterFailure(ex))
+        {
+            return false;
+        }
+
+        ApplyPageSetupChanges();
+        return string.Equals(SelectedPrinter, printerName, StringComparison.OrdinalIgnoreCase);
+    }
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
@@ -413,11 +447,383 @@ public sealed class PrintPreviewWindow : Form
         }
     }
 
-    private float Dpi => DeviceDpi / 96f;
+    // ------------------------------------------------------------------ painting
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        LayoutChrome();
 
-    private float S(float value) => value * _theme.Scale * Dpi;
+        g.Clear(Colors.Canvas);
+        DrawPreview(g);
+        DrawToolbar(g);
+        DrawSidebar(g);
+        DrawSidebarBottom(g);
+        DrawChoiceList(g);
+    }
 
-    private Palette Colors => _theme.Colors;
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        LayoutChrome();
+        if (_openChoice.Length > 0)
+        {
+            int option = ChoiceOptionAt(e.Location);
+            Row? openRow = OpenChoiceRow();
+            bool overField = openRow is not null && (openRow.Field.Contains(e.Location) || openRow.Bounds.Contains(e.Location));
+            int hover = option >= 0 ? option : -1;
+            if (hover != _choiceHover)
+            {
+                _choiceHover = hover;
+                Invalidate();
+            }
+
+            Cursor = option >= 0 || overField ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+            return;
+        }
+
+        string hit = HitAt(e.Location);
+        if (hit != _hover)
+        {
+            _hover = hit;
+            Cursor = hit.Length == 0
+                ? Cursors.Default
+                : hit is "from" or "to" or "copies" ? Cursors.IBeam : Cursors.Hand;
+            Invalidate();
+        }
+
+        base.OnMouseMove(e);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        bool changed = false;
+        if (_hover.Length > 0)
+        {
+            _hover = string.Empty;
+            changed = true;
+        }
+
+        if (_openChoice.Length > 0 && _choiceHover >= 0)
+        {
+            _choiceHover = -1;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            Invalidate();
+        }
+
+        base.OnMouseLeave(e);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        LayoutChrome();
+        if (e.Button != MouseButtons.Left)
+        {
+            base.OnMouseDown(e);
+            return;
+        }
+
+        if (_openChoice.Length > 0)
+        {
+            int option = ChoiceOptionAt(e.Location);
+            if (option >= 0)
+            {
+                ChooseChoiceOption(option);
+            }
+            else
+            {
+                CloseChoice();
+            }
+
+            base.OnMouseDown(e);
+            return;
+        }
+
+        string hit = HitAt(e.Location);
+        if (hit is not "from" and not "to" and not "copies")
+        {
+            _focusField = string.Empty;
+        }
+
+        switch (hit)
+        {
+            case "print":
+                PrintNow();
+                break;
+            case "close":
+                Close();
+                break;
+            case "prev":
+                PreviousPage();
+                break;
+            case "next":
+                NextPage();
+                break;
+            case "fitpage":
+                FitWidthMode = false;
+                break;
+            case "fitwidth":
+                FitWidthMode = true;
+                break;
+            case "pagesetup":
+                ShowPageSetup();
+                break;
+            case "printerprops":
+                ShowPrinterProperties();
+                break;
+            case "addprinter":
+                OpenPrinterSettings();
+                break;
+            case "filepath":
+                BrowseOutputFile();
+                break;
+            case "collate":
+                _collate = !_collate;
+                ApplyCollate();
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "printtofile":
+                SetPrintToFile(!_printToFile);
+                break;
+            case "all":
+                _rangeSome = false;
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "range":
+                _rangeSome = true;
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "from":
+                _rangeSome = true;
+                _focusField = "from";
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "to":
+                _rangeSome = true;
+                _focusField = "to";
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "copies":
+                _focusField = "copies";
+                _error = string.Empty;
+                Invalidate();
+                break;
+            case "printer":
+            case "orientation":
+            case "paper":
+            case "color":
+            case "duplex":
+            case "source":
+            case "resolution":
+                OpenChoice(hit);
+                break;
+            default:
+                ClearFocus();
+                break;
+        }
+
+        base.OnMouseDown(e);
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        LayoutChrome();
+        if (_openChoice.Length > 0)
+        {
+            Row? row = OpenChoiceRow();
+            if (row is not null && row.Options.Length > 0)
+            {
+                ChoiceListBounds(row, out int rows);
+                int maxScroll = Math.Max(0, row.Options.Length - rows);
+                if (maxScroll > 0)
+                {
+                    int next = Math.Clamp(_choiceScroll + (e.Delta > 0 ? -1 : 1), 0, maxScroll);
+                    if (next != _choiceScroll)
+                    {
+                        _choiceScroll = next;
+                        _choiceHover = Math.Clamp(
+                            _choiceHover < 0 ? Math.Max(0, row.Selected) : _choiceHover,
+                            _choiceScroll,
+                            _choiceScroll + rows - 1);
+                        Invalidate();
+                    }
+                }
+            }
+
+            return;
+        }
+
+        if (e.X < SidebarWidth)
+        {
+            ScrollSidebar(-e.Delta * Dpi * 0.5f);
+            return;
+        }
+
+        if (_zoomMode == ZoomMode.FitWidth && _viewport.Contains(e.Location))
+        {
+            ScrollBy(-e.Delta * Dpi * 0.5f);
+            return;
+        }
+
+        base.OnMouseWheel(e);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        LayoutChrome();
+        if (_openChoice.Length > 0)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Escape:
+                    CloseChoice();
+                    e.Handled = true;
+                    return;
+                case Keys.Up:
+                    MoveChoiceHover(-1);
+                    e.Handled = true;
+                    return;
+                case Keys.Down:
+                    MoveChoiceHover(1);
+                    e.Handled = true;
+                    return;
+                case Keys.Enter:
+                    if (_choiceHover >= 0)
+                    {
+                        ChooseChoiceOption(_choiceHover);
+                    }
+
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+            }
+        }
+
+        if (e.KeyCode == Keys.Escape)
+        {
+            DialogResult = DialogResult.Cancel;
+            Close();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Control && e.KeyCode == Keys.P)
+        {
+            PrintNow();
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            return;
+        }
+
+        if (_focusField.Length > 0)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Left:
+                case Keys.Right:
+                case Keys.Home:
+                case Keys.End:
+                case Keys.PageUp:
+                case Keys.PageDown:
+                    e.Handled = true;
+                    return;
+                case Keys.Back:
+                    RemoveDigit();
+                    e.Handled = true;
+                    return;
+                case Keys.Up:
+                    StepField(1);
+                    e.Handled = true;
+                    return;
+                case Keys.Down:
+                    StepField(-1);
+                    e.Handled = true;
+                    return;
+                case Keys.Tab:
+                    CycleField(e.Shift ? -1 : 1);
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+                case Keys.Enter:
+                    _focusField = string.Empty;
+                    Invalidate();
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    return;
+            }
+        }
+
+        switch (e.KeyCode)
+        {
+            case Keys.Left:
+            case Keys.PageUp:
+                PreviousPage();
+                e.Handled = true;
+                return;
+            case Keys.Right:
+            case Keys.PageDown:
+                NextPage();
+                e.Handled = true;
+                return;
+            case Keys.Home:
+                GoToPage(1);
+                e.Handled = true;
+                return;
+            case Keys.End:
+                GoToPage(_pageCount);
+                e.Handled = true;
+                return;
+            case Keys.Enter:
+                PrintNow();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                return;
+            case Keys.Up when _zoomMode == ZoomMode.FitWidth:
+                ScrollBy(-S(48f));
+                e.Handled = true;
+                return;
+            case Keys.Down when _zoomMode == ZoomMode.FitWidth:
+                ScrollBy(S(48f));
+                e.Handled = true;
+                return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        if (_openChoice.Length == 0 && _focusField.Length > 0 && char.IsDigit(e.KeyChar))
+        {
+            AppendDigit(e.KeyChar);
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyPress(e);
+    }
+
+    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenPrinter(string printerName, out nint handle, nint defaults);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ClosePrinter(nint handle);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PrinterProperties(nint window, nint handle);
 
     // A driver can fail in more ways than InvalidPrinterException/Win32Exception: a
     // transient zero resolution surfaces as DivideByZeroException, and some drivers
@@ -430,14 +836,32 @@ public sealed class PrintPreviewWindow : Form
             or InvalidOperationException
             or NotSupportedException;
 
+    // ------------------------------------------------------------------ rows & layout
+    private static string ResolutionLabel(PrinterResolution resolution)
+    {
+        if (resolution.X > 0 && resolution.Y > 0)
+        {
+            return $"{resolution.X} × {resolution.Y} dpi";
+        }
+
+        return resolution.Kind switch
+        {
+            PrinterResolutionKind.High => L.T("print.qualityHigh"),
+            PrinterResolutionKind.Medium => L.T("print.qualityMedium"),
+            PrinterResolutionKind.Low => L.T("print.qualityLow"),
+            PrinterResolutionKind.Draft => L.T("print.qualityDraft"),
+            _ => L.T("print.qualityDefault"),
+        };
+    }
+
+    private static string SourceLabel(PaperSource source) =>
+        string.IsNullOrWhiteSpace(source.SourceName) ? source.Kind.ToString() : source.SourceName;
+
+    private float S(float value) => value * _theme.Scale * Dpi;
+
     private Font Ui(float size, FontStyle style = FontStyle.Regular) => _fonts.UiFont(size * _theme.Scale, style);
 
-    private float SidebarWidth => MathF.Min(S(340f), MathF.Max(S(280f), ClientSize.Width * 0.32f));
-
-    private float SidebarMargin => S(18f);
-
     // ------------------------------------------------------------------ printer
-
     private string SelectedPrinterName() =>
         _selectedPrinterIndex >= 0 && _selectedPrinterIndex < _printers.Count
             ? _printers[_selectedPrinterIndex]
@@ -799,7 +1223,6 @@ public sealed class PrintPreviewWindow : Form
     }
 
     // ------------------------------------------------------------------ actions
-
     private void SetError(string message)
     {
         _error = message;
@@ -1138,47 +1561,6 @@ public sealed class PrintPreviewWindow : Form
         RefreshPrinterCapabilities(resetPageSettings: false);
     }
 
-    /// <summary>Test hook: applies a printer the way Page setup does after OK.</summary>
-    public bool AdoptPrinter(string printerName)
-    {
-        if (string.IsNullOrWhiteSpace(printerName))
-        {
-            return false;
-        }
-
-        try
-        {
-            // The PrinterName setter stores the string without validating it, so a
-            // phantom name would pollute the list and still look adopted.
-            bool installed = false;
-            foreach (string name in PrinterSettings.InstalledPrinters)
-            {
-                if (string.Equals(name, printerName, StringComparison.OrdinalIgnoreCase))
-                {
-                    installed = true;
-                    break;
-                }
-            }
-
-            if (!installed)
-            {
-                return false;
-            }
-
-            _printDocument.PrinterSettings.PrinterName = printerName;
-            // DefaultPageSettings caches a PageSettings copy and does not follow a
-            // PrinterName change; reset it so the preview matches the adopted device.
-            _printDocument.DefaultPageSettings = new PageSettings(_printDocument.PrinterSettings);
-        }
-        catch (Exception ex) when (IsPrinterFailure(ex))
-        {
-            return false;
-        }
-
-        ApplyPageSetupChanges();
-        return string.Equals(SelectedPrinter, printerName, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void ShowPrinterProperties()
     {
         if (_selectedPrinterIndex < 0 || _selectedPrinterIndex >= _printers.Count)
@@ -1190,7 +1572,7 @@ public sealed class PrintPreviewWindow : Form
         string name = _printers[_selectedPrinterIndex];
         try
         {
-            if (!OpenPrinter(name, out IntPtr handle, IntPtr.Zero))
+            if (!OpenPrinter(name, out nint handle, nint.Zero))
             {
                 SetError(L.T("print.propertiesFailed"));
                 return;
@@ -1427,7 +1809,6 @@ public sealed class PrintPreviewWindow : Form
     }
 
     // ------------------------------------------------------------------ choices
-
     private Row? OpenChoiceRow() =>
         _openChoice.Length == 0 ? null : _rows.FirstOrDefault(row => row.Kind == RowKind.Choice && row.Id == _openChoice);
 
@@ -1512,10 +1893,10 @@ public sealed class PrintPreviewWindow : Form
         RectangleF anchor = row.Field.Height > 0f ? row.Field : row.Bounds;
         float spaceBelow = ClientSize.Height - anchor.Bottom - S(10f);
         float spaceAbove = anchor.Top - S(10f);
-        bool above = spaceBelow < rowH * Math.Min(count, 2) + S(6f) && spaceAbove > spaceBelow;
+        bool above = spaceBelow < (rowH * Math.Min(count, 2)) + S(6f) && spaceAbove > spaceBelow;
         float available = Math.Max(S(30f), above ? spaceAbove : spaceBelow);
         visibleRows = Math.Max(1, Math.Min(count, (int)((available - S(6f)) / rowH)));
-        float height = visibleRows * rowH + S(6f);
+        float height = (visibleRows * rowH) + S(6f);
         float top = above ? anchor.Top - S(4f) - height : anchor.Bottom + S(4f);
         return new RectangleF(anchor.Left, top, anchor.Width, height);
     }
@@ -1565,28 +1946,6 @@ public sealed class PrintPreviewWindow : Form
         int index = _choiceScroll + local;
         return index >= 0 && index < row.Options.Length ? index : -1;
     }
-
-    // ------------------------------------------------------------------ rows & layout
-
-    private static string ResolutionLabel(PrinterResolution resolution)
-    {
-        if (resolution.X > 0 && resolution.Y > 0)
-        {
-            return $"{resolution.X} × {resolution.Y} dpi";
-        }
-
-        return resolution.Kind switch
-        {
-            PrinterResolutionKind.High => L.T("print.qualityHigh"),
-            PrinterResolutionKind.Medium => L.T("print.qualityMedium"),
-            PrinterResolutionKind.Low => L.T("print.qualityLow"),
-            PrinterResolutionKind.Draft => L.T("print.qualityDraft"),
-            _ => L.T("print.qualityDefault"),
-        };
-    }
-
-    private static string SourceLabel(PaperSource source) =>
-        string.IsNullOrWhiteSpace(source.SourceName) ? source.Kind.ToString() : source.SourceName;
 
     private List<Row> BuildRows()
     {
@@ -1748,35 +2107,35 @@ public sealed class PrintPreviewWindow : Form
                     row.Field = new RectangleF(row.Bounds.Left, row.Bounds.Top + S(16f), row.Bounds.Width, row.Bounds.Height - S(18f));
                     break;
                 case RowKind.Range:
-                {
-                    float numH = S(28f);
-                    float numW = S(46f);
-                    float numY = row.Bounds.Top + (row.Bounds.Height - numH) / 2f;
-                    var toRect = new RectangleF(row.Bounds.Right - numW, numY, numW, numH);
-                    var fromRect = new RectangleF(toRect.Left - S(22f) - numW, numY, numW, numH);
-                    _fromRect = fromRect;
-                    _toRect = toRect;
-                    row.Field = new RectangleF(row.Bounds.Left, row.Bounds.Top, row.Bounds.Width, row.Bounds.Height);
-                    break;
-                }
-
-                case RowKind.Number:
-                {
-                    float fieldW = S(72f);
-                    float fieldH = S(28f);
-                    var field = new RectangleF(
-                        row.Bounds.Right - fieldW,
-                        row.Bounds.Top + (row.Bounds.Height - fieldH) / 2f,
-                        fieldW,
-                        fieldH);
-                    row.Field = field;
-                    if (row.Id == "copies")
                     {
-                        _copiesRect = field;
+                        float numH = S(28f);
+                        float numW = S(46f);
+                        float numY = row.Bounds.Top + ((row.Bounds.Height - numH) / 2f);
+                        var toRect = new RectangleF(row.Bounds.Right - numW, numY, numW, numH);
+                        var fromRect = new RectangleF(toRect.Left - S(22f) - numW, numY, numW, numH);
+                        _fromRect = fromRect;
+                        _toRect = toRect;
+                        row.Field = new RectangleF(row.Bounds.Left, row.Bounds.Top, row.Bounds.Width, row.Bounds.Height);
+                        break;
                     }
 
-                    break;
-                }
+                case RowKind.Number:
+                    {
+                        float fieldW = S(72f);
+                        float fieldH = S(28f);
+                        var field = new RectangleF(
+                            row.Bounds.Right - fieldW,
+                            row.Bounds.Top + ((row.Bounds.Height - fieldH) / 2f),
+                            fieldW,
+                            fieldH);
+                        row.Field = field;
+                        if (row.Id == "copies")
+                        {
+                            _copiesRect = field;
+                        }
+
+                        break;
+                    }
 
                 default:
                     row.Field = row.Bounds;
@@ -1814,7 +2173,7 @@ public sealed class PrintPreviewWindow : Form
         // Sidebar footer: hint/error above the primary actions.
         float buttonsH = S(34f);
         float bottomY = ClientSize.Height - margin - buttonsH;
-        float inner = sidebarW - margin * 2f;
+        float inner = sidebarW - (margin * 2f);
         float half = (inner - S(8f)) / 2f;
         _printRect = new RectangleF(margin, bottomY, half, buttonsH);
         _closeRect = new RectangleF(margin + half + S(8f), bottomY, half, buttonsH);
@@ -1823,8 +2182,8 @@ public sealed class PrintPreviewWindow : Form
     private PreviewFrame ComputeFrame()
     {
         float pad = S(24f);
-        float availW = Math.Max(S(80f), _viewport.Width - pad * 2f);
-        float availH = Math.Max(S(60f), _viewport.Height - pad * 2f);
+        float availW = Math.Max(S(80f), _viewport.Width - (pad * 2f));
+        float availH = Math.Max(S(60f), _viewport.Height - (pad * 2f));
         float pageW = Math.Max(1f, _geometry.PageBounds.Width);
         float pageH = Math.Max(1f, _geometry.PageBounds.Height);
         float fitWidth = availW / pageW;
@@ -1835,28 +2194,11 @@ public sealed class PrintPreviewWindow : Form
         float paperH = pageH * scale;
         float maxScroll = _zoomMode == ZoomMode.FitWidth ? MathF.Max(0f, paperH - availH) : 0f;
         _scrollY = Math.Clamp(_scrollY, 0f, maxScroll);
-        float left = _viewport.Left + (_viewport.Width - paperW) / 2f;
+        float left = _viewport.Left + ((_viewport.Width - paperW) / 2f);
         float top = _zoomMode == ZoomMode.FitPage
-            ? _viewport.Top + (_viewport.Height - paperH) / 2f
+            ? _viewport.Top + ((_viewport.Height - paperH) / 2f)
             : _viewport.Top + pad - _scrollY;
         return new PreviewFrame(new RectangleF(left, top, paperW, paperH), scale, maxScroll);
-    }
-
-    // ------------------------------------------------------------------ painting
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        LayoutChrome();
-
-        g.Clear(Colors.Canvas);
-        DrawPreview(g);
-        DrawToolbar(g);
-        DrawSidebar(g);
-        DrawSidebarBottom(g);
-        DrawChoiceList(g);
     }
 
     private void DrawToolbar(Graphics g)
@@ -1881,10 +2223,10 @@ public sealed class PrintPreviewWindow : Form
             _pageCount <= 0 ? 0 : _pageIndex + 1,
             _pageCount);
         float pageTextW = _fonts.Measure(pageText, navFont);
-        float pageTextY = _pageLabelRect.Top + (_pageLabelRect.Height - _fonts.Metrics(navFont).LineSpacing) / 2f;
+        float pageTextY = _pageLabelRect.Top + ((_pageLabelRect.Height - _fonts.Metrics(navFont).LineSpacing) / 2f);
         using (var pageBrush = new SolidBrush(Colors.Text))
         {
-            g.DrawString(pageText, navFont, pageBrush, _pageLabelRect.Left + (_pageLabelRect.Width - pageTextW) / 2f, pageTextY);
+            g.DrawString(pageText, navFont, pageBrush, _pageLabelRect.Left + ((_pageLabelRect.Width - pageTextW) / 2f), pageTextY);
         }
 
         DrawButton(g, _fitPageRect, "fitpage", L.T("print.fitPage"), primary: false, active: _zoomMode == ZoomMode.FitPage);
@@ -1947,7 +2289,7 @@ public sealed class PrintPreviewWindow : Form
         float thumbH = MathF.Max(S(28f), trackH * MathF.Min(1f, visible / MathF.Max(1f, frame.Paper.Height)));
         float travel = MathF.Max(1f, trackH - thumbH);
         float ratio = frame.MaxScroll <= 0.001f ? 0f : _scrollY / frame.MaxScroll;
-        float thumbTop = trackTop + travel * Math.Clamp(ratio, 0f, 1f);
+        float thumbTop = trackTop + (travel * Math.Clamp(ratio, 0f, 1f));
         using GraphicsPath thumbPath = PaintContext.RoundedPath(new RectangleF(trackLeft, thumbTop, trackW, thumbH), trackW / 2f);
         using var thumbBrush = new SolidBrush(Colors.ScrollThumb);
         g.FillPath(thumbBrush, thumbPath);
@@ -2034,7 +2376,7 @@ public sealed class PrintPreviewWindow : Form
                 break;
             }
 
-            var item = new RectangleF(list.Left + S(3f), list.Top + S(3f) + local * rowH, list.Width - S(6f), rowH);
+            var item = new RectangleF(list.Left + S(3f), list.Top + S(3f) + (local * rowH), list.Width - S(6f), rowH);
             bool selected = index == row.Selected;
             bool hovered = index == _choiceHover;
             if (selected || hovered)
@@ -2045,7 +2387,7 @@ public sealed class PrintPreviewWindow : Form
             }
 
             string label = FitText(row.Options[index], font, item.Width - S(32f));
-            float y = item.Top + (item.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+            float y = item.Top + ((item.Height - _fonts.Metrics(font).LineSpacing) / 2f);
             using (var textBrush = new SolidBrush(selected ? Colors.Accent : Colors.Text))
             {
                 g.DrawString(label, font, textBrush, item.Left + S(10f), y);
@@ -2059,8 +2401,9 @@ public sealed class PrintPreviewWindow : Form
                     EndCap = LineCap.Round,
                 };
                 float tx = item.Right - S(18f);
-                float ty = item.Top + item.Height / 2f;
-                g.DrawLines(tick,
+                float ty = item.Top + (item.Height / 2f);
+                g.DrawLines(
+                    tick,
                 [
                     new PointF(tx, ty),
                     new PointF(tx + S(4f), ty + S(4.5f)),
@@ -2078,7 +2421,7 @@ public sealed class PrintPreviewWindow : Form
             int maxScroll = row.Options.Length - rows;
             float ratio = maxScroll <= 0 ? 0f : (float)_choiceScroll / maxScroll;
             using var thumb = new SolidBrush(Colors.ScrollThumb);
-            g.FillRectangle(thumb, list.Right - S(7f), trackTop + travel * ratio, S(3f), thumbH);
+            g.FillRectangle(thumb, list.Right - S(7f), trackTop + (travel * ratio), S(3f), thumbH);
         }
     }
 
@@ -2153,7 +2496,7 @@ public sealed class PrintPreviewWindow : Form
         float ratio = _maxSidebarScroll <= 0.001f ? 0f : _sidebarScroll / _maxSidebarScroll;
         float thumbH = MathF.Max(S(24f), trackH * Math.Clamp(_sidebarContentRect.Height / MathF.Max(1f, total), 0.08f, 1f));
         float travel = MathF.Max(1f, trackH - thumbH);
-        float thumbTop = trackTop + travel * Math.Clamp(ratio, 0f, 1f);
+        float thumbTop = trackTop + (travel * Math.Clamp(ratio, 0f, 1f));
         using GraphicsPath thumbPath = PaintContext.RoundedPath(new RectangleF(trackLeft, thumbTop, trackW, thumbH), trackW / 2f);
         using var thumbBrush = new SolidBrush(Colors.ScrollThumb);
         g.FillPath(thumbBrush, thumbPath);
@@ -2179,7 +2522,7 @@ public sealed class PrintPreviewWindow : Form
         Color color = _error.Length > 0 ? Colors.CautionBar : Colors.TextFaint;
         float lineH = _fonts.Metrics(hintFont).LineSpacing;
         int maxLines = Math.Max(1, (int)((hintBottom - hintTop) / lineH));
-        List<string> lines = WrapText(message, hintFont, _sidebarRect.Width - margin * 2f, maxLines);
+        List<string> lines = WrapText(message, hintFont, _sidebarRect.Width - (margin * 2f), maxLines);
         using (var brush = new SolidBrush(color))
         {
             float y = hintTop;
@@ -2227,7 +2570,7 @@ public sealed class PrintPreviewWindow : Form
             : row.Value;
         Font font = Ui(11.6f);
         string shown = FitText(value, font, field.Width - S(36f));
-        float y = field.Top + (field.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float y = field.Top + ((field.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using (var textBrush = new SolidBrush(row.Enabled ? Colors.Text : Colors.TextFaint))
         {
             g.DrawString(shown, font, textBrush, field.Left + S(10f), y);
@@ -2236,14 +2579,15 @@ public sealed class PrintPreviewWindow : Form
         if (row.Enabled)
         {
             float cx = field.Right - S(18f);
-            float cy = field.Top + field.Height / 2f;
+            float cy = field.Top + (field.Height / 2f);
             using var chevron = new Pen(open ? Colors.Accent : Colors.TextMuted, MathF.Max(1.2f, S(1.6f)))
             {
                 StartCap = LineCap.Round,
                 EndCap = LineCap.Round,
                 LineJoin = LineJoin.Round,
             };
-            g.DrawLines(chevron,
+            g.DrawLines(
+                chevron,
             [
                 new PointF(cx - S(4.5f), cy - S(2.2f)),
                 new PointF(cx, cy + S(2.5f)),
@@ -2259,7 +2603,7 @@ public sealed class PrintPreviewWindow : Form
         DrawMarker(g, marker, row.Checked, radio, hovered);
         Font font = Ui(11.2f);
         using var brush = new SolidBrush(row.Enabled ? Colors.Text : Colors.TextFaint);
-        float y = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float y = row.Bounds.Top + ((row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         string label = FitText(row.Label, font, row.Bounds.Right - (marker.Right + S(8f)));
         g.DrawString(label, font, brush, marker.Right + S(8f), y);
     }
@@ -2273,7 +2617,7 @@ public sealed class PrintPreviewWindow : Form
         {
             float maxWidth = MathF.Max(S(30f), _fromRect.Left - S(8f) - (marker.Right + S(8f)));
             string label = FitText(row.Label, font, maxWidth);
-            float y = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+            float y = row.Bounds.Top + ((row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f);
             g.DrawString(label, font, brush, marker.Right + S(8f), y);
         }
 
@@ -2282,8 +2626,8 @@ public sealed class PrintPreviewWindow : Form
 
         string dash = "–";
         float dashW = _fonts.Measure(dash, font);
-        float dashX = (_fromRect.Right + _toRect.Left) / 2f - dashW / 2f;
-        float dashY = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float dashX = ((_fromRect.Right + _toRect.Left) / 2f) - (dashW / 2f);
+        float dashY = row.Bounds.Top + ((row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using (var dashBrush = new SolidBrush(_rangeSome ? Colors.TextMuted : Colors.TextFaint))
         {
             g.DrawString(dash, font, dashBrush, dashX, dashY);
@@ -2293,7 +2637,7 @@ public sealed class PrintPreviewWindow : Form
     private void DrawNumberRow(Graphics g, Row row)
     {
         Font font = Ui(11.4f);
-        float labelY = row.Bounds.Top + (row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float labelY = row.Bounds.Top + ((row.Bounds.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using (var labelBrush = new SolidBrush(Colors.Text))
         {
             g.DrawString(FitText(row.Label, font, row.Field.Left - S(10f) - row.Bounds.Left), font, labelBrush, row.Bounds.Left, labelY);
@@ -2305,7 +2649,7 @@ public sealed class PrintPreviewWindow : Form
     private RectangleF MarkerRect(RectangleF row)
     {
         float size = S(15f);
-        return new RectangleF(row.Left + S(1f), row.Top + (row.Height - size) / 2f, size, size);
+        return new RectangleF(row.Left + S(1f), row.Top + ((row.Height - size) / 2f), size, size);
     }
 
     private void DrawMarker(Graphics g, RectangleF box, bool selected, bool radio, bool hovered)
@@ -2324,11 +2668,12 @@ public sealed class PrintPreviewWindow : Form
                     StartCap = LineCap.Round,
                     EndCap = LineCap.Round,
                 };
-                g.DrawLines(tick,
+                g.DrawLines(
+                    tick,
                 [
-                    new PointF(box.Left + box.Width * 0.24f, box.Top + box.Height * 0.52f),
-                    new PointF(box.Left + box.Width * 0.44f, box.Top + box.Height * 0.72f),
-                    new PointF(box.Left + box.Width * 0.78f, box.Top + box.Height * 0.28f),
+                    new PointF(box.Left + (box.Width * 0.24f), box.Top + (box.Height * 0.52f)),
+                    new PointF(box.Left + (box.Width * 0.44f), box.Top + (box.Height * 0.72f)),
+                    new PointF(box.Left + (box.Width * 0.78f), box.Top + (box.Height * 0.28f)),
                 ]);
             }
 
@@ -2344,7 +2689,7 @@ public sealed class PrintPreviewWindow : Form
         {
             using var dot = new SolidBrush(Colors.Accent);
             float d = box.Width * 0.44f;
-            g.FillEllipse(dot, box.Left + (box.Width - d) / 2f, box.Top + (box.Height - d) / 2f, d, d);
+            g.FillEllipse(dot, box.Left + ((box.Width - d) / 2f), box.Top + ((box.Height - d) / 2f), d, d);
         }
     }
 
@@ -2366,7 +2711,7 @@ public sealed class PrintPreviewWindow : Form
         }
 
         Font font = Ui(11.4f);
-        float y = rect.Top + (rect.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float y = rect.Top + ((rect.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using (var textBrush = new SolidBrush(enabled ? Colors.Text : Colors.TextFaint))
         {
             g.DrawString(text, font, textBrush, rect.Left + S(8f), y);
@@ -2393,8 +2738,8 @@ public sealed class PrintPreviewWindow : Form
             g.DrawPath(border, path);
         }
 
-        float cx = rect.Left + rect.Width / 2f;
-        float cy = rect.Top + rect.Height / 2f;
+        float cx = rect.Left + (rect.Width / 2f);
+        float cy = rect.Top + (rect.Height / 2f);
         float d = S(4.5f);
         using var chevron = new Pen(enabled ? Colors.Text : Colors.TextFaint, MathF.Max(1.4f, S(1.8f)))
         {
@@ -2404,20 +2749,22 @@ public sealed class PrintPreviewWindow : Form
         };
         if (left)
         {
-            g.DrawLines(chevron,
+            g.DrawLines(
+                chevron,
             [
-                new PointF(cx + d * 0.6f, cy - d),
-                new PointF(cx - d * 0.6f, cy),
-                new PointF(cx + d * 0.6f, cy + d),
+                new PointF(cx + (d * 0.6f), cy - d),
+                new PointF(cx - (d * 0.6f), cy),
+                new PointF(cx + (d * 0.6f), cy + d),
             ]);
         }
         else
         {
-            g.DrawLines(chevron,
+            g.DrawLines(
+                chevron,
             [
-                new PointF(cx - d * 0.6f, cy - d),
-                new PointF(cx + d * 0.6f, cy),
-                new PointF(cx - d * 0.6f, cy + d),
+                new PointF(cx - (d * 0.6f), cy - d),
+                new PointF(cx + (d * 0.6f), cy),
+                new PointF(cx - (d * 0.6f), cy + d),
             ]);
         }
     }
@@ -2458,9 +2805,9 @@ public sealed class PrintPreviewWindow : Form
 
         Font font = primary ? Ui(11.8f, FontStyle.Bold) : Ui(11.4f);
         float textW = _fonts.Measure(text, font);
-        float y = rect.Top + (rect.Height - _fonts.Metrics(font).LineSpacing) / 2f;
+        float y = rect.Top + ((rect.Height - _fonts.Metrics(font).LineSpacing) / 2f);
         using var textBrush = new SolidBrush(textColor);
-        g.DrawString(text, font, textBrush, rect.Left + (rect.Width - textW) / 2f, y);
+        g.DrawString(text, font, textBrush, rect.Left + ((rect.Width - textW) / 2f), y);
     }
 
     private string FitText(string text, Font font, float maxWidth)
@@ -2535,7 +2882,6 @@ public sealed class PrintPreviewWindow : Form
     }
 
     // ------------------------------------------------------------------ input
-
     private Row? RowAt(Point point)
     {
         if (!_sidebarContentRect.Contains(point))
@@ -2581,362 +2927,53 @@ public sealed class PrintPreviewWindow : Form
             };
         }
 
-        if (_printRect.Contains(point)) return "print";
-        if (_closeRect.Contains(point)) return "close";
-        if (_prevRect.Contains(point)) return _pageIndex > 0 ? "prev" : string.Empty;
-        if (_nextRect.Contains(point)) return _pageIndex < _pageCount - 1 ? "next" : string.Empty;
-        if (_fitPageRect.Contains(point)) return "fitpage";
-        if (_fitWidthRect.Contains(point)) return "fitwidth";
+        if (_printRect.Contains(point))
+        {
+            return "print";
+        }
+
+        if (_closeRect.Contains(point))
+        {
+            return "close";
+        }
+
+        if (_prevRect.Contains(point))
+        {
+            return _pageIndex > 0 ? "prev" : string.Empty;
+        }
+
+        if (_nextRect.Contains(point))
+        {
+            return _pageIndex < _pageCount - 1 ? "next" : string.Empty;
+        }
+
+        if (_fitPageRect.Contains(point))
+        {
+            return "fitpage";
+        }
+
+        if (_fitWidthRect.Contains(point))
+        {
+            return "fitwidth";
+        }
+
         return string.Empty;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e)
+    private readonly record struct PreviewFrame(RectangleF Paper, float Scale, float MaxScroll);
+
+    private sealed class Row
     {
-        LayoutChrome();
-        if (_openChoice.Length > 0)
-        {
-            int option = ChoiceOptionAt(e.Location);
-            Row? openRow = OpenChoiceRow();
-            bool overField = openRow is not null && (openRow.Field.Contains(e.Location) || openRow.Bounds.Contains(e.Location));
-            int hover = option >= 0 ? option : -1;
-            if (hover != _choiceHover)
-            {
-                _choiceHover = hover;
-                Invalidate();
-            }
-
-            Cursor = option >= 0 || overField ? Cursors.Hand : Cursors.Default;
-            base.OnMouseMove(e);
-            return;
-        }
-
-        string hit = HitAt(e.Location);
-        if (hit != _hover)
-        {
-            _hover = hit;
-            Cursor = hit.Length == 0
-                ? Cursors.Default
-                : hit is "from" or "to" or "copies" ? Cursors.IBeam : Cursors.Hand;
-            Invalidate();
-        }
-
-        base.OnMouseMove(e);
-    }
-
-    protected override void OnMouseLeave(EventArgs e)
-    {
-        bool changed = false;
-        if (_hover.Length > 0)
-        {
-            _hover = string.Empty;
-            changed = true;
-        }
-
-        if (_openChoice.Length > 0 && _choiceHover >= 0)
-        {
-            _choiceHover = -1;
-            changed = true;
-        }
-
-        if (changed)
-        {
-            Invalidate();
-        }
-
-        base.OnMouseLeave(e);
-    }
-
-    protected override void OnMouseDown(MouseEventArgs e)
-    {
-        LayoutChrome();
-        if (e.Button != MouseButtons.Left)
-        {
-            base.OnMouseDown(e);
-            return;
-        }
-
-        if (_openChoice.Length > 0)
-        {
-            int option = ChoiceOptionAt(e.Location);
-            if (option >= 0)
-            {
-                ChooseChoiceOption(option);
-            }
-            else
-            {
-                CloseChoice();
-            }
-
-            base.OnMouseDown(e);
-            return;
-        }
-
-        string hit = HitAt(e.Location);
-        if (hit is not "from" and not "to" and not "copies")
-        {
-            _focusField = string.Empty;
-        }
-
-        switch (hit)
-        {
-            case "print":
-                PrintNow();
-                break;
-            case "close":
-                Close();
-                break;
-            case "prev":
-                PreviousPage();
-                break;
-            case "next":
-                NextPage();
-                break;
-            case "fitpage":
-                FitWidthMode = false;
-                break;
-            case "fitwidth":
-                FitWidthMode = true;
-                break;
-            case "pagesetup":
-                ShowPageSetup();
-                break;
-            case "printerprops":
-                ShowPrinterProperties();
-                break;
-            case "addprinter":
-                OpenPrinterSettings();
-                break;
-            case "filepath":
-                BrowseOutputFile();
-                break;
-            case "collate":
-                _collate = !_collate;
-                ApplyCollate();
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "printtofile":
-                SetPrintToFile(!_printToFile);
-                break;
-            case "all":
-                _rangeSome = false;
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "range":
-                _rangeSome = true;
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "from":
-                _rangeSome = true;
-                _focusField = "from";
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "to":
-                _rangeSome = true;
-                _focusField = "to";
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "copies":
-                _focusField = "copies";
-                _error = string.Empty;
-                Invalidate();
-                break;
-            case "printer":
-            case "orientation":
-            case "paper":
-            case "color":
-            case "duplex":
-            case "source":
-            case "resolution":
-                OpenChoice(hit);
-                break;
-            default:
-                ClearFocus();
-                break;
-        }
-
-        base.OnMouseDown(e);
-    }
-
-    protected override void OnMouseWheel(MouseEventArgs e)
-    {
-        LayoutChrome();
-        if (_openChoice.Length > 0)
-        {
-            Row? row = OpenChoiceRow();
-            if (row is not null && row.Options.Length > 0)
-            {
-                ChoiceListBounds(row, out int rows);
-                int maxScroll = Math.Max(0, row.Options.Length - rows);
-                if (maxScroll > 0)
-                {
-                    int next = Math.Clamp(_choiceScroll + (e.Delta > 0 ? -1 : 1), 0, maxScroll);
-                    if (next != _choiceScroll)
-                    {
-                        _choiceScroll = next;
-                        _choiceHover = Math.Clamp(
-                            _choiceHover < 0 ? Math.Max(0, row.Selected) : _choiceHover,
-                            _choiceScroll,
-                            _choiceScroll + rows - 1);
-                        Invalidate();
-                    }
-                }
-            }
-
-            return;
-        }
-
-        if (e.X < SidebarWidth)
-        {
-            ScrollSidebar(-e.Delta * Dpi * 0.5f);
-            return;
-        }
-
-        if (_zoomMode == ZoomMode.FitWidth && _viewport.Contains(e.Location))
-        {
-            ScrollBy(-e.Delta * Dpi * 0.5f);
-            return;
-        }
-
-        base.OnMouseWheel(e);
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        LayoutChrome();
-        if (_openChoice.Length > 0)
-        {
-            switch (e.KeyCode)
-            {
-                case Keys.Escape:
-                    CloseChoice();
-                    e.Handled = true;
-                    return;
-                case Keys.Up:
-                    MoveChoiceHover(-1);
-                    e.Handled = true;
-                    return;
-                case Keys.Down:
-                    MoveChoiceHover(1);
-                    e.Handled = true;
-                    return;
-                case Keys.Enter:
-                    if (_choiceHover >= 0)
-                    {
-                        ChooseChoiceOption(_choiceHover);
-                    }
-
-                    e.Handled = true;
-                    e.SuppressKeyPress = true;
-                    return;
-            }
-        }
-
-        if (e.KeyCode == Keys.Escape)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Control && e.KeyCode == Keys.P)
-        {
-            PrintNow();
-            e.Handled = true;
-            e.SuppressKeyPress = true;
-            return;
-        }
-
-        if (_focusField.Length > 0)
-        {
-            switch (e.KeyCode)
-            {
-                case Keys.Left:
-                case Keys.Right:
-                case Keys.Home:
-                case Keys.End:
-                case Keys.PageUp:
-                case Keys.PageDown:
-                    e.Handled = true;
-                    return;
-                case Keys.Back:
-                    RemoveDigit();
-                    e.Handled = true;
-                    return;
-                case Keys.Up:
-                    StepField(1);
-                    e.Handled = true;
-                    return;
-                case Keys.Down:
-                    StepField(-1);
-                    e.Handled = true;
-                    return;
-                case Keys.Tab:
-                    CycleField(e.Shift ? -1 : 1);
-                    e.Handled = true;
-                    e.SuppressKeyPress = true;
-                    return;
-                case Keys.Enter:
-                    _focusField = string.Empty;
-                    Invalidate();
-                    e.Handled = true;
-                    e.SuppressKeyPress = true;
-                    return;
-            }
-        }
-
-        switch (e.KeyCode)
-        {
-            case Keys.Left:
-            case Keys.PageUp:
-                PreviousPage();
-                e.Handled = true;
-                return;
-            case Keys.Right:
-            case Keys.PageDown:
-                NextPage();
-                e.Handled = true;
-                return;
-            case Keys.Home:
-                GoToPage(1);
-                e.Handled = true;
-                return;
-            case Keys.End:
-                GoToPage(_pageCount);
-                e.Handled = true;
-                return;
-            case Keys.Enter:
-                PrintNow();
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                return;
-            case Keys.Up when _zoomMode == ZoomMode.FitWidth:
-                ScrollBy(-S(48f));
-                e.Handled = true;
-                return;
-            case Keys.Down when _zoomMode == ZoomMode.FitWidth:
-                ScrollBy(S(48f));
-                e.Handled = true;
-                return;
-        }
-
-        base.OnKeyDown(e);
-    }
-
-    protected override void OnKeyPress(KeyPressEventArgs e)
-    {
-        if (_openChoice.Length == 0 && _focusField.Length > 0 && char.IsDigit(e.KeyChar))
-        {
-            AppendDigit(e.KeyChar);
-            e.Handled = true;
-            return;
-        }
-
-        base.OnKeyPress(e);
+        public required RowKind Kind { get; init; }
+        public required string Id { get; init; }
+        public string Label { get; set; } = string.Empty;
+        public string Value { get; set; } = string.Empty;
+        public bool Checked { get; set; }
+        public bool Enabled { get; set; } = true;
+        public float Height { get; set; }
+        public RectangleF Bounds { get; set; }
+        public RectangleF Field { get; set; }
+        public string[] Options { get; set; } = [];
+        public int Selected { get; set; }
     }
 }

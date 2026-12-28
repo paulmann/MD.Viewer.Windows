@@ -136,8 +136,17 @@ public sealed class MathFractionBox : MathBox
     private readonly float _barThickness;
     private readonly bool _barred;
 
-    public MathFractionBox(MathBox numerator, MathBox denominator, float barY, float barThickness, bool barred,
-        float width, float ascent, float depth, float numeratorBaseline, float denominatorBaseline)
+    public MathFractionBox(
+        MathBox numerator,
+        MathBox denominator,
+        float barY,
+        float barThickness,
+        bool barred,
+        float width,
+        float ascent,
+        float depth,
+        float numeratorBaseline,
+        float denominatorBaseline)
     {
         _numerator = numerator;
         _denominator = denominator;
@@ -160,11 +169,11 @@ public sealed class MathFractionBox : MathBox
         float y = baseline + _barY;
         if (_barred)
         {
-            ctx.Fill(new RectangleF(x, y - _barThickness / 2f, Width, _barThickness), ctx.Colors.Text);
+            ctx.Fill(new RectangleF(x, y - (_barThickness / 2f), Width, _barThickness), ctx.Colors.Text);
         }
 
-        _numerator.Paint(ctx, x + (Width - _numerator.Width) / 2f, baseline + NumeratorBaseline);
-        _denominator.Paint(ctx, x + (Width - _denominator.Width) / 2f, baseline + DenominatorBaseline);
+        _numerator.Paint(ctx, x + ((Width - _numerator.Width) / 2f), baseline + NumeratorBaseline);
+        _denominator.Paint(ctx, x + ((Width - _denominator.Width) / 2f), baseline + DenominatorBaseline);
     }
 }
 
@@ -179,8 +188,15 @@ public sealed class MathRadicalBox : MathBox
     private readonly float _ruleThickness;
     private readonly Color _color;
 
-    public MathRadicalBox(MathBox body, MathBox? index, Font font, float fontAscent, string sign, float signWidth,
-        float ruleThickness, Color color)
+    public MathRadicalBox(
+        MathBox body,
+        MathBox? index,
+        Font font,
+        float fontAscent,
+        string sign,
+        float signWidth,
+        float ruleThickness,
+        Color color)
     {
         _body = body;
         _index = index;
@@ -191,7 +207,7 @@ public sealed class MathRadicalBox : MathBox
         _ruleThickness = ruleThickness;
         _color = color;
         Width = _signWidth + body.Width;
-        Ascent = body.Ascent + ruleThickness * 2f;
+        Ascent = body.Ascent + (ruleThickness * 2f);
         Depth = body.Depth;
     }
 
@@ -199,10 +215,10 @@ public sealed class MathRadicalBox : MathBox
     {
         // The radical sign sits on the baseline; its overbar covers the radicand.
         Glyph(ctx, _sign, _font, _fontAscent, _color, x, baseline);
-        float ruleStart = x + _signWidth * 0.62f;
-        ctx.Fill(new RectangleF(ruleStart, baseline - Ascent, Width - _signWidth * 0.62f, _ruleThickness), ctx.Colors.Text);
+        float ruleStart = x + (_signWidth * 0.62f);
+        ctx.Fill(new RectangleF(ruleStart, baseline - Ascent, Width - (_signWidth * 0.62f), _ruleThickness), ctx.Colors.Text);
         _body.Paint(ctx, x + _signWidth, baseline);
-        _index?.Paint(ctx, x + _signWidth * 0.05f, baseline - Ascent - _index.Depth * 0.2f);
+        _index?.Paint(ctx, x + (_signWidth * 0.05f), baseline - Ascent - (_index.Depth * 0.2f));
     }
 }
 
@@ -219,8 +235,17 @@ public sealed class MathAccentBox : MathBox
     private readonly float _ruleThickness;
     private readonly Color _color;
 
-    public MathAccentBox(MathBox body, string mark, Font font, float fontAscent, float markX, float markBaseline,
-        bool under, bool rule, float ruleThickness, Color color)
+    public MathAccentBox(
+        MathBox body,
+        string mark,
+        Font font,
+        float fontAscent,
+        float markX,
+        float markBaseline,
+        bool under,
+        bool rule,
+        float ruleThickness,
+        Color color)
     {
         _body = body;
         _mark = mark;
@@ -233,8 +258,8 @@ public sealed class MathAccentBox : MathBox
         _ruleThickness = ruleThickness;
         _color = color;
         Width = body.Width;
-        Ascent = under ? body.Ascent : body.Ascent + ruleThickness * 3.2f;
-        Depth = under ? body.Depth + ruleThickness * 3.2f : body.Depth;
+        Ascent = under ? body.Ascent : body.Ascent + (ruleThickness * 3.2f);
+        Depth = under ? body.Depth + (ruleThickness * 3.2f) : body.Depth;
     }
 
     public override void Paint(PaintContext ctx, float x, float baseline)
@@ -265,8 +290,16 @@ public sealed class MathDelimiterBox : MathBox
     private readonly bool _line;
     private readonly Color _color;
 
-    public MathDelimiterBox(string text, Font font, float fontAscent, float size, bool line, Color color, float width,
-        float ascent, float depth)
+    public MathDelimiterBox(
+        string text,
+        Font font,
+        float fontAscent,
+        float size,
+        bool line,
+        Color color,
+        float width,
+        float ascent,
+        float depth)
     {
         _text = text;
         _font = font;
@@ -292,7 +325,7 @@ public sealed class MathDelimiterBox : MathBox
         }
 
         // Glyphs are centred on the math axis rather than sitting on the baseline.
-        float glyphCenter = _fontAscent - _size * 0.5f;
+        float glyphCenter = _fontAscent - (_size * 0.5f);
         float y = baseline - AxisOffset + glyphCenter;
         Glyph(ctx, _text, _font, _fontAscent, _color, x, y);
     }
@@ -369,13 +402,14 @@ public sealed class MathLimitsBox : MathBox
 
     public override void Paint(PaintContext ctx, float x, float baseline)
     {
-        _base.Paint(ctx, x + (Width - _base.Width) / 2f, baseline);
+        _base.Paint(ctx, x + ((Width - _base.Width) / 2f), baseline);
         _above?.Paint(ctx, x + _aboveX, baseline + _aboveBaseline);
         _below?.Paint(ctx, x + _belowX, baseline + _belowBaseline);
     }
 }
 
-public sealed class MathMatrixBox : MathBox{
+public sealed class MathMatrixBox : MathBox
+{
     private readonly List<(MathBox Box, float X, float Baseline)> _cells = [];
     private readonly List<(float Y, float Width, bool Dashed)> _rules = [];
 
@@ -423,10 +457,6 @@ public sealed class MathMatrixBox : MathBox{
 /// <summary>A box shifted vertically inside its parent (matrix centring).</summary>
 public sealed class MathOffsetBox(MathBox child, float dy) : MathBox
 {
-    public MathBox Child { get; } = child;
-
-    public float DY { get; } = dy;
-
     public MathOffsetBox(MathBox child, float dy, float width, float ascent, float depth)
         : this(child, dy)
     {
@@ -434,6 +464,11 @@ public sealed class MathOffsetBox(MathBox child, float dy) : MathBox
         Ascent = ascent;
         Depth = depth;
     }
+
+
+    public MathBox Child { get; } = child;
+
+    public float DY { get; } = dy;
 
     public override void Paint(PaintContext ctx, float x, float baseline) => Child.Paint(ctx, x, baseline + DY);
 }
@@ -474,7 +509,7 @@ public sealed class MathFramedBox : MathBox
         _padding = padding;
         _rule = rule;
         _radius = radius;
-        Width = body.Width + 2f * horizontalPadding;
+        Width = body.Width + (2f * horizontalPadding);
         Ascent = body.Ascent + padding + rule;
         Depth = body.Depth + padding + rule;
         HorizontalPadding = horizontalPadding;
@@ -485,7 +520,8 @@ public sealed class MathFramedBox : MathBox
     public override void Paint(PaintContext ctx, float x, float baseline)
     {
         float top = baseline - Ascent;
-        var rect = new RectangleF(x + _rule / 2f, top + _rule / 2f, Width - _rule, Height - _rule);
+        var rect = new RectangleF(x + (_rule / 2f), top + (_rule / 2f), Width - _rule, Height - _rule);
+
         // The page border colour is nearly invisible on the sheet: a formula frame is ink.
         ctx.StrokeRound(rect, _radius, ctx.Colors.TextMuted, MathF.Max(1f, _rule));
         _body.Paint(ctx, x + HorizontalPadding, baseline);

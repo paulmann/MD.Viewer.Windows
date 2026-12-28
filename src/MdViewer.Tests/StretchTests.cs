@@ -8,17 +8,18 @@ namespace MdViewer.Tests;
 /// <summary>Stretch goals: direct PDF export and the Ctrl+K command palette model.</summary>
 public static class StretchTests
 {
+    public static void Run()
+    {
+        PdfTests();
+        PaletteTests();
+    }
+
+
     private static string WriteTemp(string text)
     {
         string path = Path.Combine(Path.GetTempPath(), "mdview-stretch-" + Guid.NewGuid().ToString("N") + ".md");
         File.WriteAllText(path, text);
         return path;
-    }
-
-    public static void Run()
-    {
-        PdfTests();
-        PaletteTests();
     }
 
     private static void PdfTests()
@@ -89,12 +90,12 @@ public static class StretchTests
                 new PaletteItem("Heading", "H1 · 3", () => { }),
             ]);
 
-            Harness.Equal(4, model.Filter("").Count, "empty query returns everything");
+            Harness.Equal(4, model.Filter(string.Empty).Count, "empty query returns everything");
             Harness.Equal(1, model.Filter("copy html").Count, "two terms");
             Harness.Equal("Copy as HTML", model.Filter("HTML")[0].Title, "case-insensitive");
             Harness.Equal(2, model.Filter("copy").Count, "prefix shared");
             Harness.Equal(0, model.Filter("zzz").Count, "no match");
-            Harness.Equal(2, model.Filter("", limit: 2).Count, "limit");
+            Harness.Equal(2, model.Filter(string.Empty, limit: 2).Count, "limit");
         });
 
         Harness.Test("palette includes headings, commands and recent files of the open document", () =>

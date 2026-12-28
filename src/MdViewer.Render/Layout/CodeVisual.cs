@@ -176,8 +176,8 @@ public sealed class CodeVisual : BlockLayout
             Font expandFont = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.76f * Ctx.Theme.Scale);
             string expandLabel = "Show all " + HiddenLines + " more lines ▾";
             float expandWidth = ctx.Fonts.Measure(expandLabel, expandFont);
-            float expandX = Left + (Width - expandWidth) / 2f;
-            float expandY = barTop + (barHeight - ctx.Fonts.Metrics(expandFont).LineSpacing) / 2f;
+            float expandX = Left + ((Width - expandWidth) / 2f);
+            float expandY = barTop + ((barHeight - ctx.Fonts.Metrics(expandFont).LineSpacing) / 2f);
             ctx.G.DrawString(expandLabel, expandFont, ctx.Brush(hover ? Ctx.Colors.Accent : Ctx.Colors.TextMuted), expandX, expandY);
             CollapseButton = new RectangleF(Left, barTop, Width, barHeight);
         }
@@ -259,13 +259,28 @@ public sealed class ImageVisual : BlockLayout
         string message = "Image not available";
         string detail = Asset.Error ?? Asset.DisplayName;
         float labelWidth = ctx.Fonts.Measure(message, label);
-        float x = card.Left + (card.Width - labelWidth) / 2f;
-        float y = card.Top + card.Height / 2f - ctx.Px(10f);
+        float x = card.Left + ((card.Width - labelWidth) / 2f);
+        float y = card.Top + (card.Height / 2f) - ctx.Px(10f);
         ctx.G.DrawString(message, label, ctx.Brush(Ctx.Colors.TextMuted), x, y);
 
         Font small = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.72f * Ctx.Theme.Scale);
         float detailWidth = ctx.Fonts.Measure(detail, small);
-        ctx.G.DrawString(detail, small, ctx.Brush(Ctx.Colors.TextFaint), card.Left + (card.Width - detailWidth) / 2f, y + ctx.Px(20f));
+        ctx.G.DrawString(detail, small, ctx.Brush(Ctx.Colors.TextFaint), card.Left + ((card.Width - detailWidth) / 2f), y + ctx.Px(20f));
+    }
+
+    public override void CollectText(TextSelectionMap map)
+    {
+        if (CaptionText is null)
+        {
+            return;
+        }
+
+        float y = CaptionTop;
+        foreach (ShapedLine line in CaptionText.Lines)
+        {
+            map.AddRuns(line.Runs, ImageRect.Left + ((ImageRect.Width - line.Width) / 2f), y, line.Height, line.Width);
+            y += line.Height;
+        }
     }
 
     private void PaintCaption(PaintContext ctx)
@@ -280,24 +295,9 @@ public sealed class ImageVisual : BlockLayout
         {
             foreach (Run run in line.Runs)
             {
-                ctx.DrawRun(run, ImageRect.Left + (ImageRect.Width - line.Width) / 2f, y);
+                ctx.DrawRun(run, ImageRect.Left + ((ImageRect.Width - line.Width) / 2f), y);
             }
 
-            y += line.Height;
-        }
-    }
-
-    public override void CollectText(TextSelectionMap map)
-    {
-        if (CaptionText is null)
-        {
-            return;
-        }
-
-        float y = CaptionTop;
-        foreach (ShapedLine line in CaptionText.Lines)
-        {
-            map.AddRuns(line.Runs, ImageRect.Left + (ImageRect.Width - line.Width) / 2f, y, line.Height, line.Width);
             y += line.Height;
         }
     }
@@ -317,6 +317,3 @@ public sealed class ImageVisual : BlockLayout
         });
     }
 }
-
-
-

@@ -43,6 +43,7 @@ public static class MathCoverageTests
         @"\prime\backprime\degree\therefore\because\ldots\dots\cdots\vdots\ddots\iddots\dotsc\dotsb\dotsm\dotsi\dotso",
         @"\S\P\copyright\circledR\pounds\yen\checkmark\maltese\dag\ddag\complement\mho\eth\Finv\Game",
         @"\ulcorner\urcorner\llcorner\lrcorner\backslash",
+
         // ------------------------------------------------------------- structures
         @"\frac{a}{b}\dfrac{a}{b}\tfrac{a}{b}\cfrac{a}{b}\genfrac{(}{)}{0pt}{}{a}{b}\genfrac{}{}{1pt}{}{a}{b}",
         @"\binom{n}{k}\dbinom{n}{k}\tbinom{n}{k}{n \choose k}{n \brace k}{n \brack k}",
@@ -225,7 +226,8 @@ public static class MathCoverageTests
         MathRadical radical => First(FindUnsupported(radical.Body), radical.Index is null ? string.Empty : FindUnsupported(radical.Index)),
         MathScripts scripts => First(
             scripts.Base is null ? string.Empty : FindUnsupported(scripts.Base),
-            First(scripts.Sub is null ? string.Empty : FindUnsupported(scripts.Sub),
+            First(
+                scripts.Sub is null ? string.Empty : FindUnsupported(scripts.Sub),
                 scripts.Sup is null ? string.Empty : FindUnsupported(scripts.Sup))),
         MathLeftRight delimited => FindUnsupported(delimited.Body),
         MathAccent accent => FindUnsupported(accent.Body),
@@ -235,11 +237,13 @@ public static class MathCoverageTests
             .FirstOrDefault(s => s.Length > 0) ?? string.Empty,
         MathStack stack => First(
             FindUnsupported(stack.Body),
-            First(stack.Above is null ? string.Empty : FindUnsupported(stack.Above),
+            First(
+                stack.Above is null ? string.Empty : FindUnsupported(stack.Above),
                 stack.Below is null ? string.Empty : FindUnsupported(stack.Below))),
         MathStacked stacked => stacked.Lines.Select(FindUnsupported).FirstOrDefault(s => s.Length > 0) ?? string.Empty,
         MathFramed framed => FindUnsupported(framed.Body),
-        MathCancel cancel => FindUnsupported(cancel.Body),        MathShift shift => FindUnsupported(shift.Body),
+        MathCancel cancel => FindUnsupported(cancel.Body),
+        MathShift shift => FindUnsupported(shift.Body),
         MathClass klass => FindUnsupported(klass.Body),
         MathBold bold => FindUnsupported(bold.Body),
         MathPhantom phantom => FindUnsupported(phantom.Body),

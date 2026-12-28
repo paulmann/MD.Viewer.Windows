@@ -43,7 +43,10 @@ public static class AutosaveTests
             }
             finally
             {
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
 
@@ -55,7 +58,7 @@ public static class AutosaveTests
                 var store = new AutosaveStore(Path.Combine(temp, "store"));
                 string path = Path.Combine(temp, "doc.md");
                 Harness.False(store.Save(path, new string('x', AutosaveStore.MaxTextChars + 1)), "too long rejected");
-                Harness.False(store.Save("", "text"), "no path rejected");
+                Harness.False(store.Save(string.Empty, "text"), "no path rejected");
                 for (int i = 0; i < 26; i++)
                 {
                     Harness.True(store.Save(path, "line " + i), $"save {i}");
@@ -67,7 +70,10 @@ public static class AutosaveTests
             }
             finally
             {
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
 
@@ -90,7 +96,7 @@ public static class AutosaveTests
                     form.Editor.Text = "# Draft text\n";
                     Harness.True(form.AutosaveNow(), "autosave wrote a draft");
                     Harness.True(form.Autosave.TryLoad(path, out string stored) && stored == "# Draft text\n", "draft stored");
-                    Harness.Contains(form.LastToast ?? "", "saved", "saved toast");
+                    Harness.Contains(form.LastToast ?? string.Empty, "saved", "saved toast");
                 }
 
                 using (var restored = new MainForm(settings))
@@ -98,13 +104,16 @@ public static class AutosaveTests
                     restored.OpenFile(path);
                     Harness.True(restored.AutosaveRestored, "restore flag");
                     Harness.Equal("# Draft text\n", restored.ActiveText, "draft restored on open");
-                    Harness.Contains(restored.LastToast ?? "", "restored", "restored toast");
+                    Harness.Contains(restored.LastToast ?? string.Empty, "restored", "restored toast");
                 }
             }
             finally
             {
                 AppSettings.DirectoryOverride = previousOverride;
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
     }

@@ -5,7 +5,6 @@ namespace MdViewer.Core.Diagrams;
 
 // W01: native models for the Mermaid diagram families that used to be rejected as
 // "not supported yet". Every parser is tolerant: an odd line is skipped, never thrown.
-
 public sealed class SankeyDiagram : MermaidDiagram
 {
     public string? Title { get; set; }
@@ -250,7 +249,7 @@ public static class MermaidMore
     private static string Unquote(string value)
     {
         string text = value.Trim();
-        if (text.Length >= 2 && (text[0] == '"' && text[^1] == '"' || text[0] == '\'' && text[^1] == '\''))
+        if (text.Length >= 2 && ((text[0] == '"' && text[^1] == '"') || (text[0] == '\'' && text[^1] == '\'')))
         {
             text = text[1..^1];
         }
@@ -259,7 +258,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------------ sankey
-
     private static bool ParseSankey(string[] lines, out SankeyDiagram? diagram, out string? error)
     {
         var result = new SankeyDiagram();
@@ -300,8 +298,16 @@ public static class MermaidMore
                 return false;
             }
 
-            if (!result.Nodes.Contains(from)) result.Nodes.Add(from);
-            if (!result.Nodes.Contains(to)) result.Nodes.Add(to);
+            if (!result.Nodes.Contains(from))
+            {
+                result.Nodes.Add(from);
+            }
+
+            if (!result.Nodes.Contains(to))
+            {
+                result.Nodes.Add(to);
+            }
+
             result.Links.Add(new SankeyLink(from, to, value));
         }
 
@@ -316,7 +322,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------------- radar
-
     private static bool ParseRadar(string[] lines, out RadarDiagram? diagram, out string? error)
     {
         var result = new RadarDiagram();
@@ -345,7 +350,10 @@ public static class MermaidMore
                     string label = bracket >= 0 && part.EndsWith(']')
                         ? Unquote(part[(bracket + 1)..^1])
                         : Unquote(part);
-                    if (label.Length > 0) result.Axes.Add(label);
+                    if (label.Length > 0)
+                    {
+                        result.Axes.Add(label);
+                    }
                 }
 
                 continue;
@@ -409,7 +417,6 @@ public static class MermaidMore
     }
 
     // ----------------------------------------------------------------- treemap
-
     private static bool ParseTreemap(string[] lines, out TreemapDiagram? diagram, out string? error)
     {
         var result = new TreemapDiagram();
@@ -450,7 +457,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------------ kanban
-
     private static bool ParseKanban(string[] lines, out KanbanDiagram? diagram, out string? error)
     {
         var result = new KanbanDiagram();
@@ -517,7 +523,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------------ packet
-
     private static bool ParsePacket(string[] lines, out PacketDiagram? diagram, out string? error)
     {
         var result = new PacketDiagram();
@@ -568,7 +573,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------- requirement
-
     private static bool ParseRequirement(string[] lines, out RequirementDiagram? diagram, out string? error)
     {
         var result = new RequirementDiagram();
@@ -649,7 +653,6 @@ public static class MermaidMore
     }
 
     // ------------------------------------------------------------ architecture
-
     private static bool ParseArchitecture(string[] lines, out ArchitectureDiagram? diagram, out string? error)
     {
         var result = new ArchitectureDiagram();
@@ -702,7 +705,11 @@ public static class MermaidMore
             string[] tokens = head.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
             string id = tokens.Length > 1 ? tokens[1] : $"node{result.Services.Count + 1}";
             int paren = id.IndexOf('(');
-            if (paren > 0) id = id[..paren];
+            if (paren > 0)
+            {
+                id = id[..paren];
+            }
+
             if (isGroup)
             {
                 result.Groups.Add(new ArchGroup(id, label));
@@ -720,9 +727,17 @@ public static class MermaidMore
     private static string CleanEdgeEndpoint(string value)
     {
         string text = value.Trim();
-        if (text.StartsWith("--", StringComparison.Ordinal)) text = text[2..];
+        if (text.StartsWith("--", StringComparison.Ordinal))
+        {
+            text = text[2..];
+        }
+
         int end = text.IndexOf("--", StringComparison.Ordinal);
-        if (end >= 0) text = text[..end];
+        if (end >= 0)
+        {
+            text = text[..end];
+        }
+
         text = text.Trim();
         int colon = text.IndexOf(':');
         if (colon > 0)
@@ -743,7 +758,6 @@ public static class MermaidMore
     }
 
     // --------------------------------------------------------------------- C4
-
     private static bool ParseC4(string[] lines, out C4Diagram? diagram, out string? error)
     {
         var result = new C4Diagram();
@@ -805,7 +819,11 @@ public static class MermaidMore
             if (quoted)
             {
                 current.Append(c);
-                if (c == quote) quoted = false;
+                if (c == quote)
+                {
+                    quoted = false;
+                }
+
                 continue;
             }
 
@@ -827,12 +845,15 @@ public static class MermaidMore
             current.Append(c);
         }
 
-        if (current.Length > 0) parts.Add(current.ToString().Trim());
+        if (current.Length > 0)
+        {
+            parts.Add(current.ToString().Trim());
+        }
+
         return [.. parts];
     }
 
     // ----------------------------------------------------------------- zenuml
-
     private static bool ParseZenUml(string[] lines, out ZenUmlDiagram? diagram, out string? error)
     {
         var result = new ZenUmlDiagram();

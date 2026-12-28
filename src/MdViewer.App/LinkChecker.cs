@@ -3,19 +3,6 @@ using MdViewer.Core.Markdown;
 
 namespace MdViewer.App;
 
-public sealed record LinkCheckItem(string Target, string Kind, bool Broken, int Line);
-
-public sealed class LinkCheckReport
-{
-    public List<LinkCheckItem> Items { get; } = [];
-
-    public int BrokenCount => Items.Count(i => i.Broken);
-
-    public bool HasBroken => BrokenCount > 0;
-
-    public int ExternalCount => Items.Count(i => i.Kind is "external" or "unc" or "device");
-}
-
 /// <summary>
 /// W12: offline link checker. It never opens a URL, an SMB share or a document: external
 /// URLs, UNC and device paths are only classified; anchors are matched against the
@@ -63,18 +50,33 @@ public static class LinkChecker
 
                     break;
                 case QuoteBlock quote:
-                    foreach ((string Target, int Line) item in Collect(quote.Children)) yield return item;
+                    foreach ((string Target, int Line) item in Collect(quote.Children))
+                    {
+                        yield return item;
+                    }
+
                     break;
                 case AlertBlock alert:
-                    foreach ((string Target, int Line) item in Collect(alert.Children)) yield return item;
+                    foreach ((string Target, int Line) item in Collect(alert.Children))
+                    {
+                        yield return item;
+                    }
+
                     break;
                 case DetailsBlock details:
-                    foreach ((string Target, int Line) item in Collect(details.Children)) yield return item;
+                    foreach ((string Target, int Line) item in Collect(details.Children))
+                    {
+                        yield return item;
+                    }
+
                     break;
                 case ListBlock list:
                     foreach (ListItem listItem in list.Items)
                     {
-                        foreach ((string Target, int Line) item in Collect(listItem.Children)) yield return item;
+                        foreach ((string Target, int Line) item in Collect(listItem.Children))
+                        {
+                            yield return item;
+                        }
                     }
 
                     break;
@@ -248,6 +250,19 @@ public static class LinkChecker
 
         return false;
     }
+}
+
+public sealed record LinkCheckItem(string Target, string Kind, bool Broken, int Line);
+
+public sealed class LinkCheckReport
+{
+    public List<LinkCheckItem> Items { get; } = [];
+
+    public int BrokenCount => Items.Count(i => i.Broken);
+
+    public bool HasBroken => BrokenCount > 0;
+
+    public int ExternalCount => Items.Count(i => i.Kind is "external" or "unc" or "device");
 }
 
 /// <summary>W12: the CLI entry point behind --check-links (0 ok, 1 broken links, 2 usage/read error).</summary>

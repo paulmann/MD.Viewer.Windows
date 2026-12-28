@@ -73,7 +73,10 @@ public static class FindInFilesTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
 
         Harness.Test("find-in-files labels exist in all six languages", () =>

@@ -9,9 +9,6 @@ namespace MdViewer.Core.Diagrams;
 /// </summary>
 public static partial class MermaidGantt
 {
-    [GeneratedRegex(@"^(\d+)\s*(d|w|h|m|y)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex DurationPattern();
-
     public static bool TryParse(string source, out GanttDiagram? diagram, out string? error)
     {
         diagram = null;
@@ -108,6 +105,30 @@ public static partial class MermaidGantt
         diagram = result;
         return true;
     }
+
+
+    /// <summary>Translates the Mermaid date format to a .NET pattern and parses.</summary>
+    public static bool TryParseDate(string text, string format, out DateTime value)
+    {
+        value = default;
+        string pattern = format
+            .Replace("YYYY", "yyyy")
+            .Replace("YY", "yy")
+            .Replace("DD", "dd")
+            .Replace("HH", "HH")
+            .Replace("mm", "mm");
+
+        if (DateTime.TryParseExact(text.Trim(), pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
+        {
+            return true;
+        }
+
+        return DateTime.TryParse(text.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+    }
+
+
+    [GeneratedRegex(@"^(\d+)\s*(d|w|h|m|y)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex DurationPattern();
 
     private static bool TryParseTask(
         string name,
@@ -233,24 +254,5 @@ public static partial class MermaidGantt
 
         task = new GanttTask(name, id, begin, begin + length, milestone, done);
         return true;
-    }
-
-    /// <summary>Translates the Mermaid date format to a .NET pattern and parses.</summary>
-    public static bool TryParseDate(string text, string format, out DateTime value)
-    {
-        value = default;
-        string pattern = format
-            .Replace("YYYY", "yyyy")
-            .Replace("YY", "yy")
-            .Replace("DD", "dd")
-            .Replace("HH", "HH")
-            .Replace("mm", "mm");
-
-        if (DateTime.TryParseExact(text.Trim(), pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-        {
-            return true;
-        }
-
-        return DateTime.TryParse(text.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
     }
 }

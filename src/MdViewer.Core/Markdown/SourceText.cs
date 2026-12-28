@@ -7,6 +7,8 @@ namespace MdViewer.Core.Markdown;
 /// </summary>
 public sealed class SourceText
 {
+    public static readonly SourceText Empty = Parse(string.Empty);
+
     private readonly int[] _lineStarts;
 
     private SourceText(string text, string[] lines, int[] lineStarts)
@@ -25,8 +27,6 @@ public sealed class SourceText
     public int LineCount => Lines.Length;
 
     public int Length => Text.Length;
-
-    public static readonly SourceText Empty = Parse(string.Empty);
 
     public static SourceText Parse(string? raw)
     {
@@ -150,6 +150,30 @@ public sealed class SourceText
         return j == normalized.Length;
     }
 
+    public string Line(int index) => index >= 0 && index < Lines.Length ? Lines[index] : string.Empty;
+
+    /// <summary>Zero-based line number that contains <paramref name="offset"/>.</summary>
+    public int LineIndexOf(int offset)
+    {
+        if (offset <= 0)
+        {
+            return 0;
+        }
+
+        int index = Array.BinarySearch(_lineStarts, offset);
+        return index >= 0 ? index : ~index - 1;
+    }
+
+    /// <summary>Offset of the first character of a zero-based line.</summary>
+    public int LineStart(int line) => line < 0 ? 0 : line >= _lineStarts.Length ? Text.Length : _lineStarts[line];
+
+    /// <summary>1-based column of an offset, for caret/status display.</summary>
+    public int ColumnOf(int offset)
+    {
+        int line = LineIndexOf(offset);
+        return offset - LineStart(line) + 1;
+    }
+
     private static string Normalize(string raw)
     {
         var sb = new System.Text.StringBuilder(raw.Length + 16);
@@ -185,29 +209,5 @@ public sealed class SourceText
         }
 
         return sb.ToString();
-    }
-
-    public string Line(int index) => index >= 0 && index < Lines.Length ? Lines[index] : string.Empty;
-
-    /// <summary>Zero-based line number that contains <paramref name="offset"/>.</summary>
-    public int LineIndexOf(int offset)
-    {
-        if (offset <= 0)
-        {
-            return 0;
-        }
-
-        int index = Array.BinarySearch(_lineStarts, offset);
-        return index >= 0 ? index : ~index - 1;
-    }
-
-    /// <summary>Offset of the first character of a zero-based line.</summary>
-    public int LineStart(int line) => line < 0 ? 0 : line >= _lineStarts.Length ? Text.Length : _lineStarts[line];
-
-    /// <summary>1-based column of an offset, for caret/status display.</summary>
-    public int ColumnOf(int offset)
-    {
-        int line = LineIndexOf(offset);
-        return offset - LineStart(line) + 1;
     }
 }

@@ -64,324 +64,111 @@ public sealed record FootnoteEntry(string Label, int Index, string? Text, int Li
 /// <summary>CommonMark + GFM inline parser with the MD.Scribe extension set.</summary>
 public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<string, LinkReference> references, FootnoteRegistry footnotes)
 {
-    private static readonly char[] Escapable =
-        ['!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~'];
-
     /// <summary>Nested labels/emphasis stop recursing here (hostile documents cannot overflow the stack).</summary>
     private const int MaxNesting = 64;
 
+    private static readonly char[] Escapable =
+        ['!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~'];
+
     private int _depth;
+
+    public static string NormalizeLabel(string label)
+    {
+        var sb = new StringBuilder(label.Length);
+        bool space = false;
+        foreach (char c in label.Trim())
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                space = true;
+                continue;
+            }
+
+            if (space && sb.Length > 0)
+            {
+                sb.Append(' ');
+                space = false;
+            }
+
+            sb.Append(char.ToLowerInvariant(c));
+        }
+
+        return sb.ToString();
+    }
+
+    public static string SanitizeUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return string.Empty;
+        }
+
+        var cleaned = new StringBuilder(url.Length);
+        foreach (char c in url)
+        {
+            if (c <= '\u001F' || c == '\u007F')
+            {
+                continue;
+            }
+
+            cleaned.Append(c);
+        }
+
+        string value = cleaned.ToString().Trim();
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        int colon = value.IndexOf(':');
+        if (colon >= 0)
+        {
+            int slash = value.IndexOf('/');
+            int question = value.IndexOf('?');
+            int hash = value.IndexOf('#');
+            bool beforePath = (slash < 0 || colon < slash)
+                && (question < 0 || colon < question)
+                && (hash < 0 || colon < hash);
+            if (beforePath)
+            {
+                string scheme = value[..colon].ToLowerInvariant();
+                if (scheme is "http" or "https" or "mailto" or "ftp")
+                {
+                    return value;
+                }
+
+                if (scheme == "data")
+                {
+                    string rest = value[(colon + 1)..];
+                    if (rest.StartsWith("image/png;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/jpeg;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/gif;", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("image/webp;", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return value;
+                    }
+                }
+
+                return string.Empty;
+            }
+        }
+
+        return value;
+    }
+
+    /// <summary>Renders inline nodes back to plain text (TOC, search, exports).</summary>
+    public static string PlainText(IReadOnlyList<Inline> inlines)
+    {
+        var sb = new StringBuilder();
+        AppendPlainText(inlines, sb);
+        return sb.ToString();
+    }
 
     public Inline[] Parse(string text, int line = 0)
     {
         int index = 0;
         var nodes = ParseSequence(text, ref index, '\0', 0);
         return nodes.Count == 0 ? [] : nodes.ToArray();
-    }
-
-    private Inline[] ParseNested(string text)
-    {
-        if (_depth >= MaxNesting)
-        {
-            return text.Length == 0 ? [] : [new TextInline(text)];
-        }
-
-        _depth++;
-        try
-        {
-            int index = 0;
-            var nodes = ParseSequence(text, ref index, '\0', 0);
-            return nodes.Count == 0 ? [] : nodes.ToArray();
-        }
-        finally
-        {
-            _depth--;
-        }
-    }
-
-    private List<Inline> ParseSequence(string s, ref int i, char terminator, int runLength)
-    {
-        var nodes = new List<Inline>(8);
-        var buffer = new StringBuilder(64);
-        List<Delimiter>? delims = null;
-
-        void FlushBuffer()
-        {
-            if (buffer.Length == 0)
-            {
-                return;
-            }
-
-            string chunk = buffer.ToString();
-            buffer.Clear();
-            chunk = Collapse(chunk);
-            if (chunk.Length == 0)
-            {
-                return;
-            }
-
-            string decoded = Entities.Decode(chunk);
-            if (options.SmartPunctuation)
-            {
-                decoded = SmartTypography.Apply(decoded);
-            }
-
-            nodes.Add(new TextInline(decoded));
-        }
-
-        while (i < s.Length)
-        {
-            char c = s[i];
-
-            if (terminator != 0 && c == terminator && CountRun(s, i, c) >= runLength)
-            {
-                int run = CountRun(s, i, c);
-                if (run == runLength || (runLength == 1 && run > 1))
-                {
-                    break;
-                }
-            }
-
-            switch (c)
-            {
-                case '\\':
-                    if (i + 1 < s.Length && s[i + 1] == '\n')
-                    {
-                        FlushBuffer();
-                        nodes.Add(new LineBreakInline(true));
-                        i += 2;
-                        TrimTrailingSpaces(buffer);
-                        continue;
-                    }
-
-                    if (i + 1 < s.Length && Array.IndexOf(Escapable, s[i + 1]) >= 0)
-                    {
-                        buffer.Append(s[i + 1]);
-                        i += 2;
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-
-                case '\n':
-                {
-                    bool hard = EndsWithTwoSpaces(buffer) || options.DoubleLineBreaks;
-                    TrimTrailingSpaces(buffer);
-                    FlushBuffer();
-                    nodes.Add(new LineBreakInline(hard));
-                    i++;
-                    while (i < s.Length && s[i] == ' ')
-                    {
-                        i++;
-                    }
-
-                    continue;
-                }
-
-                case '`':
-                {
-                    int tickRun = CountRun(s, i, '`');
-                    int close = FindBacktickClose(s, i + tickRun, tickRun);
-                    if (close < 0)
-                    {
-                        buffer.Append('`', tickRun);
-                        i += tickRun;
-                        continue;
-                    }
-
-                    FlushBuffer();
-                    string code = s[(i + tickRun)..close].Replace('\n', ' ');
-                    if (code.Length > 2 && code[0] == ' ' && code[^1] == ' ' && code.Trim().Length > 0)
-                    {
-                        code = code[1..^1];
-                    }
-
-                    nodes.Add(new CodeInline(code));
-                    i = close + tickRun;
-                    continue;
-                }
-
-                case '!' when i + 1 < s.Length && s[i + 1] == '[':
-                {
-                    if (TryParseImage(s, ref i, out Inline? image))
-                    {
-                        FlushBuffer();
-                        nodes.Add(image!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case '[':
-                {
-                    if (TryParseLinkOrFootnote(s, ref i, out Inline? link))
-                    {
-                        FlushBuffer();
-                        nodes.Add(link!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case '^' when options.Footnotes && i + 1 < s.Length && s[i + 1] == '[':
-                {
-                    if (TryParseInlineNote(s, ref i, out Inline? note))
-                    {
-                        FlushBuffer();
-                        nodes.Add(note!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case '*':
-                case '_':
-                {
-                    // CommonMark delimiter run: collected and resolved after the whole
-                    // sequence is parsed (process emphasis over the delimiter stack).
-                    int run = CountRun(s, i, c);
-                    ComputeFlanking(s, i, run, c, out bool canOpen, out bool canClose);
-                    if (!canOpen && !canClose)
-                    {
-                        buffer.Append(c, run);
-                        i += run;
-                        continue;
-                    }
-
-                    FlushBuffer();
-                    var placeholder = new TextInline(new string(c, run));
-                    nodes.Add(placeholder);
-                    (delims ??= []).Add(new Delimiter
-                    {
-                        Marker = c,
-                        Count = run,
-                        OriginalLength = run,
-                        CanOpen = canOpen,
-                        CanClose = canClose,
-                        Placeholder = placeholder,
-                    });
-                    i += run;
-                    continue;
-                }
-
-                case '~':
-                case '=':
-                case '^':
-                {
-                    int run = CountRun(s, i, c);
-                    if (TryParseStyled(s, ref i, c, run, out Inline? styled))
-                    {
-                        FlushBuffer();
-                        nodes.Add(styled!);
-                        continue;
-                    }
-
-                    buffer.Append(c, run);
-                    i += run;
-                    continue;
-                }
-
-                case '$' when options.Math:
-                {
-                    if (TryParseMath(s, ref i, out Inline? math))
-                    {
-                        FlushBuffer();
-                        nodes.Add(math!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case ':' when options.Emoji:
-                {
-                    int probe = i;
-                    if (Emoji.TryParseAt(s, ref probe, out string? emoji))
-                    {
-                        FlushBuffer();
-                        nodes.Add(new TextInline(emoji!));
-                        i = probe;
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case '<':
-                {
-                    if (TryParseAutolink(s, ref i, out Inline? auto))
-                    {
-                        FlushBuffer();
-                        nodes.Add(auto!);
-                        continue;
-                    }
-
-                    if (TryParseSafeHtml(s, ref i, out Inline? safe))
-                    {
-                        FlushBuffer();
-                        nodes.Add(safe!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                case 'h' or 'H' or 'w' or 'W' or 'f' or 'F' when options.Autolinks:
-                {
-                    if (TryParseBareUrl(s, ref i, out Inline? bare))
-                    {
-                        FlushBuffer();
-                        nodes.Add(bare!);
-                        continue;
-                    }
-
-                    buffer.Append(c);
-                    i++;
-                    continue;
-                }
-
-                default:
-                    buffer.Append(c);
-                    i++;
-                    continue;
-            }
-        }
-
-        TrimTrailingSpaces(buffer);
-        FlushBuffer();
-        return delims is { Count: > 0 } ? ResolveEmphasis(nodes, delims) : nodes;
-    }
-
-    // ------------------------------------------------------------- emphasis
-
-    /// <summary>A <c>*</c>/<c>_</c> run on the delimiter stack (CommonMark "process emphasis").</summary>
-    private sealed class Delimiter
-    {
-        public char Marker;
-        public int Count;
-        public int OriginalLength;
-        public bool CanOpen;
-        public bool CanClose;
-        public bool Removed;
-        public required TextInline Placeholder;
-        public LinkedListNode<object>? Node;
     }
 
     private static void ComputeFlanking(string s, int start, int run, char marker, out bool canOpen, out bool canClose)
@@ -618,6 +405,541 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         delimiter.Node = null;
     }
 
+    private static int FindBacktickClose(string s, int from, int run)
+    {
+        for (int j = from; j < s.Length; j++)
+        {
+            if (s[j] != '`')
+            {
+                continue;
+            }
+
+            int candidate = CountRun(s, j, '`');
+            if (candidate == run)
+            {
+                return j;
+            }
+
+            j += candidate - 1;
+        }
+
+        return -1;
+    }
+
+    private static int? ParseWidthAttribute(string attributes)
+    {
+        foreach (string part in attributes.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!part.StartsWith("width=", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string value = part[6..].TrimEnd('p', 'x', '%');
+            if (int.TryParse(value, out int width) && width > 0)
+            {
+                return width;
+            }
+        }
+
+        return null;
+    }
+
+    private static int FindClosingBracket(string s, int open)
+    {
+        int depth = 0;
+        for (int j = open + 1; j < s.Length; j++)
+        {
+            char c = s[j];
+            if (c == '\\')
+            {
+                j++;
+                continue;
+            }
+
+            if (c == '`')
+            {
+                int run = CountRun(s, j, '`');
+                int close = FindBacktickClose(s, j + run, run);
+                if (close > 0)
+                {
+                    j = close + run - 1;
+                }
+
+                continue;
+            }
+
+            if (c == '[')
+            {
+                depth++;
+            }
+            else if (c == ']')
+            {
+                if (depth == 0)
+                {
+                    return j;
+                }
+
+                depth--;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Parses <c>(dest "title")</c>; returns the index after <c>)</c> or -1.</summary>
+    private static int ParseDestination(string s, int openParen, out string url, out string? title)
+    {
+        url = string.Empty;
+        title = null;
+        int j = openParen + 1;
+
+        while (j < s.Length && s[j] is ' ' or '\t')
+        {
+            j++;
+        }
+
+        var sb = new StringBuilder(32);
+        if (j < s.Length && s[j] == '<')
+        {
+            j++;
+            while (j < s.Length && s[j] != '>')
+            {
+                if (s[j] == '\\' && j + 1 < s.Length)
+                {
+                    sb.Append(s[j + 1]);
+                    j += 2;
+                    continue;
+                }
+
+                sb.Append(s[j]);
+                j++;
+            }
+
+            if (j >= s.Length)
+            {
+                return -1;
+            }
+
+            j++;
+        }
+        else
+        {
+            int depth = 0;
+            while (j < s.Length)
+            {
+                char c = s[j];
+                if (c == '\\' && j + 1 < s.Length)
+                {
+                    sb.Append(s[j + 1]);
+                    j += 2;
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    depth++;
+                }
+                else if (c == ')')
+                {
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+
+                    depth--;
+                }
+                else if (char.IsWhiteSpace(c))
+                {
+                    break;
+                }
+
+                sb.Append(c);
+                j++;
+            }
+        }
+
+        url = sb.ToString();
+
+        while (j < s.Length && s[j] is ' ' or '\t')
+        {
+            j++;
+        }
+
+        if (j < s.Length && (s[j] == '"' || s[j] == '\'' || s[j] == '('))
+        {
+            char quote = s[j] == '(' ? ')' : s[j];
+            int closeQuote = s.IndexOf(quote, j + 1);
+            if (closeQuote > j)
+            {
+                title = s[(j + 1)..closeQuote];
+                j = closeQuote + 1;
+            }
+        }
+
+        while (j < s.Length && s[j] is ' ' or '\t')
+        {
+            j++;
+        }
+
+        if (j >= s.Length || s[j] != ')')
+        {
+            return -1;
+        }
+
+        return j + 1;
+    }
+
+    // --------------------------------------------------------------- helpers
+    private static int CountRun(string s, int start, char c)
+    {
+        int i = start;
+        while (i < s.Length && s[i] == c)
+        {
+            i++;
+        }
+
+        return i - start;
+    }
+
+    private static bool EndsWithTwoSpaces(StringBuilder sb) =>
+        sb.Length >= 2 && sb[^1] == ' ' && sb[^2] == ' ';
+
+    private static void TrimTrailingSpaces(StringBuilder sb)
+    {
+        while (sb.Length > 0 && sb[^1] == ' ')
+        {
+            sb.Length--;
+        }
+    }
+
+    private static void AppendPlainText(IReadOnlyList<Inline> inlines, StringBuilder sb)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline)
+            {
+                case TextInline text:
+                    sb.Append(text.Text);
+                    break;
+                case CodeInline code:
+                    sb.Append(code.Text);
+                    break;
+                case StyledInline styled:
+                    AppendPlainText(styled.Children, sb);
+                    break;
+                case LinkInline link:
+                    AppendPlainText(link.Children, sb);
+                    break;
+                case ImageInline image:
+                    sb.Append(image.Alt);
+                    break;
+                case MathInline math:
+                    sb.Append(math.Tex);
+                    break;
+                case LineBreakInline:
+                    sb.Append(' ');
+                    break;
+                case FootnoteRefInline foot:
+                    sb.Append('[').Append(foot.Index).Append(']');
+                    break;
+                case KbdInline kbd:
+                    sb.Append(kbd.Text);
+                    break;
+            }
+        }
+    }
+
+    private Inline[] ParseNested(string text)
+    {
+        if (_depth >= MaxNesting)
+        {
+            return text.Length == 0 ? [] : [new TextInline(text)];
+        }
+
+        _depth++;
+        try
+        {
+            int index = 0;
+            var nodes = ParseSequence(text, ref index, '\0', 0);
+            return nodes.Count == 0 ? [] : nodes.ToArray();
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private List<Inline> ParseSequence(string s, ref int i, char terminator, int runLength)
+    {
+        var nodes = new List<Inline>(8);
+        var buffer = new StringBuilder(64);
+        List<Delimiter>? delims = null;
+
+        void FlushBuffer()
+        {
+            if (buffer.Length == 0)
+            {
+                return;
+            }
+
+            string chunk = buffer.ToString();
+            buffer.Clear();
+            chunk = Collapse(chunk);
+            if (chunk.Length == 0)
+            {
+                return;
+            }
+
+            string decoded = Entities.Decode(chunk);
+            if (options.SmartPunctuation)
+            {
+                decoded = SmartTypography.Apply(decoded);
+            }
+
+            nodes.Add(new TextInline(decoded));
+        }
+
+        while (i < s.Length)
+        {
+            char c = s[i];
+
+            if (terminator != 0 && c == terminator && CountRun(s, i, c) >= runLength)
+            {
+                int run = CountRun(s, i, c);
+                if (run == runLength || (runLength == 1 && run > 1))
+                {
+                    break;
+                }
+            }
+
+            switch (c)
+            {
+                case '\\':
+                    if (i + 1 < s.Length && s[i + 1] == '\n')
+                    {
+                        FlushBuffer();
+                        nodes.Add(new LineBreakInline(true));
+                        i += 2;
+                        TrimTrailingSpaces(buffer);
+                        continue;
+                    }
+
+                    if (i + 1 < s.Length && Array.IndexOf(Escapable, s[i + 1]) >= 0)
+                    {
+                        buffer.Append(s[i + 1]);
+                        i += 2;
+                        continue;
+                    }
+
+                    buffer.Append(c);
+                    i++;
+                    continue;
+
+                case '\n':
+                    {
+                        bool hard = EndsWithTwoSpaces(buffer) || options.DoubleLineBreaks;
+                        TrimTrailingSpaces(buffer);
+                        FlushBuffer();
+                        nodes.Add(new LineBreakInline(hard));
+                        i++;
+                        while (i < s.Length && s[i] == ' ')
+                        {
+                            i++;
+                        }
+
+                        continue;
+                    }
+
+                case '`':
+                    {
+                        int tickRun = CountRun(s, i, '`');
+                        int close = FindBacktickClose(s, i + tickRun, tickRun);
+                        if (close < 0)
+                        {
+                            buffer.Append('`', tickRun);
+                            i += tickRun;
+                            continue;
+                        }
+
+                        FlushBuffer();
+                        string code = s[(i + tickRun)..close].Replace('\n', ' ');
+                        if (code.Length > 2 && code[0] == ' ' && code[^1] == ' ' && code.Trim().Length > 0)
+                        {
+                            code = code[1..^1];
+                        }
+
+                        nodes.Add(new CodeInline(code));
+                        i = close + tickRun;
+                        continue;
+                    }
+
+                case '!' when i + 1 < s.Length && s[i + 1] == '[':
+                    {
+                        if (TryParseImage(s, ref i, out Inline? image))
+                        {
+                            FlushBuffer();
+                            nodes.Add(image!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case '[':
+                    {
+                        if (TryParseLinkOrFootnote(s, ref i, out Inline? link))
+                        {
+                            FlushBuffer();
+                            nodes.Add(link!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case '^' when options.Footnotes && i + 1 < s.Length && s[i + 1] == '[':
+                    {
+                        if (TryParseInlineNote(s, ref i, out Inline? note))
+                        {
+                            FlushBuffer();
+                            nodes.Add(note!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case '*':
+                case '_':
+                    {
+                        // CommonMark delimiter run: collected and resolved after the whole
+                        // sequence is parsed (process emphasis over the delimiter stack).
+                        int run = CountRun(s, i, c);
+                        ComputeFlanking(s, i, run, c, out bool canOpen, out bool canClose);
+                        if (!canOpen && !canClose)
+                        {
+                            buffer.Append(c, run);
+                            i += run;
+                            continue;
+                        }
+
+                        FlushBuffer();
+                        var placeholder = new TextInline(new string(c, run));
+                        nodes.Add(placeholder);
+                        (delims ??= []).Add(new Delimiter
+                        {
+                            Marker = c,
+                            Count = run,
+                            OriginalLength = run,
+                            CanOpen = canOpen,
+                            CanClose = canClose,
+                            Placeholder = placeholder,
+                        });
+                        i += run;
+                        continue;
+                    }
+
+                case '~':
+                case '=':
+                case '^':
+                    {
+                        int run = CountRun(s, i, c);
+                        if (TryParseStyled(s, ref i, c, run, out Inline? styled))
+                        {
+                            FlushBuffer();
+                            nodes.Add(styled!);
+                            continue;
+                        }
+
+                        buffer.Append(c, run);
+                        i += run;
+                        continue;
+                    }
+
+                case '$' when options.Math:
+                    {
+                        if (TryParseMath(s, ref i, out Inline? math))
+                        {
+                            FlushBuffer();
+                            nodes.Add(math!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case ':' when options.Emoji:
+                    {
+                        int probe = i;
+                        if (Emoji.TryParseAt(s, ref probe, out string? emoji))
+                        {
+                            FlushBuffer();
+                            nodes.Add(new TextInline(emoji!));
+                            i = probe;
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case '<':
+                    {
+                        if (TryParseAutolink(s, ref i, out Inline? auto))
+                        {
+                            FlushBuffer();
+                            nodes.Add(auto!);
+                            continue;
+                        }
+
+                        if (TryParseSafeHtml(s, ref i, out Inline? safe))
+                        {
+                            FlushBuffer();
+                            nodes.Add(safe!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                case 'h' or 'H' or 'w' or 'W' or 'f' or 'F' when options.Autolinks:
+                    {
+                        if (TryParseBareUrl(s, ref i, out Inline? bare))
+                        {
+                            FlushBuffer();
+                            nodes.Add(bare!);
+                            continue;
+                        }
+
+                        buffer.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                default:
+                    buffer.Append(c);
+                    i++;
+                    continue;
+            }
+        }
+
+        TrimTrailingSpaces(buffer);
+        FlushBuffer();
+        return delims is { Count: > 0 } ? ResolveEmphasis(nodes, delims) : nodes;
+    }
+
     private bool TryParseStyled(string s, ref int i, char marker, int run, out Inline? result)
     {
         result = null;
@@ -698,27 +1020,6 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         result = new StyledInline(style, ParseNested(s[start..close]));
         i = close + run;
         return true;
-    }
-
-    private static int FindBacktickClose(string s, int from, int run)
-    {
-        for (int j = from; j < s.Length; j++)
-        {
-            if (s[j] != '`')
-            {
-                continue;
-            }
-
-            int candidate = CountRun(s, j, '`');
-            if (candidate == run)
-            {
-                return j;
-            }
-
-            j += candidate - 1;
-        }
-
-        return -1;
     }
 
     // ----------------------------------------------------------------- links
@@ -947,198 +1248,9 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         return true;
     }
 
-    private static int? ParseWidthAttribute(string attributes)
-    {
-        foreach (string part in attributes.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (!part.StartsWith("width=", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            string value = part[6..].TrimEnd('p', 'x', '%');
-            if (int.TryParse(value, out int width) && width > 0)
-            {
-                return width;
-            }
-        }
-
-        return null;
-    }
-
     private Inline[] ParseChildren(string text) => ParseNested(text);
 
-    private static int FindClosingBracket(string s, int open)
-    {
-        int depth = 0;
-        for (int j = open + 1; j < s.Length; j++)
-        {
-            char c = s[j];
-            if (c == '\\')
-            {
-                j++;
-                continue;
-            }
-
-            if (c == '`')
-            {
-                int run = CountRun(s, j, '`');
-                int close = FindBacktickClose(s, j + run, run);
-                if (close > 0)
-                {
-                    j = close + run - 1;
-                }
-
-                continue;
-            }
-
-            if (c == '[')
-            {
-                depth++;
-            }
-            else if (c == ']')
-            {
-                if (depth == 0)
-                {
-                    return j;
-                }
-
-                depth--;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Parses <c>(dest "title")</c>; returns the index after <c>)</c> or -1.</summary>
-    private static int ParseDestination(string s, int openParen, out string url, out string? title)
-    {
-        url = string.Empty;
-        title = null;
-        int j = openParen + 1;
-
-        while (j < s.Length && s[j] is ' ' or '\t')
-        {
-            j++;
-        }
-
-        var sb = new StringBuilder(32);
-        if (j < s.Length && s[j] == '<')
-        {
-            j++;
-            while (j < s.Length && s[j] != '>')
-            {
-                if (s[j] == '\\' && j + 1 < s.Length)
-                {
-                    sb.Append(s[j + 1]);
-                    j += 2;
-                    continue;
-                }
-
-                sb.Append(s[j]);
-                j++;
-            }
-
-            if (j >= s.Length)
-            {
-                return -1;
-            }
-
-            j++;
-        }
-        else
-        {
-            int depth = 0;
-            while (j < s.Length)
-            {
-                char c = s[j];
-                if (c == '\\' && j + 1 < s.Length)
-                {
-                    sb.Append(s[j + 1]);
-                    j += 2;
-                    continue;
-                }
-
-                if (c == '(')
-                {
-                    depth++;
-                }
-                else if (c == ')')
-                {
-                    if (depth == 0)
-                    {
-                        break;
-                    }
-
-                    depth--;
-                }
-                else if (char.IsWhiteSpace(c))
-                {
-                    break;
-                }
-
-                sb.Append(c);
-                j++;
-            }
-        }
-
-        url = sb.ToString();
-
-        while (j < s.Length && s[j] is ' ' or '\t')
-        {
-            j++;
-        }
-
-        if (j < s.Length && (s[j] == '"' || s[j] == '\'' || s[j] == '('))
-        {
-            char quote = s[j] == '(' ? ')' : s[j];
-            int closeQuote = s.IndexOf(quote, j + 1);
-            if (closeQuote > j)
-            {
-                title = s[(j + 1)..closeQuote];
-                j = closeQuote + 1;
-            }
-        }
-
-        while (j < s.Length && s[j] is ' ' or '\t')
-        {
-            j++;
-        }
-
-        if (j >= s.Length || s[j] != ')')
-        {
-            return -1;
-        }
-
-        return j + 1;
-    }
-
-    public static string NormalizeLabel(string label)
-    {
-        var sb = new StringBuilder(label.Length);
-        bool space = false;
-        foreach (char c in label.Trim())
-        {
-            if (char.IsWhiteSpace(c))
-            {
-                space = true;
-                continue;
-            }
-
-            if (space && sb.Length > 0)
-            {
-                sb.Append(' ');
-                space = false;
-            }
-
-            sb.Append(char.ToLowerInvariant(c));
-        }
-
-        return sb.ToString();
-    }
-
     // ------------------------------------------------------------------ math
-
     private bool TryParseMath(string s, ref int i, out Inline? result)
     {
         result = null;
@@ -1398,90 +1510,6 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         return true;
     }
 
-    public static string SanitizeUrl(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return string.Empty;
-        }
-
-        var cleaned = new StringBuilder(url.Length);
-        foreach (char c in url)
-        {
-            if (c <= '\u001F' || c == '\u007F')
-            {
-                continue;
-            }
-
-            cleaned.Append(c);
-        }
-
-        string value = cleaned.ToString().Trim();
-        if (value.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        int colon = value.IndexOf(':');
-        if (colon >= 0)
-        {
-            int slash = value.IndexOf('/');
-            int question = value.IndexOf('?');
-            int hash = value.IndexOf('#');
-            bool beforePath = (slash < 0 || colon < slash)
-                && (question < 0 || colon < question)
-                && (hash < 0 || colon < hash);
-            if (beforePath)
-            {
-                string scheme = value[..colon].ToLowerInvariant();
-                if (scheme is "http" or "https" or "mailto" or "ftp")
-                {
-                    return value;
-                }
-
-                if (scheme == "data")
-                {
-                    string rest = value[(colon + 1)..];
-                    if (rest.StartsWith("image/png;", StringComparison.OrdinalIgnoreCase)
-                        || rest.StartsWith("image/jpeg;", StringComparison.OrdinalIgnoreCase)
-                        || rest.StartsWith("image/gif;", StringComparison.OrdinalIgnoreCase)
-                        || rest.StartsWith("image/webp;", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return value;
-                    }
-                }
-
-                return string.Empty;
-            }
-        }
-
-        return value;
-    }
-
-    // --------------------------------------------------------------- helpers
-
-    private static int CountRun(string s, int start, char c)
-    {
-        int i = start;
-        while (i < s.Length && s[i] == c)
-        {
-            i++;
-        }
-
-        return i - start;
-    }
-
-    private static bool EndsWithTwoSpaces(StringBuilder sb) =>
-        sb.Length >= 2 && sb[^1] == ' ' && sb[^2] == ' ';
-
-    private static void TrimTrailingSpaces(StringBuilder sb)
-    {
-        while (sb.Length > 0 && sb[^1] == ' ')
-        {
-            sb.Length--;
-        }
-    }
-
     private string Collapse(string text)
     {
         if (text.IndexOf("  ", StringComparison.Ordinal) < 0)
@@ -1516,50 +1544,18 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
         return sb.ToString();
     }
 
-    /// <summary>Renders inline nodes back to plain text (TOC, search, exports).</summary>
-    public static string PlainText(IReadOnlyList<Inline> inlines)
-    {
-        var sb = new StringBuilder();
-        AppendPlainText(inlines, sb);
-        return sb.ToString();
-    }
+    // ------------------------------------------------------------- emphasis
 
-    private static void AppendPlainText(IReadOnlyList<Inline> inlines, StringBuilder sb)
+    /// <summary>A <c>*</c>/<c>_</c> run on the delimiter stack (CommonMark "process emphasis").</summary>
+    private sealed class Delimiter
     {
-        foreach (var inline in inlines)
-        {
-            switch (inline)
-            {
-                case TextInline text:
-                    sb.Append(text.Text);
-                    break;
-                case CodeInline code:
-                    sb.Append(code.Text);
-                    break;
-                case StyledInline styled:
-                    AppendPlainText(styled.Children, sb);
-                    break;
-                case LinkInline link:
-                    AppendPlainText(link.Children, sb);
-                    break;
-                case ImageInline image:
-                    sb.Append(image.Alt);
-                    break;
-                case MathInline math:
-                    sb.Append(math.Tex);
-                    break;
-                case LineBreakInline:
-                    sb.Append(' ');
-                    break;
-                case FootnoteRefInline foot:
-                    sb.Append('[').Append(foot.Index).Append(']');
-                    break;
-                case KbdInline kbd:
-                    sb.Append(kbd.Text);
-                    break;
-            }
-        }
+        public char Marker;
+        public int Count;
+        public int OriginalLength;
+        public bool CanOpen;
+        public bool CanClose;
+        public bool Removed;
+        public required TextInline Placeholder;
+        public LinkedListNode<object>? Node;
     }
 }
-
-

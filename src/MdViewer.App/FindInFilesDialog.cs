@@ -51,7 +51,7 @@ public sealed class FindInFilesDialog : Form
 
     public FindInFilesResult? LastResult { get; private set; }
 
-    public void SetQuery(string query, string folder, string pattern = "*.md;*.txt") 
+    public void SetQuery(string query, string folder, string pattern = "*.md;*.txt")
     {
         _query.Text = query;
         _folder.Text = folder;

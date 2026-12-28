@@ -11,15 +11,35 @@ public static class Report
 {
     public static int Run(string[] args)
     {
-        string? input = null; float width = 900f; string theme = "light"; bool deep = false;
+        string? input = null;
+        float width = 900f;
+        string theme = "light";
+        bool deep = false;
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--report") input = args[++i];
-            else if (args[i] == "--width") width = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
-            else if (args[i] == "--theme") theme = args[++i];
-            else if (args[i] == "--deep") deep = true;
+            if (args[i] == "--report")
+            {
+                input = args[++i];
+            }
+            else if (args[i] == "--width")
+            {
+                width = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else if (args[i] == "--theme")
+            {
+                theme = args[++i];
+            }
+            else if (args[i] == "--deep")
+            {
+                deep = true;
+            }
         }
-        if (input is null) { Console.Error.WriteLine("usage: --report file.md [--deep]"); return 2; }
+
+        if (input is null)
+        {
+            Console.Error.WriteLine("usage: --report file.md [--deep]");
+            return 2;
+        }
 
         var doc = new MarkdownParser().Parse(File.ReadAllText(input), MarkdownOptions.Default, Path.GetFullPath(input));
         using var renderer = new MarkdownRenderer(ThemeCatalog.Resolve(theme), 1f);
@@ -30,13 +50,22 @@ public static class Report
         float previousBottom = -1f;
         foreach (var b in layout.Blocks)
         {
-            string name = b.Source.GetType().Name.Replace("Block", "");
-            string flag = b.Top < previousBottom - 0.5f ? "  <-- OVERLAP" : "";
-            if (b.Height <= 0) flag += "  <-- ZERO HEIGHT";
-            Console.WriteLine($"{"",2}{name,-20} {b.Top,8:0.0} {b.Height,8:0.0} {b.Width,8:0.0}{flag}");
-            if (deep) Dump(b, 4);
+            string name = b.Source.GetType().Name.Replace("Block", string.Empty);
+            string flag = b.Top < previousBottom - 0.5f ? "  <-- OVERLAP" : string.Empty;
+            if (b.Height <= 0)
+            {
+                flag += "  <-- ZERO HEIGHT";
+            }
+
+            Console.WriteLine($"{string.Empty,2}{name,-20} {b.Top,8:0.0} {b.Height,8:0.0} {b.Width,8:0.0}{flag}");
+            if (deep)
+            {
+                Dump(b, 4);
+            }
+
             previousBottom = b.Bottom;
         }
+
         Console.WriteLine($"anchors={layout.Anchors.Count}  links={layout.Links.Count}");
         return 0;
     }
@@ -54,14 +83,26 @@ public static class Report
                 foreach (var item in l.Items)
                 {
                     Console.WriteLine($"{pad}item marker={item.Marker.Top:0}/{item.Marker.Height:0} task={item.Task} n={item.Number}");
-                    foreach (var child in item.Children) Dump(child, indent + 2);
+                    foreach (var child in item.Children)
+                    {
+                        Dump(child, indent + 2);
+                    }
                 }
+
                 break;
             case QuoteVisual q:
-                foreach (var child in q.Children) Dump(child, indent + 2);
+                foreach (var child in q.Children)
+                {
+                    Dump(child, indent + 2);
+                }
+
                 break;
             case AlertVisual a:
-                foreach (var child in a.Children) Dump(child, indent + 2);
+                foreach (var child in a.Children)
+                {
+                    Dump(child, indent + 2);
+                }
+
                 break;
             case TableVisual tb:
                 Console.WriteLine($"{pad}cols={string.Join(",", tb.ColumnWidths.Select(w => w.ToString("0")))} rows={string.Join(",", tb.RowHeights.Select(w => w.ToString("0")))} header={tb.HeaderHeight:0}");
@@ -72,4 +113,3 @@ public static class Report
         }
     }
 }
-

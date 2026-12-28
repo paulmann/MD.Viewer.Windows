@@ -14,15 +14,6 @@ public sealed class MathLayout(FontBook fonts, Color color)
     private const float Axis = 0.25f;
     private const float RuleThickness = 0.05f;
     private const int MaxLayoutDepth = 100;
-    private int _depth;
-
-    private readonly record struct Ctx(float Size, bool Display, int Level, bool Bold = false, Color? Ink = null)
-    {
-        public Ctx Script() => this with { Size = Size * 0.72f, Display = false, Level = Level + 1 };
-
-        public Ctx TextStyle() => this with { Display = false, Size = Size * 0.94f };
-    }
-
     private static readonly Dictionary<string, Color> NamedColors = new(StringComparer.OrdinalIgnoreCase)
     {
         ["black"] = Color.FromArgb(0, 0, 0),
@@ -47,6 +38,33 @@ public sealed class MathLayout(FontBook fonts, Color color)
         ["maroon"] = Color.FromArgb(120, 20, 30),
         ["lime"] = Color.FromArgb(110, 200, 40),
     };
+
+    private int _depth;
+
+    public MathBox Build(MathLines lines, float size, bool display)
+    {
+        var ctx = new Ctx(size, display, 0);
+        if (lines.Rows.Count == 1)
+        {
+            return Build(lines.Rows[0], ctx);
+        }
+
+        var stack = new MathStackBox();
+        float y = 0f;
+        foreach (MathRow row in lines.Rows)
+        {
+            MathBox rowBox = Build(row, ctx);
+            if (stack.Width > 0 || stack.Height > 0)
+            {
+                y += rowBox.Ascent + (ctx.Size * 0.5f);
+            }
+
+            stack.Add(rowBox, y, 0f);
+            y += rowBox.Depth;
+        }
+
+        return stack;
+    }
 
     private static Color? ResolveColor(string name)
     {
@@ -80,159 +98,6 @@ public sealed class MathLayout(FontBook fonts, Color color)
         }
 
         return NamedColors.TryGetValue(value, out Color color) ? color : null;
-    }
-
-    public MathBox Build(MathLines lines, float size, bool display)
-    {
-        var ctx = new Ctx(size, display, 0);
-        if (lines.Rows.Count == 1)
-        {
-            return Build(lines.Rows[0], ctx);
-        }
-
-        var stack = new MathStackBox();
-        float y = 0f;
-        foreach (MathRow row in lines.Rows)
-        {
-            MathBox rowBox = Build(row, ctx);
-            if (stack.Width > 0 || stack.Height > 0)
-            {
-                y += rowBox.Ascent + ctx.Size * 0.5f;
-            }
-
-            stack.Add(rowBox, y, 0f);
-            y += rowBox.Depth;
-        }
-
-        return stack;
-    }
-
-    private MathBox Build(MathNode node, Ctx ctx)
-    {
-        if (_depth >= MaxLayoutDepth)
-        {
-            return new MathSpaceBox(0f, 0f, 0f);
-        }
-
-        _depth++;
-        try
-        {
-            return BuildNode(node, ctx);
-        }
-        finally
-        {
-            _depth--;
-        }
-    }
-
-    private MathBox BuildNode(MathNode node, Ctx ctx)
-    {
-        switch (node)
-        {
-            case MathRow row:
-                return BuildRow(row, ctx);
-
-            case MathAtom atom:
-                return BuildAtom(atom, ctx);
-
-            case FormulaText text:
-                return BuildText(text, ctx);
-
-            case MathSpace space:
-                return new MathSpaceBox(space.Em * ctx.Size, ctx.Size * 0.55f, ctx.Size * 0.2f);
-
-            case MathFraction fraction:
-                return BuildFraction(fraction, ctx);
-
-            case MathRadical radical:
-                return BuildRadical(radical, ctx);
-
-            case MathScripts scripts:
-                return BuildScripts(scripts, ctx);
-
-            case MathLeftRight delimited:
-                return BuildDelimited(delimited, ctx);
-
-            case MathAccent accent:
-                return BuildAccent(accent, ctx);
-
-            case MathMatrix matrix:
-                return BuildMatrix(matrix, ctx);
-
-            case MathStyle style:
-                return Build(style.Body, ctx with { Display = style.Display });
-
-            case MathStack stack:
-                return BuildStack(stack, ctx);
-
-            case MathStacked stacked:
-                return BuildStacked(stacked, ctx);
-
-            case MathFramed framed:
-                return BuildFramed(framed, ctx);
-
-            case MathCancel cancel:
-                return new MathCancelBox(Build(cancel.Body, ctx), cancel.Kind, MathF.Max(1f, ctx.Size * 0.055f));
-
-            case MathRule rule:
-                return new MathRuleBox(rule.WidthEm * ctx.Size, rule.HeightEm * ctx.Size);
-
-            case MathShift shift:
-                return new MathShiftBox(Build(shift.Body, ctx), shift.DxEm * ctx.Size, shift.DyEm * ctx.Size,
-                    float.IsNaN(shift.WidthEm) ? float.NaN : shift.WidthEm * ctx.Size, paints: true);
-
-            case MathClass klass:
-                return Build(klass.Body, ctx);
-
-            case MathBold bold:
-                return Build(bold.Body, ctx with { Bold = true });
-
-            case MathPhantom phantom:
-                return new MathPhantomBox(Build(phantom.Body, ctx), phantom.KeepWidth, phantom.KeepHeight);
-
-            case MathHLine:
-                return new MathSpaceBox(0f, 0f, 0f);
-
-            case MathColor colored:
-                return Build(colored.Body, ctx with { Ink = ResolveColor(colored.Color) ?? ctx.Ink });
-
-            case MathUnsupported unsupported:
-                return BuildFallback("\\" + unsupported.Tex.TrimStart('\\'), ctx);
-
-            default:
-                return BuildFallback(node.ToString() ?? "?", ctx);
-        }
-    }
-
-    // ------------------------------------------------------------------- rows
-
-    private MathBox BuildRow(MathRow row, Ctx ctx)
-    {
-        var box = new MathRowBox();
-        float x = 0f;
-        MathAtomKind? previous = null;
-
-        foreach (MathNode child in MergeAtoms(row.Children))
-        {
-            MathBox childBox = Build(child, ctx);
-            MathAtomKind kind = KindOf(child);
-            if (previous is MathAtomKind prev)
-            {
-                x += Spacing(prev, kind, ctx.Size);
-            }
-
-            box.Add(childBox, x);
-            x += childBox.Width;
-            previous = kind;
-        }
-
-        box.Finish(x);
-        if (box.Height <= 0f)
-        {
-            return new MathSpaceBox(0f, ctx.Size * 0.75f, ctx.Size * 0.22f);
-        }
-
-        return box;
     }
 
     /// <summary>
@@ -323,8 +188,138 @@ public sealed class MathLayout(FontBook fonts, Color color)
         _ => MathAtomKind.Ordinary,
     };
 
-    // ------------------------------------------------------------------ atoms
+    private MathBox Build(MathNode node, Ctx ctx)
+    {
+        if (_depth >= MaxLayoutDepth)
+        {
+            return new MathSpaceBox(0f, 0f, 0f);
+        }
 
+        _depth++;
+        try
+        {
+            return BuildNode(node, ctx);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private MathBox BuildNode(MathNode node, Ctx ctx)
+    {
+        switch (node)
+        {
+            case MathRow row:
+                return BuildRow(row, ctx);
+
+            case MathAtom atom:
+                return BuildAtom(atom, ctx);
+
+            case FormulaText text:
+                return BuildText(text, ctx);
+
+            case MathSpace space:
+                return new MathSpaceBox(space.Em * ctx.Size, ctx.Size * 0.55f, ctx.Size * 0.2f);
+
+            case MathFraction fraction:
+                return BuildFraction(fraction, ctx);
+
+            case MathRadical radical:
+                return BuildRadical(radical, ctx);
+
+            case MathScripts scripts:
+                return BuildScripts(scripts, ctx);
+
+            case MathLeftRight delimited:
+                return BuildDelimited(delimited, ctx);
+
+            case MathAccent accent:
+                return BuildAccent(accent, ctx);
+
+            case MathMatrix matrix:
+                return BuildMatrix(matrix, ctx);
+
+            case MathStyle style:
+                return Build(style.Body, ctx with { Display = style.Display });
+
+            case MathStack stack:
+                return BuildStack(stack, ctx);
+
+            case MathStacked stacked:
+                return BuildStacked(stacked, ctx);
+
+            case MathFramed framed:
+                return BuildFramed(framed, ctx);
+
+            case MathCancel cancel:
+                return new MathCancelBox(Build(cancel.Body, ctx), cancel.Kind, MathF.Max(1f, ctx.Size * 0.055f));
+
+            case MathRule rule:
+                return new MathRuleBox(rule.WidthEm * ctx.Size, rule.HeightEm * ctx.Size);
+
+            case MathShift shift:
+                return new MathShiftBox(
+                    Build(shift.Body, ctx),
+                    shift.DxEm * ctx.Size,
+                    shift.DyEm * ctx.Size,
+                    float.IsNaN(shift.WidthEm) ? float.NaN : shift.WidthEm * ctx.Size,
+                    paints: true);
+
+            case MathClass klass:
+                return Build(klass.Body, ctx);
+
+            case MathBold bold:
+                return Build(bold.Body, ctx with { Bold = true });
+
+            case MathPhantom phantom:
+                return new MathPhantomBox(Build(phantom.Body, ctx), phantom.KeepWidth, phantom.KeepHeight);
+
+            case MathHLine:
+                return new MathSpaceBox(0f, 0f, 0f);
+
+            case MathColor colored:
+                return Build(colored.Body, ctx with { Ink = ResolveColor(colored.Color) ?? ctx.Ink });
+
+            case MathUnsupported unsupported:
+                return BuildFallback("\\" + unsupported.Tex.TrimStart('\\'), ctx);
+
+            default:
+                return BuildFallback(node.ToString() ?? "?", ctx);
+        }
+    }
+
+    // ------------------------------------------------------------------- rows
+    private MathBox BuildRow(MathRow row, Ctx ctx)
+    {
+        var box = new MathRowBox();
+        float x = 0f;
+        MathAtomKind? previous = null;
+
+        foreach (MathNode child in MergeAtoms(row.Children))
+        {
+            MathBox childBox = Build(child, ctx);
+            MathAtomKind kind = KindOf(child);
+            if (previous is MathAtomKind prev)
+            {
+                x += Spacing(prev, kind, ctx.Size);
+            }
+
+            box.Add(childBox, x);
+            x += childBox.Width;
+            previous = kind;
+        }
+
+        box.Finish(x);
+        if (box.Height <= 0f)
+        {
+            return new MathSpaceBox(0f, ctx.Size * 0.75f, ctx.Size * 0.22f);
+        }
+
+        return box;
+    }
+
+    // ------------------------------------------------------------------ atoms
     private MathBox BuildAtom(MathAtom atom, Ctx ctx)
     {
         if (atom.Text.Length == 0)
@@ -418,23 +413,26 @@ public sealed class MathLayout(FontBook fonts, Color color)
         {
             if (i > 0)
             {
-                y += boxes[i].Ascent + inner.Size * 0.12f;
+                y += boxes[i].Ascent + (inner.Size * 0.12f);
             }
 
             column.Add(boxes[i], y, (width - boxes[i].Width) / 2f);
             y += boxes[i].Depth;
         }
 
-        return column;    }
+        return column;
+    }
 
     private MathBox BuildFramed(MathFramed framed, Ctx ctx)
     {
         MathBox body = Build(framed.Body, ctx);
         float rule = MathF.Max(1f, ctx.Size * 0.045f);
         float padding = framed.Kind == MathFrameKind.Padded ? ctx.Size * 0.3f : ctx.Size * 0.14f;
-        return new MathFramedBox(body, padding, rule, ctx.Size * 0.1f, padding + ctx.Size * 0.08f);
+        return new MathFramedBox(body, padding, rule, ctx.Size * 0.1f, padding + (ctx.Size * 0.08f));
     }
-    private MathBox BuildFraction(MathFraction fraction, Ctx ctx)    {
+
+    private MathBox BuildFraction(MathFraction fraction, Ctx ctx)
+    {
         Ctx inner = ctx.Display ? ctx : ctx.TextStyle();
         MathBox numerator = Build(fraction.Numerator, inner);
         MathBox denominator = Build(fraction.Denominator, inner);
@@ -445,17 +443,26 @@ public sealed class MathLayout(FontBook fonts, Color color)
         float pad = ctx.Size * 0.12f;
 
         float barY = fraction.Barred ? -axis : 0f;
-        float top = barY - bar / 2f - gap;
-        float bottom = barY + bar / 2f + gap;
+        float top = barY - (bar / 2f) - gap;
+        float bottom = barY + (bar / 2f) + gap;
         float numeratorBaseline = top - numerator.Depth;
         float denominatorBaseline = bottom + denominator.Ascent;
 
-        float width = MathF.Max(numerator.Width, denominator.Width) + pad * 2f;
-        float ascent = -(MathF.Min(numeratorBaseline - numerator.Ascent, barY - bar));
+        float width = MathF.Max(numerator.Width, denominator.Width) + (pad * 2f);
+        float ascent = -MathF.Min(numeratorBaseline - numerator.Ascent, barY - bar);
         float depth = MathF.Max(denominatorBaseline + denominator.Depth, barY + bar);
 
-        return new MathFractionBox(numerator, denominator, barY, bar, fraction.Barred,
-            width, ascent, depth, numeratorBaseline, denominatorBaseline);
+        return new MathFractionBox(
+            numerator,
+            denominator,
+            barY,
+            bar,
+            fraction.Barred,
+            width,
+            ascent,
+            depth,
+            numeratorBaseline,
+            denominatorBaseline);
     }
 
     private MathBox BuildRadical(MathRadical radical, Ctx ctx)
@@ -469,7 +476,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
         for (int step = 0; step < 12; step++)
         {
             Font probe = fonts.PixelFont(fonts.MathFamily, signSize, FontStyle.Regular);
-            if (fonts.Metrics(probe).Ascent >= body.Ascent + em * 0.12f || signSize > em * 5f)
+            if (fonts.Metrics(probe).Ascent >= body.Ascent + (em * 0.12f) || signSize > em * 5f)
             {
                 break;
             }
@@ -485,7 +492,6 @@ public sealed class MathLayout(FontBook fonts, Color color)
     }
 
     // ---------------------------------------------------------------- scripts
-
     private MathBox BuildScripts(MathScripts scripts, Ctx ctx)
     {
         MathBox baseBox = scripts.Base is null
@@ -501,27 +507,26 @@ public sealed class MathLayout(FontBook fonts, Color color)
             return new MathLimitsBox(baseBox, sup, sub, ctx.Size * 0.16f);
         }
 
-        float supBaseline = MathF.Max(baseBox.Ascent - ctx.Size * 0.22f, ctx.Size * 0.42f);
+        float supBaseline = MathF.Max(baseBox.Ascent - (ctx.Size * 0.22f), ctx.Size * 0.42f);
         float subBaseline = MathF.Max(baseBox.Depth * 0.55f, ctx.Size * 0.2f);
-        float dx = baseBox.Width - ctx.Size * 0.02f;
+        float dx = baseBox.Width - (ctx.Size * 0.02f);
         return new MathScriptBox(baseBox, sup, sub, dx, dx, supBaseline, subBaseline);
     }
 
     // ------------------------------------------------------------- delimiters
-
     private MathBox BuildDelimited(MathLeftRight delimited, Ctx ctx)
     {
         MathBox body = Build(delimited.Body, ctx);
-        float target = body.Height + ctx.Size * 0.16f;
+        float target = body.Height + (ctx.Size * 0.16f);
         MathBox open = Delimiter(delimited.Open, target, ctx);
         MathBox close = Delimiter(delimited.Close, target, ctx);
 
         var box = new MathRowBox();
         float x = 0f;
         box.Add(open, x);
-        x += open.Width + ctx.Size * 0.05f;
+        x += open.Width + (ctx.Size * 0.05f);
         box.Add(body, x);
-        x += body.Width + ctx.Size * 0.05f;
+        x += body.Width + (ctx.Size * 0.05f);
         box.Add(close, x);
         x += close.Width;
         box.Finish(x);
@@ -536,14 +541,22 @@ public sealed class MathLayout(FontBook fonts, Color color)
         }
 
         float axis = ctx.Size * Axis;
-        float ascent = target / 2f + axis;
-        float depth = MathF.Max(ctx.Size * 0.1f, target / 2f - axis);
+        float ascent = (target / 2f) + axis;
+        float depth = MathF.Max(ctx.Size * 0.1f, (target / 2f) - axis);
 
         if (text is "|" or "‖" or "||")
         {
             float width = text == "|" ? MathF.Max(1.2f, ctx.Size * 0.05f) : MathF.Max(2f, ctx.Size * 0.12f);
-            return new MathDelimiterBox(text, fonts.PixelFont(fonts.MathFamily, ctx.Size), ctx.Size, ctx.Size, line: true,
-                ctx.Ink ?? color, text == "|" ? width : width / 2f, ascent, depth);
+            return new MathDelimiterBox(
+                text,
+                fonts.PixelFont(fonts.MathFamily, ctx.Size),
+                ctx.Size,
+                ctx.Size,
+                line: true,
+                ctx.Ink ?? color,
+                text == "|" ? width : width / 2f,
+                ascent,
+                depth);
         }
 
         float size = ctx.Size;
@@ -561,7 +574,6 @@ public sealed class MathLayout(FontBook fonts, Color color)
     }
 
     // ---------------------------------------------------------------- accents
-
     private MathBox BuildAccent(MathAccent accent, Ctx ctx)
     {
         MathBox body = Build(accent.Body, ctx);
@@ -570,22 +582,40 @@ public sealed class MathLayout(FontBook fonts, Color color)
 
         if (ruleLike)
         {
-            return new MathAccentBox(body, accent.Mark, fonts.PixelFont(fonts.MathFamily, ctx.Size), ctx.Size,
-                0f, 0f, accent.Under, rule: true, rule, ctx.Ink ?? color);
+            return new MathAccentBox(
+                body,
+                accent.Mark,
+                fonts.PixelFont(fonts.MathFamily, ctx.Size),
+                ctx.Size,
+                0f,
+                0f,
+                accent.Under,
+                rule: true,
+                rule,
+                ctx.Ink ?? color);
         }
 
         Font markFont = fonts.PixelFont(fonts.MathFamily, ctx.Size * 0.8f, FontStyle.Regular);
         float markWidth = fonts.Measure(accent.Mark, markFont);
         float markX = MathF.Max(0f, (body.Width - markWidth) / 2f);
+
         // The mark lives in the upper part of its em box, so its baseline sits below
         // the top of the body: that puts the ink just above the letter.
-        float markBaseline = -body.Ascent + ctx.Size * 0.3f;
-        return new MathAccentBox(body, accent.Mark, markFont, fonts.Metrics(markFont).Ascent, markX, markBaseline,
-            under: false, rule: false, rule, ctx.Ink ?? color);
+        float markBaseline = -body.Ascent + (ctx.Size * 0.3f);
+        return new MathAccentBox(
+            body,
+            accent.Mark,
+            markFont,
+            fonts.Metrics(markFont).Ascent,
+            markX,
+            markBaseline,
+            under: false,
+            rule: false,
+            rule,
+            ctx.Ink ?? color);
     }
 
     // ---------------------------------------------------------------- matrices
-
     private MathBox BuildMatrix(MathMatrix matrix, Ctx ctx)
     {
         Ctx inner = ctx with { Display = true };
@@ -616,7 +646,7 @@ public sealed class MathLayout(FontBook fonts, Color color)
             }
         }
 
-        float totalWidth = columnWidths.Sum() + colGap * (columns - 1);
+        float totalWidth = columnWidths.Sum() + (colGap * (columns - 1));
         var grid = new MathMatrixBox();
 
         // Rows are stacked around the first baseline; the finished grid is then
@@ -658,19 +688,20 @@ public sealed class MathLayout(FontBook fonts, Color color)
             foreach (int index in ruleRows)
             {
                 float y = index <= 0
-                    ? baselines[0] - rowAscent[0] - rowGap * 0.5f
+                    ? baselines[0] - rowAscent[0] - (rowGap * 0.5f)
                     : index >= matrix.Rows.Count
-                        ? baselines[^1] + rowDepth[^1] + rowGap * 0.5f
-                        : baselines[index] - rowAscent[index] - rowGap * 0.5f;
+                        ? baselines[^1] + rowDepth[^1] + (rowGap * 0.5f)
+                        : baselines[index] - rowAscent[index] - (rowGap * 0.5f);
                 grid.AddRule(y, totalWidth, dashed: false);
             }
         }
 
         float axis = ctx.Size * Axis;
-        float centre = (grid.Ascent - grid.Depth) / 2f;        float dy = centre - axis;
+        float centre = (grid.Ascent - grid.Depth) / 2f;
+        float dy = centre - axis;
         MathBox centred = new MathOffsetBox(grid, dy, grid.Width, grid.Ascent + dy, grid.Depth - dy);
 
-        float target = grid.Height + ctx.Size * 0.1f;
+        float target = grid.Height + (ctx.Size * 0.1f);
         if (matrix.Open.Length == 0 && matrix.Close.Length == 0)
         {
             return centred;
@@ -681,13 +712,20 @@ public sealed class MathLayout(FontBook fonts, Color color)
         var box = new MathRowBox();
         float cursor = 0f;
         box.Add(open, cursor);
-        cursor += open.Width + ctx.Size * 0.08f;
+        cursor += open.Width + (ctx.Size * 0.08f);
         box.Add(centred, cursor);
-        cursor += centred.Width + ctx.Size * 0.08f;
+        cursor += centred.Width + (ctx.Size * 0.08f);
         box.Add(close, cursor);
         cursor += close.Width;
         box.Finish(cursor);
         _ = totalWidth;
         return box;
+    }
+
+    private readonly record struct Ctx(float Size, bool Display, int Level, bool Bold = false, Color? Ink = null)
+    {
+        public Ctx Script() => this with { Size = Size * 0.72f, Display = false, Level = Level + 1 };
+
+        public Ctx TextStyle() => this with { Display = false, Size = Size * 0.94f };
     }
 }

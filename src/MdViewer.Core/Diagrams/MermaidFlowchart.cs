@@ -14,37 +14,6 @@ public enum NodeShape
     StartEnd,
 }
 
-public sealed class FlowNode(string id, string label, NodeShape shape)
-{
-    public string Id { get; } = id;
-
-    public string Label { get; } = label;
-
-    public NodeShape Shape { get; } = shape;
-}
-
-public sealed class FlowEdge(string from, string to, string? label, bool dashed)
-{
-    public string From { get; } = from;
-
-    public string To { get; } = to;
-
-    public string? Label { get; } = label;
-
-    public bool Dashed { get; } = dashed;
-}
-
-public sealed class Flowchart
-{
-    public bool LeftToRight { get; set; }
-
-    public List<FlowNode> Nodes { get; } = [];
-
-    public List<FlowEdge> Edges { get; } = [];
-
-    public FlowNode? Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
-}
-
 /// <summary>
 /// Mermaid flowchart parser — the subset that documentation actually uses:
 /// <c>graph TD/LR</c>, node shapes, solid/dotted edges with labels, subgraphs
@@ -52,6 +21,8 @@ public sealed class Flowchart
 /// </summary>
 public static class MermaidFlowchart
 {
+    private static readonly string[] ArrowTokens = ["-.->", "==>", "-->", "---", "->", "--"];
+
     public static bool TryParse(string source, out Flowchart? chart, out string? error)
     {
         chart = null;
@@ -166,8 +137,6 @@ public static class MermaidFlowchart
         parts.Add(sb.ToString());
         return parts;
     }
-
-    private static readonly string[] ArrowTokens = ["-.->", "==>", "-->", "---", "->", "--"];
 
     private static bool TryParseStatement(string statement, List<FlowNode> nodes, List<FlowEdge> edges)
     {
@@ -325,4 +294,33 @@ public static class MermaidFlowchart
              .Replace("\\n", "\n", StringComparison.Ordinal);
 }
 
+public sealed class FlowNode(string id, string label, NodeShape shape)
+{
+    public string Id { get; } = id;
 
+    public string Label { get; } = label;
+
+    public NodeShape Shape { get; } = shape;
+}
+
+public sealed class FlowEdge(string from, string to, string? label, bool dashed)
+{
+    public string From { get; } = from;
+
+    public string To { get; } = to;
+
+    public string? Label { get; } = label;
+
+    public bool Dashed { get; } = dashed;
+}
+
+public sealed class Flowchart
+{
+    public bool LeftToRight { get; set; }
+
+    public List<FlowNode> Nodes { get; } = [];
+
+    public List<FlowEdge> Edges { get; } = [];
+
+    public FlowNode? Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
+}

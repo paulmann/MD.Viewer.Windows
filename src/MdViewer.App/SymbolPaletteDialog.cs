@@ -7,8 +7,6 @@ namespace MdViewer.App;
 /// <summary>Symbol, formula and snippet palette: pick an entry and insert it at the caret.</summary>
 public sealed class SymbolPaletteDialog : Form
 {
-    private sealed record Entry(string Name, string Insert);
-
     private static readonly (string Category, Entry[] Entries)[] Catalog =
     [
         ("Греческие буквы", [
@@ -81,9 +79,9 @@ public sealed class SymbolPaletteDialog : Form
     ];
 
     private readonly Theme _theme;
+
     private readonly ListBox _categories;
     private readonly ListBox _items;
-
     public SymbolPaletteDialog(Theme theme)
     {
         _theme = theme;
@@ -149,7 +147,15 @@ public sealed class SymbolPaletteDialog : Form
         _categories.SelectedIndex = 0;
     }
 
+
     public string? InsertedText { get; private set; }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+
 
     private void FillItems()
     {
@@ -177,6 +183,7 @@ public sealed class SymbolPaletteDialog : Form
         }
     }
 
+
     private void Accept()
     {
         int category = _categories.SelectedIndex;
@@ -191,9 +198,6 @@ public sealed class SymbolPaletteDialog : Form
         Close();
     }
 
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
-    }
+
+    private sealed record Entry(string Name, string Insert);
 }

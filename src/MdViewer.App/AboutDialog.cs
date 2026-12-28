@@ -45,30 +45,16 @@ public sealed class AboutDialog : Form
         Icon = AppIcon.Create();
     }
 
+    private static string Version => typeof(AboutDialog).Assembly.GetName().Version?.ToString(3) ?? "1.2.1";
+
+    private float Dpi => DeviceDpi / 96f;
+
+    private Palette Colors => _theme.Colors;
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
         WindowChrome.Apply(Handle, _theme.IsDark, Colors.Surface, Colors.Text);
-    }
-
-    private float Dpi => DeviceDpi / 96f;
-
-    private float S(float value) => value * _theme.Scale * Dpi;
-
-    private Palette Colors => _theme.Colors;
-
-    private Font Ui(float size, FontStyle style = FontStyle.Regular) => _fonts.UiFont(size * _theme.Scale, style);
-
-    private static string Version => typeof(AboutDialog).Assembly.GetName().Version?.ToString(3) ?? "1.2.1";
-
-    /// <summary>The runtime this build carries inside the file, e.g. "11.0.0-rc.3".</summary>
-    private static string RuntimeShort()
-    {
-        string description = RuntimeInformation.FrameworkDescription
-            .Replace(".NET ", string.Empty, StringComparison.Ordinal)
-            .Replace("Microsoft.NETCore.App ", string.Empty, StringComparison.Ordinal);
-        string[] parts = description.Split('.');
-        return parts.Length >= 4 ? string.Join('.', parts.Take(4)) : description;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -97,7 +83,7 @@ public sealed class AboutDialog : Form
         y += S(62f);
 
         // product card
-        var card = new RectangleF(margin, y, ClientSize.Width - margin * 2f, S(150f));
+        var card = new RectangleF(margin, y, ClientSize.Width - (margin * 2f), S(150f));
         FillCard(g, card);
 
         float rowTop = card.Top + S(14f);
@@ -126,7 +112,7 @@ public sealed class AboutDialog : Form
         y = card.Bottom + S(14f);
 
         // links card
-        var links = new RectangleF(margin, y, ClientSize.Width - margin * 2f, S(104f));
+        var links = new RectangleF(margin, y, ClientSize.Width - (margin * 2f), S(104f));
         FillCard(g, links);
 
         g.DrawString(L.T("about.links"), Ui(11f, FontStyle.Bold), new SolidBrush(Colors.TextFaint), links.Left + S(16f), links.Top + S(12f));
@@ -144,7 +130,7 @@ public sealed class AboutDialog : Form
 
         // credits + privacy
         Font credits = Ui(11.2f);
-        float width = ClientSize.Width - margin * 2f;
+        float width = ClientSize.Width - (margin * 2f);
         foreach (string line in Wrap(L.T("about.credits"), credits, width))
         {
             g.DrawString(line, credits, new SolidBrush(Colors.TextMuted), margin, y);
@@ -171,116 +157,7 @@ public sealed class AboutDialog : Form
 
         var okText = L.T("about.ok");
         float okWidth = _fonts.Measure(okText, Ui(12.4f, FontStyle.Bold));
-        g.DrawString(okText, Ui(12.4f, FontStyle.Bold), new SolidBrush(Colors.AccentText), ok.Left + (ok.Width - okWidth) / 2f, ok.Top + S(7f));
-    }
-
-    private void FillCard(Graphics g, RectangleF rect)
-    {
-        using GraphicsPath path = PaintContext.RoundedPath(rect, S(10f));
-        using var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.QuoteBg);
-        g.FillPath(fill, path);
-        using var pen = new Pen(Colors.Border, MathF.Max(1f, S(1f)));
-        g.DrawPath(pen, path);
-    }
-
-    private void DrawRow(Graphics g, float x, ref float top, float labelWidth, string label, string value, string? url = null, string? action = null, float maxWidth = 0f)
-    {
-        g.DrawString(label, Ui(11.4f), new SolidBrush(Colors.TextFaint), x, top);
-
-        Color color = url is null ? Colors.Text : Colors.Link;
-        Font font = Ui(11.8f);
-        string shown = maxWidth > 0f ? FitText(value, font, maxWidth) : value;
-        g.DrawString(shown, font, new SolidBrush(color), x + labelWidth, top);
-
-        if (url is not null && action is not null)
-        {
-            float width = _fonts.Measure(shown, font);
-            var bounds = new RectangleF(x + labelWidth, top - S(2f), width, _fonts.Metrics(font).LineSpacing + S(4f));
-            _hits.RemoveAll(h => h.Action == action);
-            _hits.Add((bounds, action));
-
-            if (_hover == action)
-            {
-                float underline = top + _fonts.Metrics(font).Ascent + S(2f);
-                using var pen = new Pen(Colors.Link, MathF.Max(1f, S(1f)));
-                g.DrawLine(pen, bounds.Left, underline, bounds.Right, underline);
-            }
-        }
-
-        top += _fonts.Metrics(font).LineSpacing + S(7f);
-    }
-
-    private string FitText(string text, Font font, float maxWidth)
-    {
-        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
-        {
-            return string.Empty;
-        }
-
-        if (_fonts.Measure(text, font) <= maxWidth)
-        {
-            return text;
-        }
-
-        string trimmed = text;
-        while (trimmed.Length > 1 && _fonts.Measure(trimmed + "…", font) > maxWidth)
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        return trimmed + "…";
-    }
-
-    private float DrawButton(Graphics g, float x, float y, string text, string action, bool accent = false)
-    {
-        Font font = Ui(11.6f, accent ? FontStyle.Bold : FontStyle.Regular);
-        float width = _fonts.Measure(text, font) + S(22f);
-        var rect = new RectangleF(x, y, width, S(30f));
-
-        _hits.RemoveAll(h => h.Action == action);
-        _hits.Add((rect, action));
-
-        bool hover = _hover == action;
-        using (GraphicsPath path = PaintContext.RoundedPath(rect, S(7f)))
-        {
-            Color fill = accent
-                ? (hover ? Palette.Blend(Colors.Accent, Colors.Text, 0.12) : Colors.Accent)
-                : (hover ? Colors.Hover : (Colors.Surface));
-            using var brush = new SolidBrush(fill);
-            g.FillPath(brush, path);
-
-            if (!accent)
-            {
-                using var pen = new Pen(Colors.BorderStrong, MathF.Max(1f, S(1f)));
-                g.DrawPath(pen, path);
-            }
-        }
-
-        Color textColor = accent ? Colors.AccentText : Colors.Text;
-        g.DrawString(text, font, new SolidBrush(textColor), rect.Left + S(11f), rect.Top + (rect.Height - _fonts.Metrics(font).LineSpacing) / 2f);
-        return rect.Right;
-    }
-
-    private IEnumerable<string> Wrap(string text, Font font, float width)
-    {
-        foreach (string paragraph in text.Split('\n'))
-        {
-            string current = string.Empty;
-            foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                string candidate = current.Length == 0 ? word : current + " " + word;
-                if (_fonts.Measure(candidate, font) <= width || current.Length == 0)
-                {
-                    current = candidate;
-                    continue;
-                }
-
-                yield return current;
-                current = word;
-            }
-
-            yield return current;
-        }
+        g.DrawString(okText, Ui(12.4f, FontStyle.Bold), new SolidBrush(Colors.AccentText), ok.Left + ((ok.Width - okWidth) / 2f), ok.Top + S(7f));
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -354,18 +231,6 @@ public sealed class AboutDialog : Form
         }
     }
 
-    private static void Open(string url)
-    {
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch
-        {
-            // shell refused
-        }
-    }
-
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData is Keys.Escape or Keys.Enter)
@@ -386,6 +251,141 @@ public sealed class AboutDialog : Form
 
         base.Dispose(disposing);
     }
+
+    /// <summary>The runtime this build carries inside the file, e.g. "11.0.0-rc.3".</summary>
+    private static string RuntimeShort()
+    {
+        string description = RuntimeInformation.FrameworkDescription
+            .Replace(".NET ", string.Empty, StringComparison.Ordinal)
+            .Replace("Microsoft.NETCore.App ", string.Empty, StringComparison.Ordinal);
+        string[] parts = description.Split('.');
+        return parts.Length >= 4 ? string.Join('.', parts.Take(4)) : description;
+    }
+
+    private static void Open(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // shell refused
+        }
+    }
+
+    private float S(float value) => value * _theme.Scale * Dpi;
+
+    private Font Ui(float size, FontStyle style = FontStyle.Regular) => _fonts.UiFont(size * _theme.Scale, style);
+
+    private void FillCard(Graphics g, RectangleF rect)
+    {
+        using GraphicsPath path = PaintContext.RoundedPath(rect, S(10f));
+        using var fill = new SolidBrush(_theme.IsDark ? Colors.Elevated : Colors.QuoteBg);
+        g.FillPath(fill, path);
+        using var pen = new Pen(Colors.Border, MathF.Max(1f, S(1f)));
+        g.DrawPath(pen, path);
+    }
+
+    private void DrawRow(Graphics g, float x, ref float top, float labelWidth, string label, string value, string? url = null, string? action = null, float maxWidth = 0f)
+    {
+        g.DrawString(label, Ui(11.4f), new SolidBrush(Colors.TextFaint), x, top);
+
+        Color color = url is null ? Colors.Text : Colors.Link;
+        Font font = Ui(11.8f);
+        string shown = maxWidth > 0f ? FitText(value, font, maxWidth) : value;
+        g.DrawString(shown, font, new SolidBrush(color), x + labelWidth, top);
+
+        if (url is not null && action is not null)
+        {
+            float width = _fonts.Measure(shown, font);
+            var bounds = new RectangleF(x + labelWidth, top - S(2f), width, _fonts.Metrics(font).LineSpacing + S(4f));
+            _hits.RemoveAll(h => h.Action == action);
+            _hits.Add((bounds, action));
+
+            if (_hover == action)
+            {
+                float underline = top + _fonts.Metrics(font).Ascent + S(2f);
+                using var pen = new Pen(Colors.Link, MathF.Max(1f, S(1f)));
+                g.DrawLine(pen, bounds.Left, underline, bounds.Right, underline);
+            }
+        }
+
+        top += _fonts.Metrics(font).LineSpacing + S(7f);
+    }
+
+    private string FitText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (_fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && _fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
+    }
+
+    private float DrawButton(Graphics g, float x, float y, string text, string action, bool accent = false)
+    {
+        Font font = Ui(11.6f, accent ? FontStyle.Bold : FontStyle.Regular);
+        float width = _fonts.Measure(text, font) + S(22f);
+        var rect = new RectangleF(x, y, width, S(30f));
+
+        _hits.RemoveAll(h => h.Action == action);
+        _hits.Add((rect, action));
+
+        bool hover = _hover == action;
+        using (GraphicsPath path = PaintContext.RoundedPath(rect, S(7f)))
+        {
+            Color fill = accent
+                ? (hover ? Palette.Blend(Colors.Accent, Colors.Text, 0.12) : Colors.Accent)
+                : (hover ? Colors.Hover : Colors.Surface);
+            using var brush = new SolidBrush(fill);
+            g.FillPath(brush, path);
+
+            if (!accent)
+            {
+                using var pen = new Pen(Colors.BorderStrong, MathF.Max(1f, S(1f)));
+                g.DrawPath(pen, path);
+            }
+        }
+
+        Color textColor = accent ? Colors.AccentText : Colors.Text;
+        g.DrawString(text, font, new SolidBrush(textColor), rect.Left + S(11f), rect.Top + ((rect.Height - _fonts.Metrics(font).LineSpacing) / 2f));
+        return rect.Right;
+    }
+
+    private IEnumerable<string> Wrap(string text, Font font, float width)
+    {
+        foreach (string paragraph in text.Split('\n'))
+        {
+            string current = string.Empty;
+            foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string candidate = current.Length == 0 ? word : current + " " + word;
+                if (_fonts.Measure(candidate, font) <= width || current.Length == 0)
+                {
+                    current = candidate;
+                    continue;
+                }
+
+                yield return current;
+                current = word;
+            }
+
+            yield return current;
+        }
+    }
 }
 
 /// <summary>Environment snapshot used by the About button and `--diagnostics`.</summary>
@@ -395,6 +395,7 @@ internal static class Diagnostics
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("MD Viewer " + (typeof(Diagnostics).Assembly.GetName().Version?.ToString(3) ?? "1.2.1"));
+
         // Empty for a single-file bundle — that is the signal, so IL3000 is expected.
 #pragma warning disable IL3000
         bool bundled = string.IsNullOrEmpty(typeof(Diagnostics).Assembly.Location);
@@ -416,4 +417,3 @@ internal static class Diagnostics
         return sb.ToString();
     }
 }
-

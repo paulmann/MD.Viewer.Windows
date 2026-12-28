@@ -61,7 +61,7 @@ internal static partial class AppIcon
     public static Icon Create()
     {
         using Bitmap bitmap = AppIconArt.Render(64);
-        IntPtr handle = bitmap.GetHicon();
+        nint handle = bitmap.GetHicon();
         try
         {
             using Icon temporary = Icon.FromHandle(handle);
@@ -94,7 +94,7 @@ internal static partial class AppIcon
         writer.Write((ushort)1);
         writer.Write((ushort)images.Count);
 
-        int offset = 6 + images.Count * 16;
+        int offset = 6 + (images.Count * 16);
         foreach ((int size, byte[] data, bool _) in images)
         {
             writer.Write((byte)(size >= 256 ? 0 : size));
@@ -108,7 +108,7 @@ internal static partial class AppIcon
             offset += data.Length;
         }
 
-        foreach ((int _, byte[] data, bool __) in images)
+        foreach ((int _, byte[] data, bool _) in images)
         {
             writer.Write(data);
         }
@@ -137,7 +137,7 @@ internal static partial class AppIcon
         writer.Write((ushort)1);
         writer.Write((ushort)32);
         writer.Write(0);
-        writer.Write(width * height * 4 + maskStride * height);
+        writer.Write((width * height * 4) + (maskStride * height));
         writer.Write(0);
         writer.Write(0);
         writer.Write(0);
@@ -162,7 +162,7 @@ internal static partial class AppIcon
             {
                 if (bitmap.GetPixel(x, y).A < 128)
                 {
-                    row[x / 8] |= (byte)(1 << (7 - x % 8));
+                    row[x / 8] |= (byte)(1 << (7 - (x % 8)));
                 }
             }
 
@@ -174,5 +174,5 @@ internal static partial class AppIcon
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr handle);
+    private static extern bool DestroyIcon(nint handle);
 }

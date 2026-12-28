@@ -90,8 +90,8 @@ public sealed class ListVisual : BlockLayout
         };
 
         float cx = marker.Left + Ctx.Px(9f);
-        float cy = marker.Top + marker.Height * 0.42f;
-        var rect = new RectangleF(cx - size / 2f, cy - size / 2f, size, size);
+        float cy = marker.Top + (marker.Height * 0.42f);
+        var rect = new RectangleF(cx - (size / 2f), cy - (size / 2f), size, size);
         Color color = level == 0 ? Ctx.Colors.TextFaint : Ctx.Colors.BorderStrong;
 
         if (level % 3 == 1)
@@ -123,9 +123,9 @@ public sealed class ListVisual : BlockLayout
         float s = size;
         var points = new[]
         {
-            new PointF(box.Left + s * 0.24f, box.Top + s * 0.52f),
-            new PointF(box.Left + s * 0.43f, box.Top + s * 0.71f),
-            new PointF(box.Left + s * 0.78f, box.Top + s * 0.30f),
+            new PointF(box.Left + (s * 0.24f), box.Top + (s * 0.52f)),
+            new PointF(box.Left + (s * 0.43f), box.Top + (s * 0.71f)),
+            new PointF(box.Left + (s * 0.78f), box.Top + (s * 0.30f)),
         };
         ctx.G.DrawLines(ctx.Pen(Ctx.Colors.Surface, MathF.Max(1.6f, Ctx.Scale * 1.8f)), points);
     }
@@ -209,16 +209,16 @@ public sealed class AlertVisual : BlockLayout
 
     private void DrawIcon(PaintContext ctx, RectangleF box, Color color)
     {
-        float cx = box.Left + box.Width / 2f;
-        float cy = box.Top + box.Height / 2f;
+        float cx = box.Left + (box.Width / 2f);
+        float cy = box.Top + (box.Height / 2f);
         Pen pen = ctx.Pen(color, MathF.Max(1.4f, Ctx.Scale * 1.6f));
 
         switch (Kind)
         {
             case AlertKind.Tip:
                 ctx.G.DrawEllipse(pen, box.Left + 1, box.Top + 1, box.Width - 2, box.Height - 2);
-                ctx.G.DrawLine(pen, cx - box.Width * 0.16f, cy, cx - box.Width * 0.02f, cy + box.Height * 0.16f);
-                ctx.G.DrawLine(pen, cx - box.Width * 0.02f, cy + box.Height * 0.16f, cx + box.Width * 0.2f, cy - box.Height * 0.18f);
+                ctx.G.DrawLine(pen, cx - (box.Width * 0.16f), cy, cx - (box.Width * 0.02f), cy + (box.Height * 0.16f));
+                ctx.G.DrawLine(pen, cx - (box.Width * 0.02f), cy + (box.Height * 0.16f), cx + (box.Width * 0.2f), cy - (box.Height * 0.18f));
                 break;
 
             case AlertKind.Warning:
@@ -229,16 +229,13 @@ public sealed class AlertVisual : BlockLayout
                     new PointF(box.Left + 1, box.Bottom - 2),
                     new PointF(cx, box.Top + 1),
                 ]);
-                ctx.G.DrawLine(pen, cx, box.Top + box.Height * 0.36f, cx, box.Top + box.Height * 0.6f);
-                ctx.Fill(new RectangleF(cx - Ctx.Px(0.8f), box.Top + box.Height * 0.66f, Ctx.Px(1.6f), Ctx.Px(1.6f)), color);
+                ctx.G.DrawLine(pen, cx, box.Top + (box.Height * 0.36f), cx, box.Top + (box.Height * 0.6f));
+                ctx.Fill(new RectangleF(cx - Ctx.Px(0.8f), box.Top + (box.Height * 0.66f), Ctx.Px(1.6f), Ctx.Px(1.6f)), color);
                 break;
-
-            case AlertKind.Important:
-            case AlertKind.Note:
             default:
                 ctx.G.DrawEllipse(pen, box.Left + 1, box.Top + 1, box.Width - 2, box.Height - 2);
-                ctx.G.DrawLine(pen, cx, box.Top + box.Height * 0.42f, cx, box.Bottom - box.Height * 0.22f);
-                ctx.Fill(new RectangleF(cx - Ctx.Px(0.8f), box.Top + box.Height * 0.24f, Ctx.Px(1.6f), Ctx.Px(1.6f)), color);
+                ctx.G.DrawLine(pen, cx, box.Top + (box.Height * 0.42f), cx, box.Bottom - (box.Height * 0.22f));
+                ctx.Fill(new RectangleF(cx - Ctx.Px(0.8f), box.Top + (box.Height * 0.24f), Ctx.Px(1.6f), Ctx.Px(1.6f)), color);
                 break;
         }
     }
@@ -393,11 +390,12 @@ public sealed class DetailsVisual : BlockLayout
         float cx = Left + Ctx.Px(15f);
         float cy = Top + Ctx.Px(20f);
         float size = Ctx.Px(4.5f);
-        ctx.G.FillPolygon(ctx.Brush(Ctx.Colors.TextMuted),
+        ctx.G.FillPolygon(
+            ctx.Brush(Ctx.Colors.TextMuted),
         [
-            new PointF(cx - size, cy - size * 0.6f),
-            new PointF(cx + size, cy - size * 0.6f),
-            new PointF(cx, cy + size * 0.9f),
+            new PointF(cx - size, cy - (size * 0.6f)),
+            new PointF(cx + size, cy - (size * 0.6f)),
+            new PointF(cx, cy + (size * 0.9f)),
         ]);
 
         float y = Top + Ctx.Px(10f);
@@ -470,5 +468,3 @@ public sealed class TocVisual : BlockLayout
         }
     }
 }
-
-

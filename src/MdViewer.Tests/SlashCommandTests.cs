@@ -5,8 +5,6 @@ namespace MdViewer.Tests;
 /// <summary>W03: slash-command menu in the Markdown editor.</summary>
 public static class SlashCommandTests
 {
-    private static SlashCommand Find(string id) => SlashCommands.All.First(c => c.Id == id);
-
     public static void Run()
     {
         Harness.Suite("slash commands");
@@ -30,7 +28,7 @@ public static class SlashCommandTests
             Harness.False(SlashCommands.TryMatch("/heading more", 13, out _), "space ends query");
             Harness.False(SlashCommands.TryMatch("path \\/x", 7, out _), "no whitespace before slash");
             Harness.False(SlashCommands.TryMatch("no trigger here", 15, out _), "no slash");
-            Harness.False(SlashCommands.TryMatch("", 0, out _), "empty");
+            Harness.False(SlashCommands.TryMatch(string.Empty, 0, out _), "empty");
         });
 
         Harness.Test("each command builds the expected Markdown snippet", () =>
@@ -139,4 +137,7 @@ public static class SlashCommandTests
             }
         });
     }
+
+
+    private static SlashCommand Find(string id) => SlashCommands.All.First(c => c.Id == id);
 }

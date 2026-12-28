@@ -34,7 +34,6 @@ public static class DiagramAdapters
     }
 
     // -------------------------------------------------------------------- DOT
-
     private static bool TryDot(string source, out string mermaid, out string? error)
     {
         mermaid = string.Empty;
@@ -53,7 +52,7 @@ public static class DiagramAdapters
             Match label = Regex.Match(match.Groups[2].Value, "label\\s*=\\s*\"([^\"]*)\"");
             if (label.Success)
             {
-                labels[match.Groups[1].Value] = label.Groups[1].Value.Length >= 0 ? label.Groups[1].Value : string.Empty;
+                labels[match.Groups[1].Value] = true ? label.Groups[1].Value : string.Empty;
             }
         }
 
@@ -87,7 +86,6 @@ public static class DiagramAdapters
             : name;
 
     // --------------------------------------------------------------------- D2
-
     private static bool TryD2(string source, out string mermaid, out string? error)
     {
         mermaid = string.Empty;
@@ -189,7 +187,6 @@ public static class DiagramAdapters
     }
 
     // --------------------------------------------------------------- PlantUML
-
     private static bool TryPlantUml(string source, out string mermaid, out string? error)
     {
         mermaid = string.Empty;

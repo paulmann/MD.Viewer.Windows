@@ -1,25 +1,14 @@
 using MdViewer.Core.Formulas;
+using MdViewer.Render;
 using MdViewer.Render.Formulas;
 using MdViewer.Render.Text;
 using MdViewer.Render.Theming;
-using MdViewer.Render;
 
 namespace MdViewer.Tests;
 
 /// <summary>TeX reader and math typesetting: structure, metrics, and graceful failure.</summary>
 public static class MathTests
 {
-    private static MathLines Parse(string tex, bool display = false) => MathParser.Parse(tex, display);
-
-    private static MathBox Build(string tex, float size = 22f, bool display = true)
-    {
-        var fonts = new FontBook(1f);
-        var layout = new MathLayout(fonts, ThemeCatalog.Light.Colors.Text);
-        MathBox box = layout.Build(Parse(tex, display), size, display);
-        fonts.Dispose();
-        return box;
-    }
-
     public static void Run()
     {
         Harness.Suite("math parser");
@@ -150,5 +139,17 @@ public static class MathTests
             using System.Drawing.Bitmap bitmap = renderer.RenderToBitmap(700f, 400);
             Harness.True(bitmap.Width == 700, "width");
         });
+    }
+
+
+    private static MathLines Parse(string tex, bool display = false) => MathParser.Parse(tex, display);
+
+    private static MathBox Build(string tex, float size = 22f, bool display = true)
+    {
+        var fonts = new FontBook(1f);
+        var layout = new MathLayout(fonts, ThemeCatalog.Light.Colors.Text);
+        MathBox box = layout.Build(Parse(tex, display), size, display);
+        fonts.Dispose();
+        return box;
     }
 }

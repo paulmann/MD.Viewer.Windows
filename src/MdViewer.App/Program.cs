@@ -42,6 +42,7 @@ internal static partial class Program
         {
             using var bridge = new ConsoleBridge();
             Console.WriteLine("MD Viewer " + (typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.2.1"));
+
             // A single-file bundle has no assembly path; a plain build does, and that
             // build needs .NET 11 on the machine — say so instead of claiming otherwise.
             // IL3000 fires because the trim analyser assumes the path is wanted; the empty
@@ -78,12 +79,19 @@ internal static partial class Program
             int checkCode = LinkCheckCommand.Run(options.FilePath, out string linkReport);
             if (linkReport.Length > 0)
             {
-                if (checkCode == 2) Console.Error.WriteLine(linkReport);
-                else Console.WriteLine(linkReport);
+                if (checkCode == 2)
+                {
+                    Console.Error.WriteLine(linkReport);
+                }
+                else
+                {
+                    Console.WriteLine(linkReport);
+                }
             }
 
             return checkCode;
         }
+
         if (options.ExportFormat is { } format)
         {
             using var bridge = new ConsoleBridge();
@@ -482,15 +490,15 @@ internal static partial class Program
                     break;
 
                 case "png":
-                {
-                    using var renderer = new MarkdownRenderer(theme, exportScale);
-                    renderer.Images.AllowRemoteImages = options.AllowRemoteImages;
-                    renderer.SetDocument(document);
-                    float width = ((options.ReadingWidth is float w ? w : 720f) + 2f * 56f) * exportScale;
-                    using Bitmap bitmap = renderer.RenderToBitmap(width);
-                    bitmap.Save(output, ImageFormat.Png);
-                    break;
-                }
+                    {
+                        using var renderer = new MarkdownRenderer(theme, exportScale);
+                        renderer.Images.AllowRemoteImages = options.AllowRemoteImages;
+                        renderer.SetDocument(document);
+                        float width = ((options.ReadingWidth is float w ? w : 720f) + (2f * 56f)) * exportScale;
+                        using Bitmap bitmap = renderer.RenderToBitmap(width);
+                        bitmap.Save(output, ImageFormat.Png);
+                        break;
+                    }
 
                 case "md" or "markdown":
                     File.WriteAllText(output, text);
@@ -553,14 +561,6 @@ internal sealed partial class ConsoleBridge : IDisposable
 {
     private const int AttachParentProcess = -1;
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AttachConsole(int processId);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FreeConsole();
-
     private readonly bool _attached;
 
     public ConsoleBridge()
@@ -575,10 +575,12 @@ internal sealed partial class ConsoleBridge : IDisposable
             FreeConsole();
         }
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachConsole(int processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FreeConsole();
 }
-
-
-
-
-
-

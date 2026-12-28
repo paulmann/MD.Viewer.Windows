@@ -24,8 +24,6 @@ public abstract class ChromeControl : Control
 
     protected float Dpi => DeviceDpi / 96f;
 
-    protected float S(float value) => value * Theme.Scale * Dpi;
-
     public virtual void ApplyTheme(Theme theme, FontBook fonts)
     {
         Theme = theme;
@@ -34,14 +32,16 @@ public abstract class ChromeControl : Control
         Invalidate();
     }
 
+    protected float S(float value) => value * Theme.Scale * Dpi;
+
+    protected static GraphicsPath RoundRect(RectangleF rect, float radius) => PaintContext.RoundedPath(rect, radius);
+
     protected Font UiFont(float size, FontStyle style = FontStyle.Regular) => Fonts.UiFont(size * Theme.Scale, style);
 
     protected void DrawIcon(Graphics g, IconKind icon, RectangleF box, Color color, float stroke = 1.6f)
     {
         Icons.Draw(g, icon, box, color, MathF.Max(1.1f, stroke * Dpi * Theme.Scale));
     }
-
-    protected static GraphicsPath RoundRect(RectangleF rect, float radius) => PaintContext.RoundedPath(rect, radius);
 }
 
 /// <summary>Icon button with optional label and active state.</summary>
@@ -158,11 +158,17 @@ public sealed class ModeSwitcher : ChromeControl
         TabStop = false;
     }
 
+    public event EventHandler? SelectedIndexChanged;
+
     public string[] Items { get; set; } = ["Rendered", "Source", "Editor"];
 
     public int SelectedIndex
     {
-        get => _selected;
+        get
+        {
+            return _selected;
+        }
+
         set
         {
             if (_selected == value)
@@ -175,8 +181,6 @@ public sealed class ModeSwitcher : ChromeControl
         }
     }
 
-    public event EventHandler? SelectedIndexChanged;
-
     public override Size GetPreferredSize(Size proposedSize)
     {
         float width = S(12f);
@@ -187,24 +191,6 @@ public sealed class ModeSwitcher : ChromeControl
         }
 
         return new Size((int)MathF.Ceiling(width), (int)MathF.Ceiling(S(34f)));
-    }
-
-    private RectangleF[] SegmentBounds()
-    {
-        var result = new RectangleF[Items.Length];
-        float pad = S(3f);
-        float x = pad;
-        float total = ClientSize.Width - pad * 2f;
-        Font font = UiFont(12.4f, FontStyle.Bold);
-        float weights = Items.Sum(i => Fonts.Measure(i, font) + S(26f));
-        for (int i = 0; i < Items.Length; i++)
-        {
-            float width = total * ((Fonts.Measure(Items[i], font) + S(26f)) / weights);
-            result[i] = new RectangleF(x, pad, width, ClientSize.Height - pad * 2f);
-            x += width;
-        }
-
-        return result;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -249,9 +235,9 @@ public sealed class ModeSwitcher : ChromeControl
 
             Color color = i == _selected ? Colors.Text : Colors.TextMuted;
             float width = Fonts.Measure(Items[i], font);
-            float y = rect.Top + (rect.Height - Fonts.Metrics(font).LineSpacing) / 2f;
+            float y = rect.Top + ((rect.Height - Fonts.Metrics(font).LineSpacing) / 2f);
             using var labelBrush = new SolidBrush(color);
-            g.DrawString(Items[i], font, labelBrush, rect.Left + (rect.Width - width) / 2f, y);
+            g.DrawString(Items[i], font, labelBrush, rect.Left + ((rect.Width - width) / 2f), y);
         }
     }
 
@@ -286,6 +272,24 @@ public sealed class ModeSwitcher : ChromeControl
         }
 
         base.OnMouseDown(e);
+    }
+
+    private RectangleF[] SegmentBounds()
+    {
+        var result = new RectangleF[Items.Length];
+        float pad = S(3f);
+        float x = pad;
+        float total = ClientSize.Width - (pad * 2f);
+        Font font = UiFont(12.4f, FontStyle.Bold);
+        float weights = Items.Sum(i => Fonts.Measure(i, font) + S(26f));
+        for (int i = 0; i < Items.Length; i++)
+        {
+            float width = total * ((Fonts.Measure(Items[i], font) + S(26f)) / weights);
+            result[i] = new RectangleF(x, pad, width, ClientSize.Height - (pad * 2f));
+            x += width;
+        }
+
+        return result;
     }
 
     private int IndexAt(int x, int y)
@@ -337,16 +341,16 @@ public sealed class TabStrip : ChromeControl
         AllowDrop = true;
     }
 
-    public List<TabItem> Tabs { get; } = [];
-
-    public int SelectedIndex { get; set; }
-
     public event EventHandler<int>? TabSelected;
 
     public event EventHandler<int>? TabClosed;
 
     /// <summary>The user started dragging a tab; the owner begins the drag-and-drop.</summary>
     public event EventHandler<int>? TabDragStarted;
+
+    public List<TabItem> Tabs { get; } = [];
+
+    public int SelectedIndex { get; set; }
 
     /// <summary>Returns the effect the window applies to a dropped tab.</summary>
     public Func<string, long, DragDropEffects>? TabDropReceived { get; set; }
@@ -361,39 +365,6 @@ public sealed class TabStrip : ChromeControl
         }
 
         return result;
-    }
-
-
-    private RectangleF[] MeasureTabs()
-    {
-        var widths = new List<RectangleF>();
-        Font font = UiFont(12.2f);
-        float x = S(10f);
-        float available = MathF.Max(S(120f), ClientSize.Width - S(20f));
-        int count = Math.Max(1, Tabs.Count);
-
-        // Many documents must stay reachable: the pills shrink down to a floor instead of
-        // running off the right edge of the window.
-        float natural = 0f;
-        var preferred = new float[Tabs.Count];
-        for (int i = 0; i < Tabs.Count; i++)
-        {
-            preferred[i] = MathF.Min(S(220f), Fonts.Measure(Tabs[i].Title, font) + S(56f));
-            natural += preferred[i];
-        }
-
-        float budget = natural + S(4f) * MathF.Max(0, Tabs.Count - 1);
-        float scale = budget > available ? available / budget : 1f;
-        float floor = MathF.Min(S(96f), available / count);
-
-        for (int i = 0; i < Tabs.Count; i++)
-        {
-            float width = MathF.Max(floor, preferred[i] * scale);
-            widths.Add(new RectangleF(x, S(4f), width, ClientSize.Height - S(4f)));
-            x += width + S(4f);
-        }
-
-        return [.. widths];
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -448,43 +419,23 @@ public sealed class TabStrip : ChromeControl
                 title += "…";
             }
 
-            float y = rect.Top + (rect.Height - Fonts.Metrics(font).LineSpacing) / 2f;
+            float y = rect.Top + ((rect.Height - Fonts.Metrics(font).LineSpacing) / 2f);
             using var titleBrush = new SolidBrush(textColor);
             g.DrawString(title, font, titleBrush, rect.Left + S(14f), y);
 
             if (Tabs[i].Dirty)
             {
                 using var dot = new SolidBrush(Colors.Accent);
-                g.FillEllipse(dot, rect.Right - S(28f), rect.Top + rect.Height / 2f - S(2.5f), S(5f), S(5f));
+                g.FillEllipse(dot, rect.Right - S(28f), rect.Top + (rect.Height / 2f) - S(2.5f), S(5f), S(5f));
             }
 
             if (i == _hoverClose || active)
             {
                 float closeSize = S(14f);
-                var closeRect = new RectangleF(rect.Right - closeSize - S(10f), rect.Top + (rect.Height - closeSize) / 2f, closeSize, closeSize);
+                var closeRect = new RectangleF(rect.Right - closeSize - S(10f), rect.Top + ((rect.Height - closeSize) / 2f), closeSize, closeSize);
                 DrawIcon(g, IconKind.Close, closeRect, i == _hoverClose ? Colors.Text : Colors.TextFaint, 1.4f);
             }
         }
-    }
-
-    private int IndexAt(Point point, out bool onClose)
-    {
-        RectangleF[] rects = MeasureTabs();
-        onClose = false;
-        for (int i = 0; i < rects.Length; i++)
-        {
-            RectangleF rect = rects[i];
-            if (!rect.Contains(point))
-            {
-                continue;
-            }
-
-            float closeSize = S(18f);
-            onClose = point.X >= rect.Right - closeSize - S(8f);
-            return i;
-        }
-
-        return -1;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -573,15 +524,6 @@ public sealed class TabStrip : ChromeControl
 
     protected override void OnDragOver(DragEventArgs e) => PreviewDrop(e);
 
-    private static void PreviewDrop(DragEventArgs e)
-    {
-        // The final effect is decided in OnDragDrop, once the source is known; a payload
-        // with no live own-process window handle is refused already during the drag.
-        e.Effect = TabDrag.TryRead(e.Data, out _, out long source) && TabDrag.IsOwnWindow(source)
-            ? DragDropEffects.Move
-            : DragDropEffects.None;
-    }
-
     protected override void OnDragDrop(DragEventArgs e)
     {
         if (TabDrag.TryRead(e.Data, out string path, out long source))
@@ -591,6 +533,67 @@ public sealed class TabStrip : ChromeControl
         }
 
         base.OnDragDrop(e);
+    }
+
+    private static void PreviewDrop(DragEventArgs e)
+    {
+        // The final effect is decided in OnDragDrop, once the source is known; a payload
+        // with no live own-process window handle is refused already during the drag.
+        e.Effect = TabDrag.TryRead(e.Data, out _, out long source) && TabDrag.IsOwnWindow(source)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+    }
+
+    private RectangleF[] MeasureTabs()
+    {
+        var widths = new List<RectangleF>();
+        Font font = UiFont(12.2f);
+        float x = S(10f);
+        float available = MathF.Max(S(120f), ClientSize.Width - S(20f));
+        int count = Math.Max(1, Tabs.Count);
+
+        // Many documents must stay reachable: the pills shrink down to a floor instead of
+        // running off the right edge of the window.
+        float natural = 0f;
+        var preferred = new float[Tabs.Count];
+        for (int i = 0; i < Tabs.Count; i++)
+        {
+            preferred[i] = MathF.Min(S(220f), Fonts.Measure(Tabs[i].Title, font) + S(56f));
+            natural += preferred[i];
+        }
+
+        float budget = natural + (S(4f) * MathF.Max(0, Tabs.Count - 1));
+        float scale = budget > available ? available / budget : 1f;
+        float floor = MathF.Min(S(96f), available / count);
+
+        for (int i = 0; i < Tabs.Count; i++)
+        {
+            float width = MathF.Max(floor, preferred[i] * scale);
+            widths.Add(new RectangleF(x, S(4f), width, ClientSize.Height - S(4f)));
+            x += width + S(4f);
+        }
+
+        return [.. widths];
+    }
+
+    private int IndexAt(Point point, out bool onClose)
+    {
+        RectangleF[] rects = MeasureTabs();
+        onClose = false;
+        for (int i = 0; i < rects.Length; i++)
+        {
+            RectangleF rect = rects[i];
+            if (!rect.Contains(point))
+            {
+                continue;
+            }
+
+            float closeSize = S(18f);
+            onClose = point.X >= rect.Right - closeSize - S(8f);
+            return i;
+        }
+
+        return -1;
     }
 }
 
@@ -611,6 +614,10 @@ public sealed class OutlinePanel : ChromeControl
     }
 
     public event EventHandler<string>? AnchorActivated;
+
+    private float RowHeight => S(30f);
+
+    private float HeaderHeight => S(64f);
 
     public void SetDocument(MarkdownDocument? document)
     {
@@ -647,29 +654,6 @@ public sealed class OutlinePanel : ChromeControl
         _activeId = id;
         EnsureActiveVisible();
         Invalidate();
-    }
-
-    private float RowHeight => S(30f);
-
-    private float HeaderHeight => S(64f);
-
-    private void EnsureActiveVisible()
-    {
-        int index = _items.FindIndex(h => h.Id == _activeId);
-        if (index < 0)
-        {
-            return;
-        }
-
-        float top = HeaderHeight + index * RowHeight - _scroll;
-        if (top < HeaderHeight)
-        {
-            _scroll = MathF.Max(0f, index * RowHeight);
-        }
-        else if (top + RowHeight > ClientSize.Height)
-        {
-            _scroll = index * RowHeight - ClientSize.Height + RowHeight + HeaderHeight;
-        }
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -731,7 +715,7 @@ public sealed class OutlinePanel : ChromeControl
             float maxWidth = row.Width - indent - S(22f);
             text = FitText(text, itemFont, maxWidth);
 
-            float textY = row.Top + (RowHeight - Fonts.Metrics(itemFont).LineSpacing) / 2f;
+            float textY = row.Top + ((RowHeight - Fonts.Metrics(itemFont).LineSpacing) / 2f);
             using var itemBrush = new SolidBrush(color);
             g.DrawString(text, itemFont, itemBrush, row.Left + S(10f) + indent, textY);
 
@@ -744,13 +728,13 @@ public sealed class OutlinePanel : ChromeControl
         }
 
         // scroll thumb
-        float content = HeaderHeight + _items.Count * RowHeight;
+        float content = HeaderHeight + (_items.Count * RowHeight);
         if (content > ClientSize.Height)
         {
             float trackHeight = ClientSize.Height - HeaderHeight - S(8f);
             float thumbHeight = MathF.Max(S(30f), trackHeight * (ClientSize.Height / content));
             float max = MathF.Max(1f, content - ClientSize.Height);
-            float top = HeaderHeight + (trackHeight - thumbHeight) * Math.Clamp(_scroll / max, 0f, 1f);
+            float top = HeaderHeight + ((trackHeight - thumbHeight) * Math.Clamp(_scroll / max, 0f, 1f));
             using var thumb = new SolidBrush(Color.FromArgb(140, Colors.ScrollThumb));
             g.FillRectangle(thumb, ClientSize.Width - S(6f), top, S(3f), thumbHeight);
         }
@@ -794,10 +778,29 @@ public sealed class OutlinePanel : ChromeControl
 
     protected override void OnMouseWheel(MouseEventArgs e)
     {
-        float content = HeaderHeight + _items.Count * RowHeight;
-        _scroll = Math.Clamp(_scroll - e.Delta * 0.5f, 0f, MathF.Max(0f, content - ClientSize.Height));
+        float content = HeaderHeight + (_items.Count * RowHeight);
+        _scroll = Math.Clamp(_scroll - (e.Delta * 0.5f), 0f, MathF.Max(0f, content - ClientSize.Height));
         Invalidate();
         base.OnMouseWheel(e);
+    }
+
+    private void EnsureActiveVisible()
+    {
+        int index = _items.FindIndex(h => h.Id == _activeId);
+        if (index < 0)
+        {
+            return;
+        }
+
+        float top = HeaderHeight + (index * RowHeight) - _scroll;
+        if (top < HeaderHeight)
+        {
+            _scroll = MathF.Max(0f, index * RowHeight);
+        }
+        else if (top + RowHeight > ClientSize.Height)
+        {
+            _scroll = (index * RowHeight) - ClientSize.Height + RowHeight + HeaderHeight;
+        }
     }
 
     private string FitText(string text, Font font, float maxWidth)
@@ -836,9 +839,9 @@ public sealed class StatusBarView : ChromeControl
         TabStop = false;
     }
 
-    public bool LeftClickable { get; set; }
-
     public event EventHandler? LeftClicked;
+
+    public bool LeftClickable { get; set; }
 
     public void Set(string left, string middle, string right, string zoom)
     {
@@ -891,22 +894,6 @@ public sealed class StatusBarView : ChromeControl
         }
     }
 
-    private string Fit(string text, Font font, float maxWidth)
-    {
-        if (string.IsNullOrEmpty(text) || Fonts.Measure(text, font) <= maxWidth)
-        {
-            return text;
-        }
-
-        string trimmed = text;
-        while (trimmed.Length > 1 && Fonts.Measure(trimmed + "…", font) > maxWidth)
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        return trimmed + "…";
-    }
-
     protected override void OnMouseDown(MouseEventArgs e)
     {
         if (LeftClickable && e.X < ClientSize.Width / 3)
@@ -922,6 +909,22 @@ public sealed class StatusBarView : ChromeControl
     {
         Cursor = LeftClickable && e.X < ClientSize.Width / 3 ? Cursors.Hand : Cursors.Default;
         base.OnMouseMove(e);
+    }
+
+    private string Fit(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || Fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && Fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
     }
 }
 
@@ -1074,6 +1077,8 @@ public sealed class FindBar : ChromeControl
         PerformLayout();
     }
 
+    public void Clear() => _input.Text = string.Empty;
+
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
@@ -1097,7 +1102,7 @@ public sealed class FindBar : ChromeControl
             g.DrawPath(pen, path);
         }
 
-        DrawIcon(g, IconKind.Search, new RectangleF(S(12f), (ClientSize.Height - S(15f)) / 2f - 1, S(15f), S(15f)), Colors.TextFaint);
+        DrawIcon(g, IconKind.Search, new RectangleF(S(12f), ((ClientSize.Height - S(15f)) / 2f) - 1, S(15f), S(15f)), Colors.TextFaint);
 
         Font font = UiFont(11.4f);
         float y = (ClientSize.Height - Fonts.Metrics(font).LineSpacing) / 2f;
@@ -1123,12 +1128,8 @@ public sealed class FindBar : ChromeControl
 
         base.OnMouseDown(e);
     }
-
-    public void Clear() => _input.Text = string.Empty;
 }
 
 internal static class L2
 {
 }
-
-

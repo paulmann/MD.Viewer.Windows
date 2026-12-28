@@ -124,38 +124,15 @@ public sealed class Palette
 
     public required Color DiffHunkText { get; init; }
 
-    public Color WithAlpha(Color color, int alpha) => Color.FromArgb(alpha, color);
-
     /// <summary>Linear blend of two colours (0 = a, 1 = b).</summary>
     public static Color Blend(Color a, Color b, double amount)
     {
         amount = Math.Clamp(amount, 0, 1);
         return Color.FromArgb(
-            (int)Math.Round(a.A + (b.A - a.A) * amount),
-            (int)Math.Round(a.R + (b.R - a.R) * amount),
-            (int)Math.Round(a.G + (b.G - a.G) * amount),
-            (int)Math.Round(a.B + (b.B - a.B) * amount));
-    }
-
-    /// <summary>
-    /// Returns a copy with the named colour properties replaced; unknown or
-    /// non-colour names are ignored (user palette JSON is untrusted input).
-    /// </summary>
-    public Palette WithOverrides(IReadOnlyDictionary<string, Color> overrides)
-    {
-        var clone = (Palette)MemberwiseClone();
-        foreach ((string name, Color color) in overrides)
-        {
-            PropertyInfo? property = typeof(Palette).GetProperty(
-                name,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            if (property is { CanWrite: true } && property.PropertyType == typeof(Color))
-            {
-                property.SetValue(clone, color);
-            }
-        }
-
-        return clone;
+            (int)Math.Round(a.A + ((b.A - a.A) * amount)),
+            (int)Math.Round(a.R + ((b.R - a.R) * amount)),
+            (int)Math.Round(a.G + ((b.G - a.G) * amount)),
+            (int)Math.Round(a.B + ((b.B - a.B) * amount)));
     }
 
     /// <summary>Parses <c>#RRGGBB</c> or <c>#AARRGGBB</c> (the leading # is optional).</summary>
@@ -193,6 +170,29 @@ public sealed class Palette
         }
 
         return true;
+    }
+
+    public Color WithAlpha(Color color, int alpha) => Color.FromArgb(alpha, color);
+
+    /// <summary>
+    /// Returns a copy with the named colour properties replaced; unknown or
+    /// non-colour names are ignored (user palette JSON is untrusted input).
+    /// </summary>
+    public Palette WithOverrides(IReadOnlyDictionary<string, Color> overrides)
+    {
+        var clone = (Palette)MemberwiseClone();
+        foreach ((string name, Color color) in overrides)
+        {
+            PropertyInfo? property = typeof(Palette).GetProperty(
+                name,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            if (property is { CanWrite: true } && property.PropertyType == typeof(Color))
+            {
+                property.SetValue(clone, color);
+            }
+        }
+
+        return clone;
     }
 }
 
@@ -325,5 +325,3 @@ public sealed class Theme
 
     public float S(float value) => value * Scale;
 }
-
-

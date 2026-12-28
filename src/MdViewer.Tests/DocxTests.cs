@@ -59,12 +59,26 @@ public static class DocxTests
         {
             byte[] many = BuildZip(Enumerable.Range(0, DocxImporter.MaxEntries + 5).Select(i => ($"f{i}.txt", "x")));
             bool threw = false;
-            try { DocxImporter.FromDocx(many); } catch (FormatException) { threw = true; }
+            try
+            {
+                DocxImporter.FromDocx(many);
+            }
+            catch (FormatException)
+            {
+                threw = true;
+            }
             Harness.True(threw, "entry limit");
 
             byte[] huge = BuildZip([("word/document.xml", new string('a', (int)DocxImporter.MaxUncompressedBytes + 1024))]);
             threw = false;
-            try { DocxImporter.FromDocx(huge); } catch (FormatException) { threw = true; }
+            try
+            {
+                DocxImporter.FromDocx(huge);
+            }
+            catch (FormatException)
+            {
+                threw = true;
+            }
             Harness.True(threw, "uncompressed size limit");
         });
 
@@ -83,7 +97,7 @@ public static class DocxTests
         Harness.Test("CLI accepts --export docx", () =>
         {
             LaunchOptions options = LaunchOptions.Parse(["doc.md", "--export", "docx"]);
-            Harness.Equal("docx", options.ExportFormat ?? "", "format");
+            Harness.Equal("docx", options.ExportFormat ?? string.Empty, "format");
             Harness.Contains(LaunchOptions.HelpText(), "docx", "help mentions docx");
         });
 
@@ -92,12 +106,16 @@ public static class DocxTests
             const string root = "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>";
             const string tail = "</w:t></w:r></w:p></w:body></w:document>";
 
-            byte[] external = BuildZip([("word/document.xml",
-                "<?xml version=\"1.0\"?><!DOCTYPE w:document [<!ENTITY xxe SYSTEM \"file:///c:/windows/win.ini\">]>" + root + "&xxe;" + tail)]);
+            byte[] external = BuildZip([
+                ("word/document.xml",
+                "<?xml version=\"1.0\"?><!DOCTYPE w:document [<!ENTITY xxe SYSTEM \"file:///c:/windows/win.ini\">]>" + root + "&xxe;" + tail),
+            ]);
             Harness.True(ThrowsFormat(() => DocxImporter.FromDocx(external)), "external DTD rejected");
 
-            byte[] internalEntity = BuildZip([("word/document.xml",
-                "<!DOCTYPE w:document [<!ENTITY laugh \"lol\">]>" + root + "&laugh;" + tail)]);
+            byte[] internalEntity = BuildZip([
+                ("word/document.xml",
+                "<!DOCTYPE w:document [<!ENTITY laugh \"lol\">]>" + root + "&laugh;" + tail),
+            ]);
             Harness.True(ThrowsFormat(() => DocxImporter.FromDocx(internalEntity)), "internal entity rejected");
 
             byte[] plain = BuildZip([("word/document.xml", root + "Hello" + tail)]);

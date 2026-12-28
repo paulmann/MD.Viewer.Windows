@@ -6,33 +6,7 @@ namespace MdViewer.Tests;
 /// <summary>Design-system guards: contrast ratios of every documented colour pair.</summary>
 public static class ThemeTests
 {
-    private static double Luminance(Color color)
-    {
-        static double Channel(int value)
-        {
-            double c = value / 255.0;
-            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
-        }
-
-        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
-    }
-
-    private static double Contrast(Color foreground, Color background)
-    {
-        double a = Luminance(foreground);
-        double b = Luminance(background);
-        double lighter = Math.Max(a, b);
-        double darker = Math.Min(a, b);
-        return (lighter + 0.05) / (darker + 0.05);
-    }
-
     private static string _themeName = "?";
-
-    private static void CheckPair(Palette palette, Color foreground, Color background, double minimum, string what)
-    {
-        double ratio = Contrast(foreground, background);
-        Harness.True(ratio >= minimum, $"{what}: contrast {ratio:0.00} < {minimum} ({_themeName})");
-    }
 
     public static void Run()
     {
@@ -156,5 +130,31 @@ public static class ThemeTests
             Harness.True(zoomed.S(16f) > ThemeCatalog.Light.S(16f), "scaled size grows");
         });
     }
-}
 
+
+    private static double Luminance(Color color)
+    {
+        static double Channel(int value)
+        {
+            double c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(color.R)) + (0.7152 * Channel(color.G)) + (0.0722 * Channel(color.B));
+    }
+
+    private static double Contrast(Color foreground, Color background)
+    {
+        double a = Luminance(foreground);
+        double b = Luminance(background);
+        double lighter = Math.Max(a, b);
+        double darker = Math.Min(a, b);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static void CheckPair(Palette palette, Color foreground, Color background, double minimum, string what)
+    {
+        double ratio = Contrast(foreground, background);
+        Harness.True(ratio >= minimum, $"{what}: contrast {ratio:0.00} < {minimum} ({_themeName})");
+    }
+}

@@ -96,6 +96,36 @@ public static class MathMacros
         return result;
     }
 
+    internal static string ReadGroup(string text, ref int index)
+    {
+        // index points at '{'
+        int depth = 1;
+        index++;
+        int start = index;
+        while (index < text.Length && depth > 0)
+        {
+            char c = text[index];
+            if (c == '{')
+            {
+                depth++;
+            }
+            else if (c == '}')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    string content = text[start..index];
+                    index++;
+                    return content;
+                }
+            }
+
+            index++;
+        }
+
+        return text[start..];
+    }
+
     private static string ExtractDefinitions(string tex, Dictionary<string, (int Args, string Body)> macros)
     {
         var sb = new StringBuilder(tex.Length);
@@ -297,36 +327,6 @@ public static class MathMacros
             index++;
         }
     }
-
-    internal static string ReadGroup(string text, ref int index)
-    {
-        // index points at '{'
-        int depth = 1;
-        index++;
-        int start = index;
-        while (index < text.Length && depth > 0)
-        {
-            char c = text[index];
-            if (c == '{')
-            {
-                depth++;
-            }
-            else if (c == '}')
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    string content = text[start..index];
-                    index++;
-                    return content;
-                }
-            }
-
-            index++;
-        }
-
-        return text[start..];
-    }
 }
 
 /// <summary>Formatters for mhchem (\ce, \pu) and siunitx (\si, \qty, \unit) commands.</summary>
@@ -334,24 +334,78 @@ public static class MathExtensions
 {
     private static readonly Dictionary<string, string> UnitNames = new(StringComparer.Ordinal)
     {
-        ["volt"] = "V", ["ampere"] = "A", ["ohm"] = "Ω", ["siemens"] = "S", ["farad"] = "F",
-        ["henry"] = "H", ["tesla"] = "T", ["weber"] = "Wb", ["coulomb"] = "C", ["kelvin"] = "K",
-        ["celsius"] = "°C", ["watt"] = "W", ["joule"] = "J", ["newton"] = "N", ["pascal"] = "Pa",
-        ["hertz"] = "Hz", ["meter"] = "m", ["metre"] = "m", ["second"] = "s", ["gram"] = "g",
-        ["kilogram"] = "kg", ["mole"] = "mol", ["candela"] = "cd", ["liter"] = "L", ["litre"] = "L",
-        ["minute"] = "min", ["hour"] = "h", ["day"] = "d", ["degree"] = "°", ["arcminute"] = "′",
-        ["arcsecond"] = "″", ["radian"] = "rad", ["steradian"] = "sr", ["becquerel"] = "Bq",
-        ["gray"] = "Gy", ["sievert"] = "Sv", ["katal"] = "kat", ["bar"] = "bar", ["electronvolt"] = "eV",
-        ["dalton"] = "Da", ["astronomicalunit"] = "au", ["angstrom"] = "Å", ["percent"] = "%",
-        ["revolution"] = "rev", ["lumen"] = "lm", ["lux"] = "lx", ["molar"] = "M", ["molperliter"] = "mol/L",
+        ["volt"] = "V",
+        ["ampere"] = "A",
+        ["ohm"] = "Ω",
+        ["siemens"] = "S",
+        ["farad"] = "F",
+        ["henry"] = "H",
+        ["tesla"] = "T",
+        ["weber"] = "Wb",
+        ["coulomb"] = "C",
+        ["kelvin"] = "K",
+        ["celsius"] = "°C",
+        ["watt"] = "W",
+        ["joule"] = "J",
+        ["newton"] = "N",
+        ["pascal"] = "Pa",
+        ["hertz"] = "Hz",
+        ["meter"] = "m",
+        ["metre"] = "m",
+        ["second"] = "s",
+        ["gram"] = "g",
+        ["kilogram"] = "kg",
+        ["mole"] = "mol",
+        ["candela"] = "cd",
+        ["liter"] = "L",
+        ["litre"] = "L",
+        ["minute"] = "min",
+        ["hour"] = "h",
+        ["day"] = "d",
+        ["degree"] = "°",
+        ["arcminute"] = "′",
+        ["arcsecond"] = "″",
+        ["radian"] = "rad",
+        ["steradian"] = "sr",
+        ["becquerel"] = "Bq",
+        ["gray"] = "Gy",
+        ["sievert"] = "Sv",
+        ["katal"] = "kat",
+        ["bar"] = "bar",
+        ["electronvolt"] = "eV",
+        ["dalton"] = "Da",
+        ["astronomicalunit"] = "au",
+        ["angstrom"] = "Å",
+        ["percent"] = "%",
+        ["revolution"] = "rev",
+        ["lumen"] = "lm",
+        ["lux"] = "lx",
+        ["molar"] = "M",
+        ["molperliter"] = "mol/L",
     };
 
     private static readonly Dictionary<string, string> UnitPrefixes = new(StringComparer.Ordinal)
     {
-        ["yocto"] = "y", ["zepto"] = "z", ["atto"] = "a", ["femto"] = "f", ["pico"] = "p",
-        ["nano"] = "n", ["micro"] = "µ", ["milli"] = "m", ["centi"] = "c", ["deci"] = "d",
-        ["deca"] = "da", ["hecto"] = "h", ["kilo"] = "k", ["mega"] = "M", ["giga"] = "G",
-        ["tera"] = "T", ["peta"] = "P", ["exa"] = "E", ["zetta"] = "Z", ["yotta"] = "Y",
+        ["yocto"] = "y",
+        ["zepto"] = "z",
+        ["atto"] = "a",
+        ["femto"] = "f",
+        ["pico"] = "p",
+        ["nano"] = "n",
+        ["micro"] = "µ",
+        ["milli"] = "m",
+        ["centi"] = "c",
+        ["deci"] = "d",
+        ["deca"] = "da",
+        ["hecto"] = "h",
+        ["kilo"] = "k",
+        ["mega"] = "M",
+        ["giga"] = "G",
+        ["tera"] = "T",
+        ["peta"] = "P",
+        ["exa"] = "E",
+        ["zetta"] = "Z",
+        ["yotta"] = "Y",
     };
 
     private static readonly (string Pattern, string Glyph)[] Arrows =
@@ -484,11 +538,6 @@ public static class MathExtensions
         return nodes.Count == 0 ? MathRow.Empty : nodes.Count == 1 ? nodes[0] : new MathRow(nodes);
     }
 
-    private static MathNode ScriptMark(MathNode script, bool superscript) =>
-        superscript
-            ? new MathScripts(null, null, script)
-            : new MathScripts(null, script, null);
-
     /// <summary>siunitx-style unit expression: \milli\volt\per\second\squared → mV/s².</summary>
     public static MathNode Units(string raw)
     {
@@ -597,6 +646,11 @@ public static class MathExtensions
         Flush();
         return nodes.Count == 0 ? MathRow.Empty : nodes.Count == 1 ? nodes[0] : new MathRow(nodes);
     }
+
+    private static MathNode ScriptMark(MathNode script, bool superscript) =>
+        superscript
+            ? new MathScripts(null, null, script)
+            : new MathScripts(null, script, null);
 
     /// <summary>\qty{5}{\milli\volt}: a value, a thin space and its unit.</summary>
     public static MathNode Quantity(string valueTex, string unitRaw, int maxDepth)

@@ -20,7 +20,7 @@ public sealed class Slugger
                 continue;
             }
 
-            if (char.IsLetterOrDigit(c) || c > 0x7F && char.IsLetterOrDigit(c))
+            if (char.IsLetterOrDigit(c) || (c > 0x7F && char.IsLetterOrDigit(c)))
             {
                 if (pendingDash)
                 {

@@ -39,7 +39,7 @@ public static class LinkCheckerTests
             {
                 Harness.False(report.Items.First(i => i.Target == "exists.md").Broken, "existing file");
                 Harness.True(report.Items.First(i => i.Target == "absent.md").Broken, "missing file");
-                Harness.False(report.Items.Any(i => i.Target.StartsWith("#") && !i.Target.StartsWith("#details") && !i.Target.StartsWith("#missing")) , "anchors only");
+                Harness.False(report.Items.Any(i => i.Target.StartsWith("#") && !i.Target.StartsWith("#details") && !i.Target.StartsWith("#missing")), "anchors only");
             });
 
             Harness.Test("external URLs, UNC and device paths are classified, never opened", () =>
@@ -70,7 +70,10 @@ public static class LinkCheckerTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 }

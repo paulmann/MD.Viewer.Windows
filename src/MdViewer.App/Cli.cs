@@ -173,103 +173,105 @@ public sealed class LaunchOptions
                     break;
 
                 case "--mode" or "--view" or "-m":
-                {
-                    string? value = NextValue();
-                    if (value is null)
                     {
+                        string? value = NextValue();
+                        if (value is null)
+                        {
+                            break;
+                        }
+
+                        switch (value.ToLowerInvariant())
+                        {
+                            case "render" or "rendered" or "view" or "preview":
+                                options.Mode = ViewMode.Rendered;
+                                break;
+                            case "source" or "raw" or "text" or "md":
+                                options.Mode = ViewMode.Source;
+                                break;
+                            case "edit" or "editor" or "write":
+                                options.Mode = ViewMode.Editor;
+                                break;
+                            default:
+                                options.Errors.Add($"unknown mode '{value}' (render | source | editor)");
+                                break;
+                        }
+
                         break;
                     }
-
-                    switch (value.ToLowerInvariant())
-                    {
-                        case "render" or "rendered" or "view" or "preview":
-                            options.Mode = ViewMode.Rendered;
-                            break;
-                        case "source" or "raw" or "text" or "md":
-                            options.Mode = ViewMode.Source;
-                            break;
-                        case "edit" or "editor" or "write":
-                            options.Mode = ViewMode.Editor;
-                            break;
-                        default:
-                            options.Errors.Add($"unknown mode '{value}' (render | source | editor)");
-                            break;
-                    }
-                    break;
-                }
 
                 case "--theme" or "-t":
-                {
-                    string? value = NextValue();
-                    if (value is null)
                     {
+                        string? value = NextValue();
+                        if (value is null)
+                        {
+                            break;
+                        }
+
+                        switch (value.ToLowerInvariant())
+                        {
+                            case "light" or "day" or "светлая":
+                                options.Theme = ThemeMode.Light;
+                                break;
+                            case "dark" or "night" or "тёмная" or "темная":
+                                options.Theme = ThemeMode.Dark;
+                                break;
+                            case "auto" or "system" or "авто":
+                                options.Theme = ThemeMode.Auto;
+                                break;
+                            default:
+                                options.Errors.Add($"unknown theme '{value}' (light | dark | auto)");
+                                break;
+                        }
+
                         break;
                     }
-
-                    switch (value.ToLowerInvariant())
-                    {
-                        case "light" or "day" or "светлая":
-                            options.Theme = ThemeMode.Light;
-                            break;
-                        case "dark" or "night" or "тёмная" or "темная":
-                            options.Theme = ThemeMode.Dark;
-                            break;
-                        case "auto" or "system" or "авто":
-                            options.Theme = ThemeMode.Auto;
-                            break;
-                        default:
-                            options.Errors.Add($"unknown theme '{value}' (light | dark | auto)");
-                            break;
-                    }
-                    break;
-                }
 
                 case "--zoom" or "-z":
-                {
-                    string? value = NextValue();
-                    if (value is null)
                     {
+                        string? value = NextValue();
+                        if (value is null)
+                        {
+                            break;
+                        }
+
+                        options.Zoom = ParseZoom(value, options);
                         break;
                     }
-
-                    options.Zoom = ParseZoom(value, options);
-                    break;
-                }
 
                 case "--width" or "-w":
-                {
-                    string? value = NextValue();
-                    if (value is null)
                     {
+                        string? value = NextValue();
+                        if (value is null)
+                        {
+                            break;
+                        }
+
+                        if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float width) && width is >= 380 and <= 2400)
+                        {
+                            options.ReadingWidth = width;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad width '{value}' (380..2400)");
+                        }
+
                         break;
                     }
 
-                    if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float width) && width is >= 380 and <= 2400)
-                    {
-                        options.ReadingWidth = width;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad width '{value}' (380..2400)");
-                    }
-
-                    break;
-                }
-
                 case "--line" or "-l":
-                {
-                    string? value = NextValue();
-                    if (value is not null && int.TryParse(value, out int line) && line > 0)
                     {
-                        options.Line = line;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad line number '{value}'");
-                    }
+                        string? value = NextValue();
+                        if (value is not null && int.TryParse(value, out int line) && line > 0)
+                        {
+                            options.Line = line;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad line number '{value}'");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--anchor" or "-a":
                     options.Anchor = NextValue();
@@ -308,34 +310,34 @@ public sealed class LaunchOptions
                     break;
 
                 case "--font-size":
-                {
-                    string? value = NextValue();
-                    if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float size) && size is >= 12 and <= 28)
                     {
-                        options.ReadingFontSize = size;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad font size '{value}' (12..28)");
-                    }
+                        string? value = NextValue();
+                        if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float size) && size is >= 12 and <= 28)
+                        {
+                            options.ReadingFontSize = size;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad font size '{value}' (12..28)");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--line-height":
-                {
-                    string? value = NextValue();
-                    if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float height) && height is >= 1.2f and <= 2.4f)
                     {
-                        options.ReadingLineHeight = height;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad line height '{value}' (1.2..2.4)");
-                    }
+                        string? value = NextValue();
+                        if (value is not null && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float height) && height is >= 1.2f and <= 2.4f)
+                        {
+                            options.ReadingLineHeight = height;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad line height '{value}' (1.2..2.4)");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--reading-font":
                     options.ReadingFont = NextValue() ?? string.Empty;
@@ -398,34 +400,34 @@ public sealed class LaunchOptions
                     break;
 
                 case "--export-scale":
-                {
-                    string? value = NextValue();
-                    if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float scale) && scale is >= 0.5f and <= 4f)
                     {
-                        options.ExportScale = scale;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad export scale '{value}' (0.5..4)");
-                    }
+                        string? value = NextValue();
+                        if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float scale) && scale is >= 0.5f and <= 4f)
+                        {
+                            options.ExportScale = scale;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad export scale '{value}' (0.5..4)");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--paper":
-                {
-                    string? value = NextValue()?.ToLowerInvariant();
-                    if (value is "a4" or "letter")
                     {
-                        options.Paper = value;
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad paper '{value}' (a4 | letter)");
-                    }
+                        string? value = NextValue()?.ToLowerInvariant();
+                        if (value is "a4" or "letter")
+                        {
+                            options.Paper = value;
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad paper '{value}' (a4 | letter)");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--read-only":
                     options.ReadOnlySource = true;
@@ -436,34 +438,34 @@ public sealed class LaunchOptions
                     break;
 
                 case "--profile":
-                {
-                    string? profile = NextValue();
-                    if (profile is not null && MdViewer.Core.Markdown.MarkdownProfiles.IsKnown(profile))
                     {
-                        options.Profile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(profile);
-                    }
-                    else
-                    {
-                        options.Errors.Add($"bad profile '{profile}' (full | commonmark | github | obsidian)");
-                    }
+                        string? profile = NextValue();
+                        if (profile is not null && MdViewer.Core.Markdown.MarkdownProfiles.IsKnown(profile))
+                        {
+                            options.Profile = MdViewer.Core.Markdown.MarkdownProfiles.Normalize(profile);
+                        }
+                        else
+                        {
+                            options.Errors.Add($"bad profile '{profile}' (full | commonmark | github | obsidian)");
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--lang":
-                {
-                    string? language = NextValue();
-                    if (language is not null && !L.IsSupportedLanguage(language))
                     {
-                        options.Errors.Add($"bad language '{language}'");
-                    }
-                    else if (language is not null)
-                    {
-                        options.Language = language;
-                    }
+                        string? language = NextValue();
+                        if (language is not null && !L.IsSupportedLanguage(language))
+                        {
+                            options.Errors.Add($"bad language '{language}'");
+                        }
+                        else if (language is not null)
+                        {
+                            options.Language = language;
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--no-session":
                     options.NoSession = true;
@@ -514,17 +516,17 @@ public sealed class LaunchOptions
                     break;
 
                 case "--position":
-                {
-                    string[] parts = (NextValue() ?? string.Empty).Split(',');
-                    if (parts.Length == 2
-                        && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int px)
-                        && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int py))
                     {
-                        options.Position = new Point(px, py);
-                    }
+                        string[] parts = (NextValue() ?? string.Empty).Split(',');
+                        if (parts.Length == 2
+                            && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int px)
+                            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int py))
+                        {
+                            options.Position = new Point(px, py);
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case "--scroll":
                     if (float.TryParse(NextValue(), NumberStyles.Float, CultureInfo.InvariantCulture, out float scrollPixels) && float.IsFinite(scrollPixels))
@@ -585,38 +587,6 @@ public sealed class LaunchOptions
         return options;
     }
 
-    private static float? ParseZoom(string value, LaunchOptions options)
-    {
-        string text = value.Trim();
-        bool percent = text.EndsWith('%');
-        if (percent)
-        {
-            text = text[..^1];
-        }
-
-        if (text.StartsWith('+') || text.StartsWith('-'))
-        {
-            // relative zoom: handled by the caller relative to the saved value
-            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float delta) && float.IsFinite(delta))
-            {
-                return 1f + delta / (percent ? 100f : 1f);
-            }
-        }
-
-        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) || !float.IsFinite(parsed))
-        {
-            options.Errors.Add($"bad zoom '{value}'");
-            return null;
-        }
-
-        if (percent || parsed > 10f)
-        {
-            parsed /= 100f;
-        }
-
-        return Math.Clamp(parsed, 0.6f, 3f);
-    }
-
     public static string HelpText()
     {
         var sb = new System.Text.StringBuilder();
@@ -674,11 +644,36 @@ public sealed class LaunchOptions
         sb.AppendLine("  --version, --help");
         return sb.ToString();
     }
+
+    private static float? ParseZoom(string value, LaunchOptions options)
+    {
+        string text = value.Trim();
+        bool percent = text.EndsWith('%');
+        if (percent)
+        {
+            text = text[..^1];
+        }
+
+        if (text.StartsWith('+') || text.StartsWith('-'))
+        {
+            // relative zoom: handled by the caller relative to the saved value
+            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float delta) && float.IsFinite(delta))
+            {
+                return 1f + (delta / (percent ? 100f : 1f));
+            }
+        }
+
+        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) || !float.IsFinite(parsed))
+        {
+            options.Errors.Add($"bad zoom '{value}'");
+            return null;
+        }
+
+        if (percent || parsed > 10f)
+        {
+            parsed /= 100f;
+        }
+
+        return Math.Clamp(parsed, 0.6f, 3f);
+    }
 }
-
-
-
-
-
-
-

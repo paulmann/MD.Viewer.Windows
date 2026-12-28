@@ -163,7 +163,10 @@ public static class GoalsTests
             }
             finally
             {
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
 
@@ -195,6 +198,6 @@ public static class GoalsTests
             return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
         }
 
-        return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        return (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
     }
 }

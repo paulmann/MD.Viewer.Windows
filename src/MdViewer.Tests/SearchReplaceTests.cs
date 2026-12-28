@@ -8,15 +8,6 @@ namespace MdViewer.Tests;
 /// <summary>Search modes, find-next and replace in the editor and matcher.</summary>
 public static class SearchReplaceTests
 {
-    private static MarkdownEditor MakeEditor(string text)
-    {
-        var editor = new MarkdownEditor { Size = new Size(700, 400) };
-        editor.ApplyTheme(ThemeCatalog.Light, new FontBook(1f));
-        editor.Text = text;
-        editor.GoToOffset(0);
-        return editor;
-    }
-
     public static void Run()
     {
         Harness.Suite("search & replace");
@@ -88,5 +79,15 @@ public static class SearchReplaceTests
                 renderer.Dispose();
             }
         });
+    }
+
+
+    private static MarkdownEditor MakeEditor(string text)
+    {
+        var editor = new MarkdownEditor { Size = new Size(700, 400) };
+        editor.ApplyTheme(ThemeCatalog.Light, new FontBook(1f));
+        editor.Text = text;
+        editor.GoToOffset(0);
+        return editor;
     }
 }

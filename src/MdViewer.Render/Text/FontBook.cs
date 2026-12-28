@@ -4,6 +4,8 @@ using MdViewer.Render.Theming;
 
 namespace MdViewer.Render.Text;
 
+public readonly record struct FontLineMetrics(float Ascent, float Descent, float LineSpacing);
+
 /// <summary>
 /// Owns every <see cref="Font"/> the renderer uses (created in pixel units, so
 /// zoom and DPI scaling are explicit) and caches text measurements.
@@ -63,18 +65,11 @@ public sealed class FontBook : IDisposable
 
     public string MathMonospaceFamily { get; }
 
-    private string Pick(params string[] candidates)
-    {
-        foreach (string candidate in candidates)
-        {
-            if (_installed.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+    /// <summary>Reader-chosen body font; null keeps the theme's sans/serif pair.</summary>
+    public string? ReadingFamilyOverride { get; set; }
 
-        return candidates[^1];
-    }
+    /// <summary>Graphics used by the painter; measurements use their own ruler.</summary>
+    public Graphics Ruler => _ruler;
 
     /// <summary>Returns a cached font for the family/size/style triple.</summary>
     public Font Font(string family, float pixelSize, FontStyle style = FontStyle.Regular)
@@ -93,28 +88,11 @@ public sealed class FontBook : IDisposable
         return Resolve("px", family, size, style);
     }
 
-    private Font Resolve(string prefix, string family, float size, FontStyle style)
-    {
-        string key = $"{prefix}|{family}|{size:0.##}|{(int)style}";
-        if (_fonts.TryGetValue(key, out Font? cached))
-        {
-            return cached;
-        }
-
-        string resolved = _installed.Contains(family) ? family : UiFamily;
-        var font = new Font(resolved, size, style, GraphicsUnit.Pixel);
-        _fonts[key] = font;
-        return font;
-    }
-
     public Font UiFont(float size, FontStyle style = FontStyle.Regular) => Font(UiFamily, size, style);
 
     public Font DisplayFont(float size, FontStyle style = FontStyle.Bold) => Font(DisplayFamily, size, style);
 
     public Font MonoFont(float size, FontStyle style = FontStyle.Regular) => Font(MonoFamily, size, style);
-
-    /// <summary>Reader-chosen body font; null keeps the theme's sans/serif pair.</summary>
-    public string? ReadingFamilyOverride { get; set; }
 
     public Font ReadingFont(float size, bool serif, FontStyle style = FontStyle.Regular) =>
         Font(ReadingFamilyOverride is { Length: > 0 } custom ? custom : (serif ? SerifFamily : UiFamily), size, style);
@@ -162,9 +140,6 @@ public sealed class FontBook : IDisposable
         return metrics;
     }
 
-    /// <summary>Graphics used by the painter; measurements use their own ruler.</summary>
-    public Graphics Ruler => _ruler;
-
     public void Dispose()
     {
         foreach (Font font in _fonts.Values)
@@ -176,7 +151,31 @@ public sealed class FontBook : IDisposable
         _ruler.Dispose();
         _rulerSurface.Dispose();
     }
+
+    private string Pick(params string[] candidates)
+    {
+        foreach (string candidate in candidates)
+        {
+            if (_installed.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return candidates[^1];
+    }
+
+    private Font Resolve(string prefix, string family, float size, FontStyle style)
+    {
+        string key = $"{prefix}|{family}|{size:0.##}|{(int)style}";
+        if (_fonts.TryGetValue(key, out Font? cached))
+        {
+            return cached;
+        }
+
+        string resolved = _installed.Contains(family) ? family : UiFamily;
+        var font = new Font(resolved, size, style, GraphicsUnit.Pixel);
+        _fonts[key] = font;
+        return font;
+    }
 }
-
-public readonly record struct FontLineMetrics(float Ascent, float Descent, float LineSpacing);
-

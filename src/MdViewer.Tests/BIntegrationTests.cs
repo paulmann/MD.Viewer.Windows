@@ -14,9 +14,6 @@ namespace MdViewer.Tests;
 /// <summary>Round 2: unique checks from branch B adapted to the A implementation.</summary>
 internal static class BIntegrationTests
 {
-    [DllImport("user32.dll")]
-    private static extern uint GetGuiResources(IntPtr process, uint flags);
-
     public static void Run()
     {
         Harness.Suite("round 2: B checks adapted to A");
@@ -27,7 +24,7 @@ internal static class BIntegrationTests
             Harness.False(SlashCommands.TryMatch("http://x", 5, out _), "slash in URL");
             Harness.False(SlashCommands.TryMatch("a/b", 3, out _), "slash inside word");
             Harness.False(SlashCommands.TryMatch("abc", 3, out _), "no slash");
-            Harness.False(SlashCommands.TryMatch("", 0, out _), "empty text");
+            Harness.False(SlashCommands.TryMatch(string.Empty, 0, out _), "empty text");
         });
 
         Harness.Test("every slash command exposes a replacement and a caret inside it", () =>
@@ -158,8 +155,8 @@ internal static class BIntegrationTests
             Harness.True(MarkdownProfiles.IsKnown("gfm"), "alias known");
             Harness.False(MarkdownProfiles.IsKnown("unknown"), "unknown not known");
             Harness.False(MarkdownProfiles.TryGet("nonexistent", out _, out string? error), "unknown rejected");
-            Harness.Contains(error ?? "", "unknown profile", "reason");
-            Harness.True(MarkdownProfiles.TryGet("", out MarkdownOptions fallback, out _), "empty accepted");
+            Harness.Contains(error ?? string.Empty, "unknown profile", "reason");
+            Harness.True(MarkdownProfiles.TryGet(string.Empty, out MarkdownOptions fallback, out _), "empty accepted");
             Harness.True(fallback.Tables, "empty is full");
             Harness.True(MarkdownProfiles.TryGet("obsidian", out MarkdownOptions obsidian, out _) && obsidian.Math, "known resolved");
         });
@@ -193,8 +190,16 @@ internal static class BIntegrationTests
             finally
             {
                 AppSettings.DirectoryOverride = previous;
-                try { Directory.Delete(dir, recursive: true); } catch { }
+                try
+                {
+                    Directory.Delete(dir, recursive: true);
+                }
+                catch { }
             }
         });
     }
+
+
+    [DllImport("user32.dll")]
+    private static extern uint GetGuiResources(nint process, uint flags);
 }

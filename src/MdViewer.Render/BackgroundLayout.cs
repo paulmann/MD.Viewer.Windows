@@ -4,18 +4,6 @@ using MdViewer.Render.Theming;
 
 namespace MdViewer.Render;
 
-/// <summary>A layout computed on a worker thread together with the renderer that owns its fonts.</summary>
-public sealed class BackgroundLayoutResult : IDisposable
-{
-    public required MarkdownDocument Document { get; init; }
-
-    public required DocumentLayout Layout { get; init; }
-
-    public required MarkdownRenderer Renderer { get; init; }
-
-    public void Dispose() => Renderer.Dispose();
-}
-
 /// <summary>
 /// Runs a full layout on a background thread with its own font book and image cache,
 /// so the UI thread never blocks on a large document. The caller cancels stale jobs
@@ -54,4 +42,16 @@ public static class BackgroundLayout
             Renderer = renderer,
         };
     }
+}
+
+/// <summary>A layout computed on a worker thread together with the renderer that owns its fonts.</summary>
+public sealed class BackgroundLayoutResult : IDisposable
+{
+    public required MarkdownDocument Document { get; init; }
+
+    public required DocumentLayout Layout { get; init; }
+
+    public required MarkdownRenderer Renderer { get; init; }
+
+    public void Dispose() => Renderer.Dispose();
 }

@@ -13,6 +13,7 @@ public static class ExternalEditor
         }
 
         var info = new ProcessStartInfo(command.Trim()) { UseShellExecute = false };
+
         // ArgumentList quotes spaces and embedded quotes for us; never concatenate a command line.
         info.ArgumentList.Add(filePath);
         return info;

@@ -10,6 +10,747 @@ public enum InlineObjectKind
     Badge,
 }
 
+internal enum MarkdownLineKind
+{
+    Blank,
+    Content,
+    FenceOpen,
+    FenceClose,
+    FenceBody,
+    IndentedCode,
+    MathBody,
+    HtmlBody,
+}
+
+internal readonly record struct MarkdownLineState(
+    MarkdownLineKind Kind,
+    int ContentEnd,
+    int ContentStart,
+    int HeadingMarkerLength,
+    int ListMarkerStart,
+    int ListMarkerLength,
+    int QuoteStart,
+    int QuoteLength,
+    bool LeafBlock = false,
+    int QuoteDepth = 0);
+
+internal readonly record struct MarkdownLineSpan(int Start, int End, MarkdownLineState State);
+
+/// <summary>
+/// Finds inline links, images and linked images (badges) in Markdown source and
+/// split them into link text, image description, destination addresses and titles.
+/// The parser is forgiving: anything malformed is simply not treated as an object.
+/// </summary>
+public static class InlineObjectParser
+{
+    /// <summary>Returns every top-level inline object in <paramref name="text"/>, left to right.</summary>
+    public static List<InlineObject> FindAll(string text)
+    {
+        var objects = new List<InlineObject>();
+        if (string.IsNullOrEmpty(text))
+        {
+            return objects;
+        }
+
+        List<MarkdownLineSpan> spans = MarkdownLineMap.Scan(text);
+        int lineIndex = 0;
+        while (lineIndex < spans.Count)
+        {
+            MarkdownLineSpan line = spans[lineIndex];
+            if (line.State.Kind != MarkdownLineKind.Content)
+            {
+                lineIndex++;
+                continue;
+            }
+
+            int lastLine = MarkdownLineMap.InlineFlowEnd(spans, lineIndex);
+            var flow = new MarkdownInlineFlow(text, spans, lineIndex, lastLine);
+            string flowText = flow.Text;
+            HashSet<int>? linkStarts = LinkBracketStarts(flowText, 0, flowText.Length);
+            int i = 0;
+            while (i < flowText.Length)
+            {
+                char c = flowText[i];
+                if (c == '\\')
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (c == '`')
+                {
+                    int run = 1;
+                    while (i + run < flowText.Length && flowText[i + run] == '`')
+                    {
+                        run++;
+                    }
+
+                    int close = FindBacktickRun(flowText, i + run, flowText.Length, run);
+                    i = close < 0 ? i + run : close + run;
+                    continue;
+                }
+
+                if ((c == '[' && linkStarts?.Contains(i) == true)
+                    || (c == '!' && i + 1 < flowText.Length && flowText[i + 1] == '[' && linkStarts?.Contains(i + 1) == true))
+                {
+                    if (TryParseAt(flowText, i, flowText.Length, out InlineObject? obj) && obj is not null)
+                    {
+                        objects.Add(MapToRaw(obj, flow));
+                        i = obj.Start + obj.Length;
+                        continue;
+                    }
+                }
+
+                i++;
+            }
+
+            lineIndex = lastLine + 1;
+        }
+
+        return objects;
+    }
+
+    /// <summary>Returns the outermost inline object covering <paramref name="offset"/>, if any.</summary>
+    public static InlineObject? FindAt(string text, int offset)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        offset = Math.Clamp(offset, 0, text.Length);
+        return FindAt(FindAll(text), offset);
+    }
+
+    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
+    {
+        InlineObject result = logical.Clone();
+        int start = flow.RawPosition(logical.Start);
+        int end = flow.RawPosition(logical.Start + logical.Length);
+        result.Start = start;
+        result.Length = end - start;
+        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
+        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
+        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
+        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
+        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
+        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
+        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
+        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
+        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
+        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
+        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
+        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
+        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
+        return result;
+    }
+
+    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
+        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
+
+    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
+        logicalStart < 0 || logicalLength <= 0
+            ? 0
+            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
+
+    /// <summary>Returns the outermost object covering <paramref name="offset"/> in an already parsed list.</summary>
+    public static InlineObject? FindAt(IReadOnlyList<InlineObject> objects, int offset)
+    {
+        InlineObject? best = null;
+        foreach (InlineObject obj in objects)
+        {
+            if (offset >= obj.Start && offset < obj.Start + obj.Length)
+            {
+                if (best is null || obj.Start < best.Start || (obj.Start == best.Start && obj.Length > best.Length))
+                {
+                    best = obj;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Parses a link, image or badge beginning exactly at <paramref name="start"/>.</summary>
+    public static bool TryParseAt(string text, int start, int limit, out InlineObject? result)
+    {
+        result = null;
+        if (string.IsNullOrEmpty(text) || start < 0 || start >= limit || limit > text.Length)
+        {
+            return false;
+        }
+
+        if (text[start] == '!' && start + 1 < limit && text[start + 1] == '[')
+        {
+            return TryParseImage(text, start, limit, out result);
+        }
+
+        if (text[start] == '[')
+        {
+            return TryParseLink(text, start, limit, out result);
+        }
+
+        return false;
+    }
+
+    internal static string UnescapeLabel(string value)
+    {
+        if (!value.Contains('\\') && !value.Contains('`'))
+        {
+            return value;
+        }
+
+        var sb = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] == '`')
+            {
+                int run = 1;
+                while (i + run < value.Length && value[i + run] == '`')
+                {
+                    run++;
+                }
+
+                int close = FindBacktickRun(value, i + run, value.Length, run);
+                if (close >= 0)
+                {
+                    sb.Append(value, i, close + run - i);
+                    i = close + run - 1;
+                    continue;
+                }
+            }
+
+            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
+            {
+                sb.Append(value[++i]);
+                continue;
+            }
+
+            sb.Append(value[i]);
+        }
+
+        return sb.ToString();
+    }
+
+    internal static bool IsEscapable(char c) =>
+        c is '\\' or '"' or '\'' or '(' or ')' or '[' or ']' or '<' or '>' or '`' or '!' or '#' or '$' or '%' or '&'
+            or '*' or '+' or ',' or '-' or '.' or '/' or ':' or ';' or '=' or '?' or '@' or '^' or '_' or '{' or '|'
+            or '}' or '~';
+
+    /// <summary>Finds opening brackets whose matching close is followed by '(' in the inline flow.</summary>
+    internal static HashSet<int>? LinkBracketStarts(string text, int lineStart, int lineEnd)
+    {
+        var stack = new Stack<int>();
+        HashSet<int>? starts = null;
+        for (int i = lineStart; i < lineEnd; i++)
+        {
+            char c = text[i];
+            if (c == '\\')
+            {
+                i++;
+                continue;
+            }
+
+            if (c == '`')
+            {
+                int run = 1;
+                while (i + run < lineEnd && text[i + run] == '`')
+                {
+                    run++;
+                }
+
+                int close = FindBacktickRun(text, i + run, lineEnd, run);
+                i = close >= 0 ? close + run - 1 : i + run - 1;
+                continue;
+            }
+
+            if (c == '[')
+            {
+                stack.Push(i);
+            }
+            else if (c == ']' && stack.Count > 0)
+            {
+                int open = stack.Pop();
+                if (i + 1 < lineEnd && text[i + 1] == '(')
+                {
+                    starts ??= [];
+                    starts.Add(open);
+                }
+            }
+        }
+
+        return starts;
+    }
+
+    private static bool TryParseImage(string text, int start, int limit, out InlineObject? result)
+    {
+        result = null;
+        int bracket = start + 1;
+        int close = FindClosingBracket(text, bracket, limit);
+        if (close < 0 || close + 1 >= limit || text[close + 1] != '(')
+        {
+            return false;
+        }
+
+        if (!TryParseTail(
+            text,
+            close + 1,
+            limit,
+            out string url,
+            out int urlStart,
+            out int urlLength,
+            out string title,
+            out int titleStart,
+            out int titleLength,
+            out bool angleBrackets,
+            out int end))
+        {
+            return false;
+        }
+
+        int altStart = bracket + 1;
+        result = new InlineObject
+        {
+            Kind = InlineObjectKind.Image,
+            Start = start,
+            Length = end - start,
+            ImageAlt = UnescapeLabel(text[altStart..close]),
+            ImageAltSource = text[altStart..close],
+            ImageAltStart = altStart,
+            ImageAltLength = close - altStart,
+            ImageUrl = url,
+            ImageUrlStart = urlStart,
+            ImageUrlLength = urlLength,
+            ImageUrlAngleBracketed = angleBrackets,
+            ImageTitle = title,
+            ImageTitleStart = titleStart,
+            ImageTitleLength = titleLength,
+        };
+        return true;
+    }
+
+    private static bool TryParseLink(string text, int start, int limit, out InlineObject? result)
+    {
+        result = null;
+        int close = FindClosingBracket(text, start, limit);
+        if (close < 0 || close + 1 >= limit || text[close + 1] != '(')
+        {
+            return false;
+        }
+
+        if (!TryParseTail(
+            text,
+            close + 1,
+            limit,
+            out string url,
+            out int urlStart,
+            out int urlLength,
+            out string title,
+            out int titleStart,
+            out int titleLength,
+            out bool angleBrackets,
+            out int end))
+        {
+            return false;
+        }
+
+        int labelStart = start + 1;
+        int labelLength = close - labelStart;
+
+        // A link whose whole label is one image is a badge: keep the image parts
+        // separate from the link target so both can be edited and coloured.
+        if (labelStart + 1 < close && text[labelStart] == '!' && text[labelStart + 1] == '[')
+        {
+            if (TryParseImage(text, labelStart, close, out InlineObject? image) && image is not null
+                && image.Start + image.Length == close)
+            {
+                image.Kind = InlineObjectKind.Badge;
+                image.LinkUrl = url;
+                image.LinkUrlStart = urlStart;
+                image.LinkUrlLength = urlLength;
+                image.LinkTitle = title;
+                image.LinkTitleStart = titleStart;
+                image.LinkTitleLength = titleLength;
+                image.LinkUrlAngleBracketed = angleBrackets;
+                image.Start = start;
+                image.Length = end - start;
+                result = image;
+                return true;
+            }
+        }
+
+        result = new InlineObject
+        {
+            Kind = InlineObjectKind.Link,
+            Start = start,
+            Length = end - start,
+            LinkText = UnescapeLabel(text[labelStart..close]),
+            LinkTextSource = text[labelStart..close],
+            LinkTextStart = labelStart,
+            LinkTextLength = labelLength,
+            LinkUrl = url,
+            LinkUrlStart = urlStart,
+            LinkUrlLength = urlLength,
+            LinkUrlAngleBracketed = angleBrackets,
+            LinkTitle = title,
+            LinkTitleStart = titleStart,
+            LinkTitleLength = titleLength,
+        };
+        return true;
+    }
+
+    /// <summary>Parses <c>(destination "title")</c> starting at the '(' character.</summary>
+    private static bool TryParseTail(
+        string text,
+        int openParen,
+        int limit,
+        out string url,
+        out int urlStart,
+        out int urlLength,
+        out string title,
+        out int titleStart,
+        out int titleLength,
+        out bool angleBrackets,
+        out int end)
+    {
+        url = string.Empty;
+        urlStart = -1;
+        urlLength = 0;
+        title = string.Empty;
+        titleStart = -1;
+        titleLength = 0;
+        angleBrackets = false;
+        end = openParen;
+
+        int p = openParen + 1;
+        int beforeWhitespace = p;
+        SkipWhitespace(text, ref p, limit);
+        if (p >= limit)
+        {
+            return false;
+        }
+
+        // `[x]( "Title")`: an omitted destination followed by a title.
+        if (p > beforeWhitespace && text[p] is '"' or '\'' or '(')
+        {
+            int quoteStart = p;
+            if (FindTitleClose(text, p, limit, out int q))
+            {
+                int afterQuote = q + 1;
+                SkipWhitespace(text, ref afterQuote, limit);
+                if (afterQuote < limit && text[afterQuote] == ')')
+                {
+                    url = string.Empty;
+                    urlStart = -1;
+                    urlLength = 0;
+                    angleBrackets = false;
+                    titleStart = quoteStart;
+                    titleLength = q - quoteStart + 1;
+                    title = Unescape(text[(quoteStart + 1)..q]);
+                    end = afterQuote + 1;
+                    return true;
+                }
+            }
+        }
+
+        if (text[p] == '<')
+        {
+            int start = p + 1;
+            p++;
+            while (p < limit && text[p] != '>' && text[p] != '\n' && text[p] != '\r')
+            {
+                if (text[p] == '\\' && p + 1 < limit)
+                {
+                    p++;
+                }
+
+                p++;
+            }
+
+            if (p >= limit || text[p] != '>')
+            {
+                return false;
+            }
+
+            urlStart = start;
+            urlLength = p - start;
+            url = UnescapeDestination(text[start..p]);
+            angleBrackets = true;
+            p++;
+        }
+        else
+        {
+            int start = p;
+            int depth = 0;
+            while (p < limit)
+            {
+                char c = text[p];
+                if (c == '\\' && p + 1 < limit)
+                {
+                    p += 2;
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    depth++;
+                    p++;
+                    continue;
+                }
+
+                if (c == ')')
+                {
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+
+                    depth--;
+                    p++;
+                    continue;
+                }
+
+                if (char.IsWhiteSpace(c))
+                {
+                    break;
+                }
+
+                p++;
+            }
+
+            if (p <= start)
+            {
+                // Empty destination is valid Markdown: [x]() or [x]( ).
+                urlStart = -1;
+                urlLength = 0;
+                url = string.Empty;
+            }
+            else
+            {
+                urlStart = start;
+                urlLength = p - start;
+                url = UnescapeDestination(text[start..p]);
+            }
+        }
+
+        SkipWhitespace(text, ref p, limit);
+        if (p < limit && text[p] is '"' or '\'' or '(' && p > urlStart + urlLength)
+        {
+            if (!FindTitleClose(text, p, limit, out int closeIndex))
+            {
+                return false;
+            }
+
+            int quoteStart = p;
+            titleStart = quoteStart;
+            titleLength = closeIndex - quoteStart + 1;
+            title = Unescape(text[(quoteStart + 1)..closeIndex]);
+            p = closeIndex + 1;
+            SkipWhitespace(text, ref p, limit);
+        }
+
+        if (p >= limit || text[p] != ')')
+        {
+            return false;
+        }
+
+        end = p + 1;
+        return true;
+    }
+
+    /// <summary>
+    /// Finds the closing delimiter of a link title: matching quote or, for a
+    /// parenthesized title, the balancing parenthesis (nested pairs allowed).
+    /// </summary>
+    private static bool FindTitleClose(string text, int openerIndex, int limit, out int closeIndex)
+    {
+        closeIndex = -1;
+        if (openerIndex >= limit)
+        {
+            return false;
+        }
+
+        char opener = text[openerIndex];
+        if (opener == '(')
+        {
+            int depth = 0;
+            for (int i = openerIndex; i < limit; i++)
+            {
+                char c = text[i];
+                if (c == '\\' && i + 1 < limit)
+                {
+                    i++;
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    depth++;
+                    continue;
+                }
+
+                if (c == ')')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        closeIndex = i;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        if (opener is not ('"' or '\''))
+        {
+            return false;
+        }
+
+        for (int i = openerIndex + 1; i < limit; i++)
+        {
+            char c = text[i];
+            if (c == '\\' && i + 1 < limit)
+            {
+                i++;
+                continue;
+            }
+
+            if (c == opener)
+            {
+                closeIndex = i;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string Unescape(string value)
+    {
+        if (!value.Contains('\\'))
+        {
+            return value;
+        }
+
+        var sb = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
+            {
+                sb.Append(value[++i]);
+                continue;
+            }
+
+            sb.Append(value[i]);
+        }
+
+        return sb.ToString();
+    }
+
+    private static string UnescapeDestination(string value)
+    {
+        if (!value.Contains('\\'))
+        {
+            return value;
+        }
+
+        var sb = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
+            {
+                sb.Append(value[++i]);
+                continue;
+            }
+
+            sb.Append(value[i]);
+        }
+
+        return sb.ToString();
+    }
+
+    private static void SkipWhitespace(string text, ref int index, int limit)
+    {
+        while (index < limit && (text[index] == ' ' || text[index] == '\t'))
+        {
+            index++;
+        }
+    }
+
+    private static int FindClosingBracket(string text, int openBracket, int limit)
+    {
+        int depth = 0;
+        for (int i = openBracket; i < limit; i++)
+        {
+            char c = text[i];
+            if (c == '\\')
+            {
+                i++;
+                continue;
+            }
+
+            if (c == '`')
+            {
+                int run = 1;
+                while (i + run < limit && text[i + run] == '`')
+                {
+                    run++;
+                }
+
+                int close = FindBacktickRun(text, i + run, limit, run);
+                i = close >= 0 ? close + run - 1 : i + run - 1;
+                continue;
+            }
+
+            if (c == '[')
+            {
+                depth++;
+            }
+            else if (c == ']')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Finds a closing backtick run of exactly <paramref name="run"/> characters.</summary>
+    internal static int FindBacktickRun(string text, int from, int limit, int run)
+    {
+        int i = from;
+        while (i < limit)
+        {
+            if (text[i] != '`')
+            {
+                i++;
+                continue;
+            }
+
+            int count = 1;
+            while (i + count < limit && text[i + count] == '`')
+            {
+                count++;
+            }
+
+            if (count == run)
+            {
+                return i;
+            }
+
+            i += count;
+        }
+
+        return -1;
+    }
+}
+
 /// <summary>
 /// One inline Markdown object (link, image or a linked image / badge) with its
 /// editable parts and the source spans those parts occupy.
@@ -91,7 +832,7 @@ public sealed class InlineObject
             return markdown;
         }
 
-        var sb = new StringBuilder(markdown.Length + ContinuationPrefixes.Length * 2);
+        var sb = new StringBuilder(markdown.Length + (ContinuationPrefixes.Length * 2));
         int prefixIndex = 0;
         for (int i = 0; i < markdown.Length; i++)
         {
@@ -319,34 +1060,7 @@ public sealed class InlineObject
         sb.Append('"');
         return sb.ToString();
     }
-
 }
-
-internal enum MarkdownLineKind
-{
-    Blank,
-    Content,
-    FenceOpen,
-    FenceClose,
-    FenceBody,
-    IndentedCode,
-    MathBody,
-    HtmlBody,
-}
-
-internal readonly record struct MarkdownLineState(
-    MarkdownLineKind Kind,
-    int ContentEnd,
-    int ContentStart,
-    int HeadingMarkerLength,
-    int ListMarkerStart,
-    int ListMarkerLength,
-    int QuoteStart,
-    int QuoteLength,
-    bool LeafBlock = false,
-    int QuoteDepth = 0);
-
-internal readonly record struct MarkdownLineSpan(int Start, int End, MarkdownLineState State);
 
 /// <summary>Scans every line of a document and groups lines that share one inline flow.</summary>
 internal static class MarkdownLineMap
@@ -444,28 +1158,6 @@ internal sealed class MarkdownInlineFlow
 
     public string Text { get; }
 
-    private int FindLineIndex(int logical)
-    {
-        int low = 0;
-        int high = _logicalStarts.Count - 1;
-        int result = 0;
-        while (low <= high)
-        {
-            int mid = low + ((high - low) / 2);
-            if (_logicalStarts[mid] <= logical)
-            {
-                result = mid;
-                low = mid + 1;
-            }
-            else
-            {
-                high = mid - 1;
-            }
-        }
-
-        return result;
-    }
-
     /// <summary>Source offset for a logical cursor position (exclusive ends land on ContentEnd).</summary>
     public int RawPosition(int logical)
     {
@@ -488,6 +1180,28 @@ internal sealed class MarkdownInlineFlow
         }
 
         return _rawStarts[index] + (logical - lineStart);
+    }
+
+    private int FindLineIndex(int logical)
+    {
+        int low = 0;
+        int high = _logicalStarts.Count - 1;
+        int result = 0;
+        while (low <= high)
+        {
+            int mid = low + ((high - low) / 2);
+            if (_logicalStarts[mid] <= logical)
+            {
+                result = mid;
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Source segments of a logical span, one per line, excluding container prefixes.</summary>
@@ -1208,700 +1922,4 @@ internal sealed class MarkdownLineScanner
         bool leafBlock = false,
         int quoteDepth = 0) =>
         new(kind, contentEnd, contentStart, headingMarkerLength, listMarkerStart, listMarkerLength, quoteStart, quoteLength, leafBlock, quoteDepth);
-}
-
-/// <summary>
-/// Finds inline links, images and linked images (badges) in Markdown source and
-/// split them into link text, image description, destination addresses and titles.
-/// The parser is forgiving: anything malformed is simply not treated as an object.
-/// </summary>
-public static class InlineObjectParser
-{
-    /// <summary>Returns every top-level inline object in <paramref name="text"/>, left to right.</summary>
-    public static List<InlineObject> FindAll(string text)
-    {
-        var objects = new List<InlineObject>();
-        if (string.IsNullOrEmpty(text))
-        {
-            return objects;
-        }
-
-        List<MarkdownLineSpan> spans = MarkdownLineMap.Scan(text);
-        int lineIndex = 0;
-        while (lineIndex < spans.Count)
-        {
-            MarkdownLineSpan line = spans[lineIndex];
-            if (line.State.Kind != MarkdownLineKind.Content)
-            {
-                lineIndex++;
-                continue;
-            }
-
-            int lastLine = MarkdownLineMap.InlineFlowEnd(spans, lineIndex);
-            var flow = new MarkdownInlineFlow(text, spans, lineIndex, lastLine);
-            string flowText = flow.Text;
-            HashSet<int>? linkStarts = LinkBracketStarts(flowText, 0, flowText.Length);
-            int i = 0;
-            while (i < flowText.Length)
-            {
-                char c = flowText[i];
-                if (c == '\\')
-                {
-                    i += 2;
-                    continue;
-                }
-
-                if (c == '`')
-                {
-                    int run = 1;
-                    while (i + run < flowText.Length && flowText[i + run] == '`')
-                    {
-                        run++;
-                    }
-
-                    int close = FindBacktickRun(flowText, i + run, flowText.Length, run);
-                    i = close < 0 ? i + run : close + run;
-                    continue;
-                }
-
-                if ((c == '[' && linkStarts?.Contains(i) == true)
-                    || (c == '!' && i + 1 < flowText.Length && flowText[i + 1] == '[' && linkStarts?.Contains(i + 1) == true))
-                {
-                    if (TryParseAt(flowText, i, flowText.Length, out InlineObject? obj) && obj is not null)
-                    {
-                        objects.Add(MapToRaw(obj, flow));
-                        i = obj.Start + obj.Length;
-                        continue;
-                    }
-                }
-
-                i++;
-            }
-
-            lineIndex = lastLine + 1;
-        }
-
-        return objects;
-    }
-
-    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
-    {
-        InlineObject result = logical.Clone();
-        int start = flow.RawPosition(logical.Start);
-        int end = flow.RawPosition(logical.Start + logical.Length);
-        result.Start = start;
-        result.Length = end - start;
-        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
-        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
-        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
-        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
-        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
-        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
-        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
-        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
-        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
-        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
-        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
-        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
-        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
-        return result;
-    }
-
-    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
-        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
-
-    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
-        logicalStart < 0 || logicalLength <= 0
-            ? 0
-            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
-
-    /// <summary>Returns the outermost inline object covering <paramref name="offset"/>, if any.</summary>
-    public static InlineObject? FindAt(string text, int offset)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return null;
-        }
-
-        offset = Math.Clamp(offset, 0, text.Length);
-        return FindAt(FindAll(text), offset);
-    }
-
-    /// <summary>Returns the outermost object covering <paramref name="offset"/> in an already parsed list.</summary>
-    public static InlineObject? FindAt(IReadOnlyList<InlineObject> objects, int offset)
-    {
-        InlineObject? best = null;
-        foreach (InlineObject obj in objects)
-        {
-            if (offset >= obj.Start && offset < obj.Start + obj.Length)
-            {
-                if (best is null || obj.Start < best.Start || (obj.Start == best.Start && obj.Length > best.Length))
-                {
-                    best = obj;
-                }
-            }
-        }
-
-        return best;
-    }
-
-    /// <summary>Parses a link, image or badge beginning exactly at <paramref name="start"/>.</summary>
-    public static bool TryParseAt(string text, int start, int limit, out InlineObject? result)
-    {
-        result = null;
-        if (string.IsNullOrEmpty(text) || start < 0 || start >= limit || limit > text.Length)
-        {
-            return false;
-        }
-
-        if (text[start] == '!' && start + 1 < limit && text[start + 1] == '[')
-        {
-            return TryParseImage(text, start, limit, out result);
-        }
-
-        if (text[start] == '[')
-        {
-            return TryParseLink(text, start, limit, out result);
-        }
-
-        return false;
-    }
-
-    private static bool TryParseImage(string text, int start, int limit, out InlineObject? result)
-    {
-        result = null;
-        int bracket = start + 1;
-        int close = FindClosingBracket(text, bracket, limit);
-        if (close < 0 || close + 1 >= limit || text[close + 1] != '(')
-        {
-            return false;
-        }
-
-        if (!TryParseTail(text, close + 1, limit, out string url, out int urlStart, out int urlLength,
-                out string title, out int titleStart, out int titleLength, out bool angleBrackets, out int end))
-        {
-            return false;
-        }
-
-        int altStart = bracket + 1;
-        result = new InlineObject
-        {
-            Kind = InlineObjectKind.Image,
-            Start = start,
-            Length = end - start,
-            ImageAlt = UnescapeLabel(text[altStart..close]),
-            ImageAltSource = text[altStart..close],
-            ImageAltStart = altStart,
-            ImageAltLength = close - altStart,
-            ImageUrl = url,
-            ImageUrlStart = urlStart,
-            ImageUrlLength = urlLength,
-            ImageUrlAngleBracketed = angleBrackets,
-            ImageTitle = title,
-            ImageTitleStart = titleStart,
-            ImageTitleLength = titleLength,
-        };
-        return true;
-    }
-
-    private static bool TryParseLink(string text, int start, int limit, out InlineObject? result)
-    {
-        result = null;
-        int close = FindClosingBracket(text, start, limit);
-        if (close < 0 || close + 1 >= limit || text[close + 1] != '(')
-        {
-            return false;
-        }
-
-        if (!TryParseTail(text, close + 1, limit, out string url, out int urlStart, out int urlLength,
-                out string title, out int titleStart, out int titleLength, out bool angleBrackets, out int end))
-        {
-            return false;
-        }
-
-        int labelStart = start + 1;
-        int labelLength = close - labelStart;
-
-        // A link whose whole label is one image is a badge: keep the image parts
-        // separate from the link target so both can be edited and coloured.
-        if (labelStart + 1 < close && text[labelStart] == '!' && text[labelStart + 1] == '[')
-        {
-            if (TryParseImage(text, labelStart, close, out InlineObject? image) && image is not null
-                && image.Start + image.Length == close)
-            {
-                image.Kind = InlineObjectKind.Badge;
-                image.LinkUrl = url;
-                image.LinkUrlStart = urlStart;
-                image.LinkUrlLength = urlLength;
-                image.LinkTitle = title;
-                image.LinkTitleStart = titleStart;
-                image.LinkTitleLength = titleLength;
-                image.LinkUrlAngleBracketed = angleBrackets;
-                image.Start = start;
-                image.Length = end - start;
-                result = image;
-                return true;
-            }
-        }
-
-        result = new InlineObject
-        {
-            Kind = InlineObjectKind.Link,
-            Start = start,
-            Length = end - start,
-            LinkText = UnescapeLabel(text[labelStart..close]),
-            LinkTextSource = text[labelStart..close],
-            LinkTextStart = labelStart,
-            LinkTextLength = labelLength,
-            LinkUrl = url,
-            LinkUrlStart = urlStart,
-            LinkUrlLength = urlLength,
-            LinkUrlAngleBracketed = angleBrackets,
-            LinkTitle = title,
-            LinkTitleStart = titleStart,
-            LinkTitleLength = titleLength,
-        };
-        return true;
-    }
-
-    /// <summary>Parses <c>(destination "title")</c> starting at the '(' character.</summary>
-    private static bool TryParseTail(
-        string text,
-        int openParen,
-        int limit,
-        out string url,
-        out int urlStart,
-        out int urlLength,
-        out string title,
-        out int titleStart,
-        out int titleLength,
-        out bool angleBrackets,
-        out int end)
-    {
-        url = string.Empty;
-        urlStart = -1;
-        urlLength = 0;
-        title = string.Empty;
-        titleStart = -1;
-        titleLength = 0;
-        angleBrackets = false;
-        end = openParen;
-
-        int p = openParen + 1;
-        int beforeWhitespace = p;
-        SkipWhitespace(text, ref p, limit);
-        if (p >= limit)
-        {
-            return false;
-        }
-
-        // `[x]( "Title")`: an omitted destination followed by a title.
-        if (p > beforeWhitespace && text[p] is '"' or '\'' or '(')
-        {
-            int quoteStart = p;
-            if (FindTitleClose(text, p, limit, out int q))
-            {
-                int afterQuote = q + 1;
-                SkipWhitespace(text, ref afterQuote, limit);
-                if (afterQuote < limit && text[afterQuote] == ')')
-                {
-                    url = string.Empty;
-                    urlStart = -1;
-                    urlLength = 0;
-                    angleBrackets = false;
-                    titleStart = quoteStart;
-                    titleLength = q - quoteStart + 1;
-                    title = Unescape(text[(quoteStart + 1)..q]);
-                    end = afterQuote + 1;
-                    return true;
-                }
-            }
-        }
-
-        if (text[p] == '<')
-        {
-            int start = p + 1;
-            p++;
-            while (p < limit && text[p] != '>' && text[p] != '\n' && text[p] != '\r')
-            {
-                if (text[p] == '\\' && p + 1 < limit)
-                {
-                    p++;
-                }
-
-                p++;
-            }
-
-            if (p >= limit || text[p] != '>')
-            {
-                return false;
-            }
-
-            urlStart = start;
-            urlLength = p - start;
-            url = UnescapeDestination(text[start..p]);
-            angleBrackets = true;
-            p++;
-        }
-        else
-        {
-            int start = p;
-            int depth = 0;
-            while (p < limit)
-            {
-                char c = text[p];
-                if (c == '\\' && p + 1 < limit)
-                {
-                    p += 2;
-                    continue;
-                }
-
-                if (c == '(')
-                {
-                    depth++;
-                    p++;
-                    continue;
-                }
-
-                if (c == ')')
-                {
-                    if (depth == 0)
-                    {
-                        break;
-                    }
-
-                    depth--;
-                    p++;
-                    continue;
-                }
-
-                if (char.IsWhiteSpace(c))
-                {
-                    break;
-                }
-
-                p++;
-            }
-
-            if (p <= start)
-            {
-                // Empty destination is valid Markdown: [x]() or [x]( ).
-                urlStart = -1;
-                urlLength = 0;
-                url = string.Empty;
-            }
-            else
-            {
-                urlStart = start;
-                urlLength = p - start;
-                url = UnescapeDestination(text[start..p]);
-            }
-        }
-
-        SkipWhitespace(text, ref p, limit);
-        if (p < limit && text[p] is '"' or '\'' or '(' && p > urlStart + urlLength)
-        {
-            if (!FindTitleClose(text, p, limit, out int closeIndex))
-            {
-                return false;
-            }
-
-            int quoteStart = p;
-            titleStart = quoteStart;
-            titleLength = closeIndex - quoteStart + 1;
-            title = Unescape(text[(quoteStart + 1)..closeIndex]);
-            p = closeIndex + 1;
-            SkipWhitespace(text, ref p, limit);
-        }
-
-        if (p >= limit || text[p] != ')')
-        {
-            return false;
-        }
-
-        end = p + 1;
-        return true;
-    }
-
-    /// <summary>
-    /// Finds the closing delimiter of a link title: matching quote or, for a
-    /// parenthesized title, the balancing parenthesis (nested pairs allowed).
-    /// </summary>
-    private static bool FindTitleClose(string text, int openerIndex, int limit, out int closeIndex)
-    {
-        closeIndex = -1;
-        if (openerIndex >= limit)
-        {
-            return false;
-        }
-
-        char opener = text[openerIndex];
-        if (opener == '(')
-        {
-            int depth = 0;
-            for (int i = openerIndex; i < limit; i++)
-            {
-                char c = text[i];
-                if (c == '\\' && i + 1 < limit)
-                {
-                    i++;
-                    continue;
-                }
-
-                if (c == '(')
-                {
-                    depth++;
-                    continue;
-                }
-
-                if (c == ')')
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        closeIndex = i;
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        if (opener is not ('"' or '\''))
-        {
-            return false;
-        }
-
-        for (int i = openerIndex + 1; i < limit; i++)
-        {
-            char c = text[i];
-            if (c == '\\' && i + 1 < limit)
-            {
-                i++;
-                continue;
-            }
-
-            if (c == opener)
-            {
-                closeIndex = i;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static string Unescape(string value)
-    {
-        if (!value.Contains('\\'))
-        {
-            return value;
-        }
-
-        var sb = new StringBuilder(value.Length);
-        for (int i = 0; i < value.Length; i++)
-        {
-            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
-            {
-                sb.Append(value[++i]);
-                continue;
-            }
-
-            sb.Append(value[i]);
-        }
-
-        return sb.ToString();
-    }
-
-    internal static string UnescapeLabel(string value)
-    {
-        if (!value.Contains('\\') && !value.Contains('`'))
-        {
-            return value;
-        }
-
-        var sb = new StringBuilder(value.Length);
-        for (int i = 0; i < value.Length; i++)
-        {
-            if (value[i] == '`')
-            {
-                int run = 1;
-                while (i + run < value.Length && value[i + run] == '`')
-                {
-                    run++;
-                }
-
-                int close = FindBacktickRun(value, i + run, value.Length, run);
-                if (close >= 0)
-                {
-                    sb.Append(value, i, close + run - i);
-                    i = close + run - 1;
-                    continue;
-                }
-            }
-
-            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
-            {
-                sb.Append(value[++i]);
-                continue;
-            }
-
-            sb.Append(value[i]);
-        }
-
-        return sb.ToString();
-    }
-
-    private static string UnescapeDestination(string value)
-    {
-        if (!value.Contains('\\'))
-        {
-            return value;
-        }
-
-        var sb = new StringBuilder(value.Length);
-        for (int i = 0; i < value.Length; i++)
-        {
-            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
-            {
-                sb.Append(value[++i]);
-                continue;
-            }
-
-            sb.Append(value[i]);
-        }
-
-        return sb.ToString();
-    }
-
-    internal static bool IsEscapable(char c) =>
-        c is '\\' or '"' or '\'' or '(' or ')' or '[' or ']' or '<' or '>' or '`' or '!' or '#' or '$' or '%' or '&'
-            or '*' or '+' or ',' or '-' or '.' or '/' or ':' or ';' or '=' or '?' or '@' or '^' or '_' or '{' or '|'
-            or '}' or '~';
-
-    private static void SkipWhitespace(string text, ref int index, int limit)
-    {
-        while (index < limit && (text[index] == ' ' || text[index] == '\t'))
-        {
-            index++;
-        }
-    }
-
-    private static int FindClosingBracket(string text, int openBracket, int limit)
-    {
-        int depth = 0;
-        for (int i = openBracket; i < limit; i++)
-        {
-            char c = text[i];
-            if (c == '\\')
-            {
-                i++;
-                continue;
-            }
-
-            if (c == '`')
-            {
-                int run = 1;
-                while (i + run < limit && text[i + run] == '`')
-                {
-                    run++;
-                }
-
-                int close = FindBacktickRun(text, i + run, limit, run);
-                i = close >= 0 ? close + run - 1 : i + run - 1;
-                continue;
-            }
-
-            if (c == '[')
-            {
-                depth++;
-            }
-            else if (c == ']')
-            {
-                depth--;
-                if (depth == 0)
-                {
-                    return i;
-                }
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Finds opening brackets whose matching close is followed by '(' in the inline flow.</summary>
-    internal static HashSet<int>? LinkBracketStarts(string text, int lineStart, int lineEnd)
-    {
-        var stack = new Stack<int>();
-        HashSet<int>? starts = null;
-        for (int i = lineStart; i < lineEnd; i++)
-        {
-            char c = text[i];
-            if (c == '\\')
-            {
-                i++;
-                continue;
-            }
-
-            if (c == '`')
-            {
-                int run = 1;
-                while (i + run < lineEnd && text[i + run] == '`')
-                {
-                    run++;
-                }
-
-                int close = FindBacktickRun(text, i + run, lineEnd, run);
-                i = close >= 0 ? close + run - 1 : i + run - 1;
-                continue;
-            }
-
-            if (c == '[')
-            {
-                stack.Push(i);
-            }
-            else if (c == ']' && stack.Count > 0)
-            {
-                int open = stack.Pop();
-                if (i + 1 < lineEnd && text[i + 1] == '(')
-                {
-                    starts ??= [];
-                    starts.Add(open);
-                }
-            }
-        }
-
-        return starts;
-    }
-
-    /// <summary>Finds a closing backtick run of exactly <paramref name="run"/> characters.</summary>
-    internal static int FindBacktickRun(string text, int from, int limit, int run)
-    {
-        int i = from;
-        while (i < limit)
-        {
-            if (text[i] != '`')
-            {
-                i++;
-                continue;
-            }
-
-            int count = 1;
-            while (i + count < limit && text[i + count] == '`')
-            {
-                count++;
-            }
-
-            if (count == run)
-            {
-                return i;
-            }
-
-            i += count;
-        }
-
-        return -1;
-    }
-
 }

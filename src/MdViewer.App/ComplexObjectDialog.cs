@@ -74,7 +74,7 @@ public sealed class MarkdownSnippetPreview : Control
         }
 
         const float padding = 14f;
-        float contentWidth = MathF.Max(80f, ClientSize.Width - padding * 2f);
+        float contentWidth = MathF.Max(80f, ClientSize.Width - (padding * 2f));
         DocumentLayout? layout = _renderer.EnsureLayout(contentWidth);
 
         GraphicsState state = g.Save();
@@ -127,16 +127,8 @@ public sealed class MarkdownSnippetPreview : Control
 /// </summary>
 public sealed class ComplexObjectDialog : Form
 {
-    private sealed class FieldRef
-    {
-        public required TextBox Box { get; init; }
-
-        public Button? Browse { get; init; }
-
-        public required string LabelKey { get; init; }
-    }
-
     private readonly Theme _theme;
+
     private readonly InlineObject _model;
     private readonly string? _documentPath;
     private readonly List<FieldRef> _fields = [];
@@ -146,7 +138,6 @@ public sealed class ComplexObjectDialog : Form
     private readonly Font _rawFont;
     private readonly MarkdownSnippetPreview _preview;
     private readonly Label _rawLabel;
-
     public ComplexObjectDialog(Theme theme, InlineObject obj, string? documentPath = null, MarkdownOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(obj);
@@ -273,6 +264,7 @@ public sealed class ComplexObjectDialog : Form
         UpdatePreview();
     }
 
+
     /// <summary>Edited object after pressing Apply (live model of the fields).</summary>
     public InlineObject Result => _model;
 
@@ -298,6 +290,40 @@ public sealed class ComplexObjectDialog : Form
 
         throw new KeyNotFoundException(labelKey);
     }
+
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _toolTip.Dispose();
+        }
+
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            _uiFont.Dispose();
+            _headingFont.Dispose();
+            _rawFont.Dispose();
+        }
+    }
+
+
+    private static bool IsRemoteReference(string value) =>
+        value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("//", StringComparison.Ordinal)
+        || value.StartsWith('#')
+        || value.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase);
 
     private int AddField(
         int y,
@@ -368,12 +394,14 @@ public sealed class ComplexObjectDialog : Form
         return y + 34;
     }
 
+
     private void UpdatePreview()
     {
         string markdown = _model.ToMarkdown();
         _preview.SetMarkdown(markdown);
         _rawLabel.Text = markdown;
     }
+
 
     private void BrowseForFile(TextBox box, bool imagesOnly)
     {
@@ -446,34 +474,13 @@ public sealed class ComplexObjectDialog : Form
         box.SelectionStart = box.Text.Length;
     }
 
-    private static bool IsRemoteReference(string value) =>
-        value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
-        || value.StartsWith("//", StringComparison.Ordinal)
-        || value.StartsWith('#')
-        || value.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase);
 
-    protected override void OnHandleCreated(EventArgs e)
+    private sealed class FieldRef
     {
-        base.OnHandleCreated(e);
-        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
-    }
+        public required TextBox Box { get; init; }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _toolTip.Dispose();
-        }
+        public Button? Browse { get; init; }
 
-        base.Dispose(disposing);
-        if (disposing)
-        {
-            _uiFont.Dispose();
-            _headingFont.Dispose();
-            _rawFont.Dispose();
-        }
+        public required string LabelKey { get; init; }
     }
 }

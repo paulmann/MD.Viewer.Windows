@@ -132,8 +132,8 @@ public static class SecurityReviewTests
             Harness.True(DocumentSource.TryResolveHostAddresses("127.0.0.1", out IPAddress[] loopback), "literal resolves");
             Harness.Equal(1, loopback.Length, "one address");
             Harness.Equal("127.0.0.1", loopback[0].ToString(), "loopback address");
-            Harness.False(DocumentSource.TryResolveHostAddresses("", out _), "empty host does not resolve");
-            Harness.True(DocumentSource.ResolvesToPrivateHost(""), "empty host is private");
+            Harness.False(DocumentSource.TryResolveHostAddresses(string.Empty, out _), "empty host does not resolve");
+            Harness.True(DocumentSource.ResolvesToPrivateHost(string.Empty), "empty host is private");
             Harness.True(DocumentSource.ResolvesToPrivateHost("nonexistent.invalid"), "unresolvable host fails closed");
             DocumentSource.ClearHostCache();
         });
@@ -252,7 +252,10 @@ public static class SecurityReviewTests
             }
             finally
             {
-                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
             }
         });
 

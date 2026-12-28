@@ -215,4 +215,3 @@ public static class MermaidSequence
         return false;
     }
 }
-

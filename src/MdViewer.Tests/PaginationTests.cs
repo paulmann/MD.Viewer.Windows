@@ -12,9 +12,6 @@ namespace MdViewer.Tests;
 /// <summary>Block-aware pagination, page ranges, headers and PDF bookmarks.</summary>
 public static class PaginationTests
 {
-    private static string LongMarkdown(int sections = 60) =>
-        string.Join("\n\n", Enumerable.Range(0, sections).Select(i => $"## Section {i}\n\nParagraph {i} with enough words to wrap over two lines of the printed page and keep some rhythm."));
-
     public static void Run()
     {
         Harness.Suite("pagination & pdf");
@@ -118,4 +115,8 @@ public static class PaginationTests
             Harness.Contains(text, "/Count", "page count");
         });
     }
+
+
+    private static string LongMarkdown(int sections = 60) =>
+        string.Join("\n\n", Enumerable.Range(0, sections).Select(i => $"## Section {i}\n\nParagraph {i} with enough words to wrap over two lines of the printed page and keep some rhythm."));
 }

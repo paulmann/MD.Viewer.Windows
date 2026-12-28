@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Text;
-using MdViewer.Core.Markdown;
 using MdViewer.Core.Formulas;
+using MdViewer.Core.Markdown;
 using MdViewer.Render.Formulas;
 using MdViewer.Render.Media;
 using MdViewer.Render.Theming;
@@ -14,7 +14,8 @@ namespace MdViewer.Render.Text;
 /// </summary>
 public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
 {
-    public int MaxMathDepth { get; set; } = 100;
+    /// <summary>Shapes <paramref name="inlines"/> into lines no wider than <paramref name="maxWidth"/>.</summary>
+    private float _lineHeightFactor = 1.55f;
 
     private enum AtomKind
     {
@@ -25,17 +26,8 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
         Math,
     }
 
-    private sealed class Atom
-    {
-        public string Text = string.Empty;
-        public TextStyle Style = null!;
-        public AtomKind Kind;
-        public float Width;
-        public float Height;
-        public ImageAsset? Image;
-        public MathBox? Math;
-        public float SpaceWidth;
-    }
+
+    public int MaxMathDepth { get; set; } = 100;
 
     public string? BaseDirectory { get; set; }
 
@@ -43,9 +35,6 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
 
     /// <summary>Document equation tags, used to resolve \eqref{...} inside inline math.</summary>
     public IReadOnlyDictionary<string, string>? EquationTagMap { get; set; }
-
-    /// <summary>Shapes <paramref name="inlines"/> into lines no wider than <paramref name="maxWidth"/>.</summary>
-    private float _lineHeightFactor = 1.55f;
 
     public ShapedText Shape(Inline[] inlines, float maxWidth, TextStyle baseStyle, float lineHeightFactor = 1.55f)
     {
@@ -62,6 +51,50 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
     /// <summary>Measures text width without wrapping (used for table columns).</summary>
     public float MeasureText(string text, TextStyle style) => fonts.Measure(text, style.Font);
 
+    /// <summary>Joins neighbouring runs that share one style, so kerning stays tight.</summary>
+    private static void MergeRuns(ShapedLine line)
+    {
+        if (line.Runs.Count < 2)
+        {
+            return;
+        }
+
+        var merged = new List<Run>(line.Runs.Count);
+        foreach (Run run in line.Runs)
+        {
+            if (merged.Count > 0)
+            {
+                Run previous = merged[^1];
+                bool sameStyle = ReferenceEquals(previous.Style, run.Style)
+                    && previous.Math is null
+                    && run.Math is null
+                    && previous.Style.Background is null
+                    && run.Style.Background is null
+                    && MathF.Abs(previous.X + previous.Width - run.X) < 0.6f;
+
+                if (sameStyle)
+                {
+                    merged[^1] = new Run
+                    {
+                        Text = previous.Text + run.Text,
+                        Style = previous.Style,
+                        X = previous.X,
+                        Width = previous.Width + run.Width,
+                        Height = previous.Height,
+                        Ascent = previous.Ascent,
+                        Baseline = previous.Baseline,
+                    };
+                    continue;
+                }
+            }
+
+            merged.Add(run);
+        }
+
+        line.Runs.Clear();
+        line.Runs.AddRange(merged);
+    }
+
     private void Flatten(Inline inline, TextStyle style, List<Atom> atoms)
     {
         switch (inline)
@@ -71,168 +104,168 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
                 break;
 
             case CodeInline code:
-            {
-                TextStyle codeStyle = style.Clone();
-                codeStyle.Family = fonts.MonoFamily;
-                codeStyle.SizeDip = style.SizeDip * 0.9f;
-                codeStyle.Font = fonts.MonoFont(codeStyle.SizeDip);
-                codeStyle.Background = theme.Colors.InlineCodeBg;
-                codeStyle.RoundedBackground = true;
-                codeStyle.Color = theme.Colors.InlineCodeText;
-                codeStyle.PaddingX = MathF.Round(4f * theme.Scale * fonts.DpiScale, 1);
-                AddText(code.Text, codeStyle, atoms, breakable: false);
-                break;
-            }
+                {
+                    TextStyle codeStyle = style.Clone();
+                    codeStyle.Family = fonts.MonoFamily;
+                    codeStyle.SizeDip = style.SizeDip * 0.9f;
+                    codeStyle.Font = fonts.MonoFont(codeStyle.SizeDip);
+                    codeStyle.Background = theme.Colors.InlineCodeBg;
+                    codeStyle.RoundedBackground = true;
+                    codeStyle.Color = theme.Colors.InlineCodeText;
+                    codeStyle.PaddingX = MathF.Round(4f * theme.Scale * fonts.DpiScale, 1);
+                    AddText(code.Text, codeStyle, atoms, breakable: false);
+                    break;
+                }
 
             case StyledInline styled:
-            {
-                TextStyle child = style.Clone();
-                switch (styled.Style)
                 {
-                    case InlineStyle.Strong:
-                        child.FontStyle = (child.FontStyle & FontStyle.Italic) | FontStyle.Bold;
-                        child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
-                        break;
-                    case InlineStyle.Emphasis:
-                        child.FontStyle = (child.FontStyle & FontStyle.Bold) | FontStyle.Italic;
-                        child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
-                        break;
-                    case InlineStyle.Strike:
-                        child.Strike = true;
-                        break;
-                    case InlineStyle.Mark:
-                        child.Background = theme.Colors.MarkBg;
-                        child.PaddingX = MathF.Round(1.5f * theme.Scale * fonts.DpiScale, 1);
-                        break;
-                    case InlineStyle.Subscript:
-                        child.SizeDip = style.SizeDip * 0.78f;
-                        child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
-                        child.BaselineShift = -style.SizeDip * 0.18f * theme.Scale * fonts.DpiScale;
-                        break;
-                    case InlineStyle.Superscript:
-                        child.SizeDip = style.SizeDip * 0.78f;
-                        child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
-                        child.BaselineShift = style.SizeDip * 0.34f * theme.Scale * fonts.DpiScale;
-                        break;
-                }
+                    TextStyle child = style.Clone();
+                    switch (styled.Style)
+                    {
+                        case InlineStyle.Strong:
+                            child.FontStyle = (child.FontStyle & FontStyle.Italic) | FontStyle.Bold;
+                            child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
+                            break;
+                        case InlineStyle.Emphasis:
+                            child.FontStyle = (child.FontStyle & FontStyle.Bold) | FontStyle.Italic;
+                            child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
+                            break;
+                        case InlineStyle.Strike:
+                            child.Strike = true;
+                            break;
+                        case InlineStyle.Mark:
+                            child.Background = theme.Colors.MarkBg;
+                            child.PaddingX = MathF.Round(1.5f * theme.Scale * fonts.DpiScale, 1);
+                            break;
+                        case InlineStyle.Subscript:
+                            child.SizeDip = style.SizeDip * 0.78f;
+                            child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
+                            child.BaselineShift = -style.SizeDip * 0.18f * theme.Scale * fonts.DpiScale;
+                            break;
+                        case InlineStyle.Superscript:
+                            child.SizeDip = style.SizeDip * 0.78f;
+                            child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
+                            child.BaselineShift = style.SizeDip * 0.34f * theme.Scale * fonts.DpiScale;
+                            break;
+                    }
 
-                foreach (Inline nested in styled.Children)
-                {
-                    Flatten(nested, child, atoms);
-                }
-
-                break;
-            }
-
-            case LinkInline link:
-            {
-                TextStyle child = style.Clone();
-                child.Color = link.Missing ? theme.Colors.MissingLink : theme.Colors.Link;
-                child.Underline = UnderlineLinks || link.Missing;
-                child.LinkUrl = link.Url;
-                child.MissingLink = link.Missing;
-
-                if (link.Children.Length == 0)
-                {
-                    AddText(link.Url, child, atoms);
-                }
-                else
-                {
-                    foreach (Inline nested in link.Children)
+                    foreach (Inline nested in styled.Children)
                     {
                         Flatten(nested, child, atoms);
                     }
+
+                    break;
                 }
 
-                break;
-            }
+            case LinkInline link:
+                {
+                    TextStyle child = style.Clone();
+                    child.Color = link.Missing ? theme.Colors.MissingLink : theme.Colors.Link;
+                    child.Underline = UnderlineLinks || link.Missing;
+                    child.LinkUrl = link.Url;
+                    child.MissingLink = link.Missing;
+
+                    if (link.Children.Length == 0)
+                    {
+                        AddText(link.Url, child, atoms);
+                    }
+                    else
+                    {
+                        foreach (Inline nested in link.Children)
+                        {
+                            Flatten(nested, child, atoms);
+                        }
+                    }
+
+                    break;
+                }
 
             case ImageInline image:
-            {
-                float maxWidth = MathF.Max(48f, 540f * theme.Scale * fonts.DpiScale);
-                ImageAsset asset = images.Resolve(image.Url, BaseDirectory);
-                float width;
-                float height;
-
-                if (asset.IsUsable)
                 {
-                    width = image.Width is int explicitWidth
-                        ? explicitWidth * theme.Scale * fonts.DpiScale
-                        : asset.PixelSize.Width * theme.Scale * fonts.DpiScale;
-                    height = asset.PixelSize.Width == 0
-                        ? asset.PixelSize.Height * theme.Scale * fonts.DpiScale
-                        : width * asset.PixelSize.Height / asset.PixelSize.Width;
+                    float maxWidth = MathF.Max(48f, 540f * theme.Scale * fonts.DpiScale);
+                    ImageAsset asset = images.Resolve(image.Url, BaseDirectory);
+                    float width;
+                    float height;
 
-                    if (width > maxWidth)
+                    if (asset.IsUsable)
                     {
-                        height *= maxWidth / width;
-                        width = maxWidth;
-                    }
-                }
-                else
-                {
-                    width = MathF.Min(maxWidth, fonts.Measure(image.Alt.Length > 0 ? image.Alt : "image", style.Font) + 20f);
-                    height = style.SizeDip * theme.Scale * fonts.DpiScale * 1.2f;
-                }
+                        width = image.Width is int explicitWidth
+                            ? explicitWidth * theme.Scale * fonts.DpiScale
+                            : asset.PixelSize.Width * theme.Scale * fonts.DpiScale;
+                        height = asset.PixelSize.Width == 0
+                            ? asset.PixelSize.Height * theme.Scale * fonts.DpiScale
+                            : width * asset.PixelSize.Height / asset.PixelSize.Width;
 
-                atoms.Add(new Atom
-                {
-                    Text = image.Alt,
-                    Style = style,
-                    Kind = AtomKind.Image,
-                    Width = MathF.Max(8f, width),
-                    Height = MathF.Max(8f, height),
-                    Image = asset,
-                });
-                break;
-            }
+                        if (width > maxWidth)
+                        {
+                            height *= maxWidth / width;
+                            width = maxWidth;
+                        }
+                    }
+                    else
+                    {
+                        width = MathF.Min(maxWidth, fonts.Measure(image.Alt.Length > 0 ? image.Alt : "image", style.Font) + 20f);
+                        height = style.SizeDip * theme.Scale * fonts.DpiScale * 1.2f;
+                    }
+
+                    atoms.Add(new Atom
+                    {
+                        Text = image.Alt,
+                        Style = style,
+                        Kind = AtomKind.Image,
+                        Width = MathF.Max(8f, width),
+                        Height = MathF.Max(8f, height),
+                        Image = asset,
+                    });
+                    break;
+                }
 
             case MathInline math:
-            {
-                // A formula is one unbreakable object laid out by the math typographer.
-                TextStyle child = style.Clone();
-                child.Color = theme.Colors.Text;
-                float pixels = style.SizeDip * fonts.DpiScale;
-                string tex = MdViewer.Core.Formulas.EquationTags.Substitute(math.Tex, EquationTagMap);
-                MathLines parsed = MathParser.Parse(tex, math.Display, MaxMathDepth);
-                MathBox box = new MathLayout(fonts, theme.Colors.Text).Build(parsed, pixels * 1.02f, math.Display);
-                atoms.Add(new Atom
                 {
-                    Text = math.Tex,
-                    Style = child,
-                    Kind = AtomKind.Math,
-                    Width = box.Width,
-                    Height = box.Height,
-                    Math = box,
-                });
-                break;
-            }
+                    // A formula is one unbreakable object laid out by the math typographer.
+                    TextStyle child = style.Clone();
+                    child.Color = theme.Colors.Text;
+                    float pixels = style.SizeDip * fonts.DpiScale;
+                    string tex = MdViewer.Core.Formulas.EquationTags.Substitute(math.Tex, EquationTagMap);
+                    MathLines parsed = MathParser.Parse(tex, math.Display, MaxMathDepth);
+                    MathBox box = new MathLayout(fonts, theme.Colors.Text).Build(parsed, pixels * 1.02f, math.Display);
+                    atoms.Add(new Atom
+                    {
+                        Text = math.Tex,
+                        Style = child,
+                        Kind = AtomKind.Math,
+                        Width = box.Width,
+                        Height = box.Height,
+                        Math = box,
+                    });
+                    break;
+                }
 
             case FootnoteRefInline foot:
-            {
-                TextStyle child = style.Clone();
-                child.SizeDip = style.SizeDip * 0.7f;
-                child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
-                child.BaselineShift = style.SizeDip * 0.38f * theme.Scale * fonts.DpiScale;
-                child.Color = theme.Colors.Accent;
-                child.Footnote = foot.Index;
-                AddText(foot.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), child, atoms, breakable: false);
-                break;
-            }
+                {
+                    TextStyle child = style.Clone();
+                    child.SizeDip = style.SizeDip * 0.7f;
+                    child.Font = fonts.Font(child.Family, child.SizeDip, child.FontStyle);
+                    child.BaselineShift = style.SizeDip * 0.38f * theme.Scale * fonts.DpiScale;
+                    child.Color = theme.Colors.Accent;
+                    child.Footnote = foot.Index;
+                    AddText(foot.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), child, atoms, breakable: false);
+                    break;
+                }
 
             case KbdInline kbd:
-            {
-                TextStyle keyStyle = style.Clone();
-                keyStyle.Family = fonts.MonoFamily;
-                keyStyle.SizeDip = style.SizeDip * 0.86f;
-                keyStyle.Font = fonts.MonoFont(keyStyle.SizeDip);
-                keyStyle.Background = theme.Colors.InlineCodeBg;
-                keyStyle.RoundedBackground = true;
-                keyStyle.Color = theme.Colors.Text;
-                keyStyle.PaddingX = MathF.Round(4f * theme.Scale * fonts.DpiScale, 1);
-                AddText(kbd.Text, keyStyle, atoms, breakable: false);
-                break;
-            }
+                {
+                    TextStyle keyStyle = style.Clone();
+                    keyStyle.Family = fonts.MonoFamily;
+                    keyStyle.SizeDip = style.SizeDip * 0.86f;
+                    keyStyle.Font = fonts.MonoFont(keyStyle.SizeDip);
+                    keyStyle.Background = theme.Colors.InlineCodeBg;
+                    keyStyle.RoundedBackground = true;
+                    keyStyle.Color = theme.Colors.Text;
+                    keyStyle.PaddingX = MathF.Round(4f * theme.Scale * fonts.DpiScale, 1);
+                    AddText(kbd.Text, keyStyle, atoms, breakable: false);
+                    break;
+                }
 
             case LineBreakInline lineBreak:
                 atoms.Add(new Atom { Kind = AtomKind.HardBreak, Style = style });
@@ -470,50 +503,6 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
         return result;
     }
 
-    /// <summary>Joins neighbouring runs that share one style, so kerning stays tight.</summary>
-    private static void MergeRuns(ShapedLine line)
-    {
-        if (line.Runs.Count < 2)
-        {
-            return;
-        }
-
-        var merged = new List<Run>(line.Runs.Count);
-        foreach (Run run in line.Runs)
-        {
-            if (merged.Count > 0)
-            {
-                Run previous = merged[^1];
-                bool sameStyle = ReferenceEquals(previous.Style, run.Style)
-                    && previous.Math is null
-                    && run.Math is null
-                    && previous.Style.Background is null
-                    && run.Style.Background is null
-                    && MathF.Abs(previous.X + previous.Width - run.X) < 0.6f;
-
-                if (sameStyle)
-                {
-                    merged[^1] = new Run
-                    {
-                        Text = previous.Text + run.Text,
-                        Style = previous.Style,
-                        X = previous.X,
-                        Width = previous.Width + run.Width,
-                        Height = previous.Height,
-                        Ascent = previous.Ascent,
-                        Baseline = previous.Baseline,
-                    };
-                    continue;
-                }
-            }
-
-            merged.Add(run);
-        }
-
-        line.Runs.Clear();
-        line.Runs.AddRange(merged);
-    }
-
     private IEnumerable<(string Chunk, float Width)> SplitLongToken(Atom atom, float maxWidth)
     {
         var sb = new StringBuilder();
@@ -540,7 +529,16 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
             yield return (sb.ToString(), width);
         }
     }
+
+    private sealed class Atom
+    {
+        public string Text = string.Empty;
+        public TextStyle Style = null!;
+        public AtomKind Kind;
+        public float Width;
+        public float Height;
+        public ImageAsset? Image;
+        public MathBox? Math;
+        public float SpaceWidth;
+    }
 }
-
-
-

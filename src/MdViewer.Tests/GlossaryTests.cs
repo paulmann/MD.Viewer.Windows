@@ -41,7 +41,7 @@ public static class GlossaryTests
             }
 
             Harness.True(found is not null, "a tooltip was found on the paragraph line");
-            Harness.Contains(found ?? "", "browser policy header", "definition text");
+            Harness.Contains(found ?? string.Empty, "browser policy header", "definition text");
         });
 
         Harness.Test("empty space has no tooltip", () =>

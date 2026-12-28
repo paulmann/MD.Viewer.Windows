@@ -18,6 +18,7 @@ public static class LinkPolicy
         ".wsf", ".wsh", ".ps1", ".psd1", ".msi", ".msp", ".mst", ".chm", ".jar", ".lnk", ".url",
         ".appx", ".msix", ".msixbundle", ".appxbundle", ".appinstaller", ".diagcab", ".gadget",
         ".search-ms", ".settingcontent-ms", ".website", ".library-ms", ".contact", ".diagpkg",
+
         // The wider 2.5 block list stays in force for backwards compatibility.
         ".psm1", ".reg", ".cpl", ".dll", ".msc", ".application", ".scf", ".inf", ".appref-ms",
         ".xbap", ".deploy", ".vsto", ".py", ".rb", ".pl", ".sh",

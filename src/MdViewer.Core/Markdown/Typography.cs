@@ -68,4 +68,3 @@ public static class SmartTypography
         return sb.ToString();
     }
 }
-

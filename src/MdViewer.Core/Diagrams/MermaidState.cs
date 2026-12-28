@@ -162,4 +162,3 @@ public static class MermaidState
         return id;
     }
 }
-

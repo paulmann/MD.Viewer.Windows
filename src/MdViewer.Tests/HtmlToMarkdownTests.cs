@@ -83,11 +83,11 @@ public static class HtmlToMarkdownTests
         Harness.Test("empty or read-only paste is refused", () =>
         {
             using var editor = new MarkdownEditor();
-            Harness.False(editor.PasteHtml(""), "empty");
+            Harness.False(editor.PasteHtml(string.Empty), "empty");
             Harness.False(editor.PasteHtml(null), "null");
             editor.IsReadOnly = true;
             Harness.False(editor.PasteHtml("<p>text</p>"), "read-only");
-            Harness.Equal("", editor.Text, "text untouched");
+            Harness.Equal(string.Empty, editor.Text, "text untouched");
         });
 
         Harness.Test("safe URL filter rejects disguised schemes and UNC targets (MDV-015)", () =>
@@ -103,7 +103,7 @@ public static class HtmlToMarkdownTests
             Harness.False(HtmlToMarkdown.IsSafeUrl("//evil.test/x"), "protocol-relative target");
             Harness.False(HtmlToMarkdown.IsSafeUrl("javascript:alert(1)"), "javascript scheme");
             Harness.False(HtmlToMarkdown.IsSafeUrl("data:text/html,<script>"), "data scheme");
-            Harness.False(HtmlToMarkdown.IsSafeUrl(""), "empty");
+            Harness.False(HtmlToMarkdown.IsSafeUrl(string.Empty), "empty");
             Harness.True(HtmlToMarkdown.IsSafeUrl("https://example.com/a:b"), "https with colon in path");
             Harness.True(HtmlToMarkdown.IsSafeUrl("mailto:user@example.com"), "mailto");
             Harness.True(HtmlToMarkdown.IsSafeUrl("ftp://host/file"), "ftp");

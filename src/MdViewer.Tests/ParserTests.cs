@@ -4,14 +4,6 @@ namespace MdViewer.Tests;
 
 public static class ParserTests
 {
-    private static string Dump(string markdown, MarkdownOptions? options = null) =>
-        AstDump.Blocks(new MarkdownParser().Parse(markdown, options).Blocks);
-
-    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
-        new MarkdownParser().Parse(markdown, options);
-
-    private static string Inl(string markdown) => AstDump.Inline(Parse(markdown).Blocks is [ParagraphBlock p] ? p.Inlines : []);
-
     public static void Run()
     {
         Harness.Suite("headings");
@@ -104,7 +96,7 @@ public static class ParserTests
         {
             var link = (LinkInline)((ParagraphBlock)Parse("[a](https://x.io \"t\")").Blocks[0]).Inlines[0];
             Harness.Equal("https://x.io", link.Url, "url");
-            Harness.Equal("t", link.Title ?? "", "title");
+            Harness.Equal("t", link.Title ?? string.Empty, "title");
             Harness.Equal("a", AstDump.Inline(link.Children), "text");
         });
 
@@ -113,7 +105,7 @@ public static class ParserTests
             var doc = Parse("[docs][ref]\n\n[ref]: https://e.com/d \"T\"");
             var link = (LinkInline)((ParagraphBlock)doc.Blocks[0]).Inlines[0];
             Harness.Equal("https://e.com/d", link.Url, "reference url");
-            Harness.Equal("T", link.Title ?? "", "reference title");
+            Harness.Equal("T", link.Title ?? string.Empty, "reference title");
         });
 
         Harness.Test("shortcut reference", () =>
@@ -163,8 +155,8 @@ public static class ParserTests
         Harness.Test("fence with title", () =>
         {
             var code = (CodeBlock)Parse("```php title=\"src/Demo.php\"\n<?php\n```").Blocks[0];
-            Harness.Equal("php", code.Language ?? "", "language");
-            Harness.Equal("src/Demo.php", code.Title ?? "", "title");
+            Harness.Equal("php", code.Language ?? string.Empty, "language");
+            Harness.Equal("src/Demo.php", code.Title ?? string.Empty, "title");
         });
 
         Harness.Test("tilde fence", () =>
@@ -307,7 +299,7 @@ public static class ParserTests
         Harness.Test("front matter values", () =>
         {
             var doc = Parse("---\ntitle: My Doc\ntags: [a, b]\ndraft: true\ntoc: false\n---\n\n# Body\n");
-            Harness.Equal("My Doc", doc.FrontMatter.Title ?? "", "title");
+            Harness.Equal("My Doc", doc.FrontMatter.Title ?? string.Empty, "title");
             Harness.Equal("a,b", string.Join(',', doc.FrontMatter.Tags), "tags");
             Harness.True(doc.FrontMatter.Draft, "draft");
             Harness.Equal(false, doc.FrontMatter.Toc ?? true, "toc");
@@ -325,7 +317,7 @@ public static class ParserTests
         {
             var doc = Parse("Text[^1].\n\n[^1]: The note.\n");
             Harness.Equal(1, doc.Footnotes.Count, "count");
-            Harness.Equal("The note.", doc.Footnotes[0].Text ?? "", "text");
+            Harness.Equal("The note.", doc.Footnotes[0].Text ?? string.Empty, "text");
             Harness.True(doc.Blocks[^1] is FootnoteSectionBlock, "section");
         });
 
@@ -341,13 +333,13 @@ public static class ParserTests
         {
             var doc = Parse("# Title\n\nOne two three.\n\n## Section\n\nMore text here.");
             Harness.Equal(2, doc.Outline.Count, "outline");
-            Harness.Equal("Title", doc.Title ?? "", "title");
+            Harness.Equal("Title", doc.Title ?? string.Empty, "title");
             Harness.True(doc.WordCount >= 8, $"words ({doc.WordCount})");
         });
 
         Harness.Test("empty document", () =>
         {
-            var doc = Parse("");
+            var doc = Parse(string.Empty);
             Harness.Equal(0, doc.Blocks.Length, "blocks");
             Harness.Equal(0, doc.WordCount, "words");
         });
@@ -358,8 +350,13 @@ public static class ParserTests
             Harness.Equal(2, doc.Blocks.Length, "blocks");
         });
     }
+
+
+    private static string Dump(string markdown, MarkdownOptions? options = null) =>
+        AstDump.Blocks(new MarkdownParser().Parse(markdown, options).Blocks);
+
+    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
+        new MarkdownParser().Parse(markdown, options);
+
+    private static string Inl(string markdown) => AstDump.Inline(Parse(markdown).Blocks is [ParagraphBlock p] ? p.Inlines : []);
 }
-
-
-
-

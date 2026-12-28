@@ -18,6 +18,45 @@ public static class DocumentImages
         return BlocksUseExternal(document.Blocks, documentAddress);
     }
 
+    /// <summary>
+    /// True when the image source would be fetched over http/https for this document:
+    /// an absolute http(s) URL, or a relative reference of a document opened from a URL.
+    /// </summary>
+    public static bool IsExternalImageUrl(string? url, string? documentAddress)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        string value = url.Trim();
+        if (value.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith('#'))
+        {
+            return false;
+        }
+
+        if (DocumentSource.IsWebUrl(value))
+        {
+            return true;
+        }
+
+        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Invalid/unsafe URL (credentials, empty host): never loadable, no button needed.
+            return false;
+        }
+
+        if (DocumentSource.IsWebUrl(documentAddress))
+        {
+            return DocumentSource.TryResolveWebReference(documentAddress!.Trim(), value, out _);
+        }
+
+        return false;
+    }
+
     private static bool BlocksUseExternal(IEnumerable<Block> blocks, string? documentAddress)
     {
         foreach (Block block in blocks)
@@ -148,45 +187,6 @@ public static class DocumentImages
                 case KbdInline:
                     break;
             }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// True when the image source would be fetched over http/https for this document:
-    /// an absolute http(s) URL, or a relative reference of a document opened from a URL.
-    /// </summary>
-    public static bool IsExternalImageUrl(string? url, string? documentAddress)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return false;
-        }
-
-        string value = url.Trim();
-        if (value.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith('#'))
-        {
-            return false;
-        }
-
-        if (DocumentSource.IsWebUrl(value))
-        {
-            return true;
-        }
-
-        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            // Invalid/unsafe URL (credentials, empty host): never loadable, no button needed.
-            return false;
-        }
-
-        if (DocumentSource.IsWebUrl(documentAddress))
-        {
-            return DocumentSource.TryResolveWebReference(documentAddress!.Trim(), value, out _);
         }
 
         return false;

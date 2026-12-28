@@ -8,25 +8,6 @@ namespace MdViewer.Tests;
 /// <summary>П.17: line numbers in code cards, diff highlighting, collapsing and numbered copy.</summary>
 public static class CodeBlockTests
 {
-    private static DocumentLayout Layout(string markdown, RenderSettings? settings, out MarkdownRenderer renderer, float width = 760f)
-    {
-        renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f) { Settings = settings ?? new RenderSettings() };
-        renderer.SetDocument(new MarkdownParser().Parse(markdown));
-        return renderer.EnsureLayout(width)!;
-    }
-
-    private static string Fence(string language, int lines)
-    {
-        var sb = new System.Text.StringBuilder("```" + language + "\n");
-        for (int i = 1; i <= lines; i++)
-        {
-            sb.Append("line ").Append(i).Append('\n');
-        }
-
-        sb.Append("```\n");
-        return sb.ToString();
-    }
-
     public static void Run()
     {
         Harness.Suite("code blocks");
@@ -143,6 +124,26 @@ public static class CodeBlockTests
                 Harness.Equal(10, code.Lines.Count, "all lines");
             }
         });
+    }
+
+
+    private static DocumentLayout Layout(string markdown, RenderSettings? settings, out MarkdownRenderer renderer, float width = 760f)
+    {
+        renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f) { Settings = settings ?? new RenderSettings() };
+        renderer.SetDocument(new MarkdownParser().Parse(markdown));
+        return renderer.EnsureLayout(width)!;
+    }
+
+    private static string Fence(string language, int lines)
+    {
+        var sb = new System.Text.StringBuilder("```" + language + "\n");
+        for (int i = 1; i <= lines; i++)
+        {
+            sb.Append("line ").Append(i).Append('\n');
+        }
+
+        sb.Append("```\n");
+        return sb.ToString();
     }
 
     private static string CodeNumberSample(string text) =>

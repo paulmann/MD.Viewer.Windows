@@ -5,8 +5,6 @@ namespace MdViewer.Tests;
 /// <summary>Physics, chemistry, units, equation tags, colours and macros in the TeX engine.</summary>
 public static class MathExtensionsTests
 {
-    private static string Plain(string tex, bool display = false) => MathParser.ToPlainText(tex, display);
-
     public static void Run()
     {
         Harness.Suite("math extensions");
@@ -87,4 +85,7 @@ public static class MathExtensionsTests
             Harness.Equal("a + a", MathMacros.Expand("\\def\\x{a} \\x + \\x").Trim(), "def");
         });
     }
+
+
+    private static string Plain(string tex, bool display = false) => MathParser.ToPlainText(tex, display);
 }

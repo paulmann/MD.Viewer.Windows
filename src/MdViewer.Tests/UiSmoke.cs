@@ -89,7 +89,7 @@ public static class UiSmoke
             File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff") + " " + message + Environment.NewLine);
         }
 
-        File.WriteAllText(logPath, "");
+        File.WriteAllText(logPath, string.Empty);
         Log("start");
         using var form = new MainForm(settings);
         Log("form created");
@@ -133,7 +133,8 @@ public static class UiSmoke
                 }
 
                 Application.DoEvents();
-                string path = Path.Combine(outputDirectory,
+                string path = Path.Combine(
+                    outputDirectory,
                     language is null ? $"ui-{current.Name}.png" : current.Name + suffix + ".png");
                 try
                 {
@@ -204,5 +205,3 @@ public static class UiSmoke
         return total - dominant;
     }
 }
-
-

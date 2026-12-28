@@ -61,7 +61,6 @@ public static class InputFormats
     };
 
     // -------------------------------------------------------------------- CSV
-
     private static char DetectDelimiter(string text)
     {
         string first = text.Replace("\r\n", "\n").Split('\n')[0];
@@ -227,7 +226,6 @@ public static class InputFormats
     }
 
     // ---------------------------------------------------------------- notebook
-
     private static string Notebook(string json)
     {
         using JsonDocument doc = JsonDocument.Parse(json);
@@ -324,7 +322,6 @@ public static class InputFormats
     }
 
     // -------------------------------------------------------------------- RST
-
     private static string Rst(string text)
     {
         string[] lines = text.Replace("\r\n", "\n").Split('\n');
@@ -353,7 +350,7 @@ public static class InputFormats
                 }
 
                 sb.Append("```").AppendLine(language);
-                while (i < lines.Length && (lines[i].Trim().Length == 0 || lines[i].StartsWith("    ") || lines[i].StartsWith("\t")))
+                while (i < lines.Length && (lines[i].Trim().Length == 0 || lines[i].StartsWith("    ") || lines[i].StartsWith('\t')))
                 {
                     sb.AppendLine(lines[i].Length >= 4 && lines[i].StartsWith("    ") ? lines[i][4..] : lines[i].TrimStart('\t'));
                     i++;
@@ -389,7 +386,6 @@ public static class InputFormats
     }
 
     // --------------------------------------------------------------- AsciiDoc
-
     private static string AsciiDoc(string text)
     {
         string[] lines = text.Replace("\r\n", "\n").Split('\n');
@@ -468,7 +464,6 @@ public static class InputFormats
     }
 
     // ------------------------------------------------------------------- LaTeX
-
     private static string Latex(string text)
     {
         int begin = text.IndexOf("\\begin{document}", StringComparison.Ordinal);
@@ -511,7 +506,6 @@ public static class InputFormats
     }
 
     // ------------------------------------------------------------ R Markdown
-
     private static string RMarkdown(string text) =>
         Regex.Replace(text, @"^```\{([A-Za-z0-9_]+)[^\n]*\}", match => "```" + match.Groups[1].Value, RegexOptions.Multiline);
 }

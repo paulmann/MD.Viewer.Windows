@@ -6,9 +6,9 @@ namespace MdViewer.Tests;
 /// <summary>Very small assertion harness: no packages, deterministic output.</summary>
 public static class Harness
 {
+    private static readonly List<string> Failures = [];
     private static int _passed;
     private static int _failed;
-    private static readonly List<string> Failures = [];
     private static readonly Dictionary<string, int> SuiteTotals = new(StringComparer.Ordinal);
     private static string _suite = string.Empty;
 
@@ -101,9 +101,6 @@ public static class Harness
         }
     }
 
-    private static string Show(string value) =>
-        value.Length <= 900 ? value.Replace("\r", "\\r") : value[..900] + "…";
-
     public static int Summarize()
     {
         Console.WriteLine();
@@ -127,7 +124,9 @@ public static class Harness
 
         return 1;
     }
+
+    private static string Show(string value) =>
+        value.Length <= 900 ? value.Replace("\r", "\\r") : value[..900] + "…";
 }
 
 public sealed class AssertionException(string message) : Exception(message);
-

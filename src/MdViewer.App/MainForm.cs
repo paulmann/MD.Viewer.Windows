@@ -59,6 +59,9 @@ public sealed class Session
 
 public sealed partial class MainForm : Form
 {
+    private const int BackgroundLayoutThreshold = 200_000;
+
+    private const int NavigationBackgroundThreshold = 8_000;
     private readonly AppSettings _settings;
     private readonly List<Session> _sessions = [];
     private readonly MarkdownRenderer _renderer;
@@ -68,26 +71,12 @@ public sealed partial class MainForm : Form
     private readonly System.Windows.Forms.Timer _watchTimer;
     private readonly NavigationHistory _history = new();
     private readonly Dictionary<ToolButton, ToolTip> _buttonTips = [];
-    private int _nextSessionId;
-    private bool _navigatingHistory;
-    private Session? _pendingReload;
     private readonly string? _profileOverride;
     private readonly AutosaveStore _autosave = new();
-    private KeyMap _keyMap = new();
-
-    public KeyMap KeyMap => _keyMap;
     private readonly System.Windows.Forms.Timer _autosaveTimer;
-    private bool _autosaveRestored;
-
-    public bool AutosaveRestored => _autosaveRestored;
-
-    public int AutosaveIntervalSeconds => Math.Max(0, _autosaveTimer.Interval / 1000);
-
-    public AutosaveStore Autosave => _autosave;
-
-    public MarkdownEditor Editor => _editor;
 
     private readonly Panel _toolbar;
+
     private readonly ToolButton _btnOutline;
     private readonly ToolButton _btnOpen;
     private readonly ToolButton _btnSave;
@@ -107,6 +96,11 @@ public sealed partial class MainForm : Form
     private readonly FindBar _find;
     private readonly ExternalImagesBar _externalImages;
     private readonly StatusBarView _status;
+    private int _nextSessionId;
+    private bool _navigatingHistory;
+    private Session? _pendingReload;
+    private KeyMap _keyMap;
+    private bool _autosaveRestored;
 
     private Session? _active;
     private Theme _theme;
@@ -169,6 +163,7 @@ public sealed partial class MainForm : Form
         _themeMode = options.Theme ?? ParseTheme(settings.Theme);
         float zoom = options.Zoom ?? settings.Zoom;
         _theme = BuildTheme(_themeMode, zoom, _serif);
+
         // Files open in the rendered view unless the user asked to remember the last mode
         // (or passed --mode). The saved mode is still kept for the case it is enabled.
         _mode = options.Mode ?? (settings.RememberMode ? ParseMode(settings.Mode) : ViewMode.Rendered);
@@ -211,6 +206,7 @@ public sealed partial class MainForm : Form
         _btnWidth.Label = WidthLabel(_widthMode);
         _btnTheme = NewButton(IconKind.Auto, L.T("menu.theme.tip"), ToggleTheme);
         _btnMore = NewButton(IconKind.More, L.T("menu.file"), ShowMenu);
+
         // The button answers the right mouse button as well: that is how people try to open it.
         _btnMore.MouseUp += (_, e) =>
         {
@@ -238,13 +234,14 @@ public sealed partial class MainForm : Form
         _outline.AnchorActivated += (_, id) => NavigateToAnchor(id);
 
         _view = new DocumentView { Renderer = _renderer, Dock = DockStyle.None };
+
         // --width pins an explicit column; otherwise the toolbar decides between 100/75/50 %.
         _view.ReadingWidthOverride = options.ReadingWidth ?? (settings.ColumnWidth > 0f ? settings.ColumnWidth : null);
         _view.WidthFraction = WidthFraction(_widthMode);
         _view.FocusMode = _focusMode;
         _view.LinkActivated += (_, url) => HandleLink(url);
         _view.ScrollChanged += (_, _) => OnViewScrolled();
-        _view.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + direction * 0.1f, fromWheel: true);
+        _view.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + (direction * 0.1f), fromWheel: true);
         _view.Toast += (_, message) => Toast(message);
         _view.PositionClicked += (_, contentY) => OnViewPositionClicked(contentY);
 
@@ -256,7 +253,7 @@ public sealed partial class MainForm : Form
         };
         _editor.ViewportChanged += (_, _) => SyncPreviewViewport();
         _editor.TextChangedByUser += (_, _) => OnEditorChanged();
-        _editor.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + direction * 0.1f, fromWheel: true);
+        _editor.ZoomRequested += (_, direction) => SetZoom(_theme.Scale + (direction * 0.1f), fromWheel: true);
         _editor.ImagePasteRequested += (_, image) => SaveEditorImage(image);
         _editor.FilesDropped += (_, files) => InsertEditorFiles(files);
         _editor.SymbolPaletteRequested += (_, _) => ShowSymbolPalette();
@@ -329,6 +326,16 @@ public sealed partial class MainForm : Form
         FormClosing += OnFormClosing;
     }
 
+    public KeyMap KeyMap => _keyMap;
+
+    public bool AutosaveRestored => _autosaveRestored;
+
+    public int AutosaveIntervalSeconds => Math.Max(0, _autosaveTimer.Interval / 1000);
+
+    public AutosaveStore Autosave => _autosave;
+
+    public MarkdownEditor Editor => _editor;
+
     public int SessionCount => _sessions.Count;
 
     public string? ActivePath => _active?.Path;
@@ -341,12 +348,6 @@ public sealed partial class MainForm : Form
 
     public string? LastToast => _toast;
 
-    /// <summary>Test hook: saves the active document through the normal Ctrl+S path.</summary>
-    public bool SaveActiveDocument() => SaveActive(false);
-
-    /// <summary>Test hook: reloads the active document with a forced encoding (menu action).</summary>
-    public void ReloadActiveAs(TextEncodingKind kind) => ReloadWithEncoding(kind);
-
     /// <summary>Live tab pills (development / tests).</summary>
     public int TabCount => _tabs.Tabs.Count;
 
@@ -358,228 +359,16 @@ public sealed partial class MainForm : Form
     /// <summary>Content width the rendered view is laying out for, in device pixels.</summary>
     public float MeasuredWidth => _view.MeasuredContentWidth;
 
-    // ------------------------------------------------------------------- UI
+    // --------------------------------------------------- editor ↔ preview sync
+    private bool SplitPreviewActive => _mode == ViewMode.Editor && _previewVisible && _active is not null;
 
-    private ToolButton NewButton(IconKind icon, string tooltip, Action action)
-    {
-        var button = new ToolButton { Icon = icon, ToolTipText = tooltip, Size = new Size(34, 34) };
-        button.Click += (_, _) => action();
-        var tip = new ToolTip();
-        tip.SetToolTip(button, tooltip);
-        _buttonTips[button] = tip;
-        _toolbar.Controls.Add(button);
-        return button;
-    }
+    /// <summary>Test hook: saves the active document through the normal Ctrl+S path.</summary>
+    public bool SaveActiveDocument() => SaveActive(false);
 
-    private void PaintToolbar(object? sender, PaintEventArgs e)
-    {
-        Graphics g = e.Graphics;
-        Palette colors = _theme.Colors;
-        using (var brush = new SolidBrush(colors.Surface))
-        {
-            g.FillRectangle(brush, _toolbar.ClientRectangle);
-        }
-
-        using (var pen = new Pen(colors.Border, 1f))
-        {
-            g.DrawLine(pen, 0, _toolbar.Height - 1, _toolbar.Width, _toolbar.Height - 1);
-        }
-
-        if (_active is null)
-        {
-            return;
-        }
-
-        float maxWidth = _toolbarTitleRight - _toolbarTitleLeft;
-        if (maxWidth < 40f)
-        {
-            // A narrow window gives the buttons and the mode switcher priority: the
-            // document name is still in the window caption, so the title is omitted
-            // instead of being painted underneath them.
-            return;
-        }
-
-        Font nameFont = _renderer.Fonts.UiFont(13f * _theme.Scale, FontStyle.Bold);
-        Font pathFont = _renderer.Fonts.UiFont(10.8f * _theme.Scale);
-        float x = _toolbarTitleLeft;
-        string title = _active.Title + (_active.Dirty ? " •" : string.Empty);
-        using (var titleBrush = new SolidBrush(colors.Text))
-        using (var pathBrush = new SolidBrush(colors.TextFaint))
-        {
-            g.DrawString(FitToolbarText(title, nameFont, maxWidth), nameFont, titleBrush, x, _toolbar.Height / 2f - 17f);
-            string subtitle = _active.Subtitle;
-            if (subtitle.Length > 0)
-            {
-                g.DrawString(FitToolbarText(subtitle, pathFont, maxWidth), pathFont, pathBrush, x, _toolbar.Height / 2f + 3f);
-            }
-        }
-    }
-
-    private string FitToolbarText(string text, Font font, float maxWidth)
-    {
-        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
-        {
-            return string.Empty;
-        }
-
-        if (_renderer.Fonts.Measure(text, font) <= maxWidth)
-        {
-            return text;
-        }
-
-        string trimmed = text;
-        while (trimmed.Length > 1 && _renderer.Fonts.Measure(trimmed + "…", font) > maxWidth)
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        return trimmed + "…";
-    }
-
-    protected override void OnResize(EventArgs e)
-    {
-        base.OnResize(e);
-        LayoutChrome();
-    }
-
-    private void LayoutChrome()
-    {
-        if (!_uiReady || WindowState == FormWindowState.Minimized)
-        {
-            return;
-        }
-
-        float dpi = DeviceDpi / 96f;
-        int toolbarHeight = (int)(52 * dpi);
-        int tabsHeight = _tabs.Visible ? (int)(36 * dpi) : 0;
-        bool showExternalBar = ShouldShowExternalImagesBar();
-        if (_externalImages.Visible != showExternalBar)
-        {
-            _externalImages.Visible = showExternalBar;
-        }
-
-        int externalHeight = showExternalBar ? (int)(38 * dpi) : 0;
-        int statusHeight = (int)(28 * dpi);
-        int outlineWidth = _outlineVisible ? (int)(262 * dpi) : 0;
-
-        _toolbar.SetBounds(0, 0, ClientSize.Width, toolbarHeight);
-        _tabs.SetBounds(0, toolbarHeight, ClientSize.Width, tabsHeight);
-        _externalImages.SetBounds(0, toolbarHeight + tabsHeight, ClientSize.Width, externalHeight);
-        _status.SetBounds(0, ClientSize.Height - statusHeight, ClientSize.Width, statusHeight);
-
-        int bodyTop = toolbarHeight + tabsHeight + externalHeight;
-        int bodyHeight = Math.Max(40, ClientSize.Height - bodyTop - statusHeight);
-
-        _outline.SetBounds(0, bodyTop, outlineWidth, bodyHeight);
-
-        int contentLeft = outlineWidth;
-        int contentWidth = Math.Max(120, ClientSize.Width - outlineWidth);
-
-        bool split = _mode == ViewMode.Editor && _previewVisible;
-        if (split)
-        {
-            int half = contentWidth / 2;
-            _editor.SetBounds(contentLeft, bodyTop, half - 1, bodyHeight);
-            _view.SetBounds(contentLeft + half, bodyTop, contentWidth - half, bodyHeight);
-            _view.Visible = true;
-            _editor.Visible = true;
-        }
-        else
-        {
-            _view.SetBounds(contentLeft, bodyTop, contentWidth, bodyHeight);
-            _editor.SetBounds(contentLeft, bodyTop, contentWidth, bodyHeight);
-            _view.Visible = _mode == ViewMode.Rendered;
-            _editor.Visible = _mode != ViewMode.Rendered;
-        }
-
-        int findWidth = (int)(420 * dpi);
-        _find.SetBounds(contentLeft + contentWidth - findWidth - (int)(24 * dpi), bodyTop + (int)(16 * dpi), findWidth, (int)(40 * dpi));
-        _find.BringToFront();
-
-        LayoutToolbar(dpi);
-    }
-
-    private void LayoutToolbar(float dpi)
-    {
-        int y = (int)(9 * dpi);
-        int x = (int)(10 * dpi);
-        int gap = (int)(2 * dpi);
-
-        void Place(ToolButton button)
-        {
-            button.Size = new Size((int)(34 * dpi), (int)(34 * dpi));
-            button.Location = new Point(x, y);
-            x += button.Width + gap;
-        }
-
-        // The File menu button sits in the far-left corner: its main menu opens under it and
-        // second/third-level menus unfold to the right, staying on the same monitor.
-        Place(_btnMore);
-        Place(_btnOutline);
-        Place(_btnOpen);
-        Place(_btnSave);
-        Place(_btnCopyMd);
-        Place(_btnCopyHtml);
-        int leftEnd = x - gap;
-        int leftBoundary = x + (int)(8 * dpi);
-
-        Size modesSize = _modes.GetPreferredSize(Size.Empty);
-        _modes.Bounds = new Rectangle(0, 0, modesSize.Width + (int)(6 * dpi), (int)(34 * dpi));
-
-        int right = ClientSize.Width - (int)(10 * dpi);
-        void PlaceRight(ToolButton button, Size? explicitSize = null)
-        {
-            Size size = explicitSize ?? new Size((int)(34 * dpi), (int)(34 * dpi));
-            button.Size = size;
-            right -= size.Width;
-            button.Location = new Point(right, y);
-            right -= gap;
-        }
-
-        PlaceRight(_btnTheme);
-        PlaceRight(_btnZoomIn);
-        PlaceRight(_btnZoomOut);
-
-        // The width switch sits next to the magnifier and carries its own percentage label.
-        Size widthSize = _btnWidth.GetPreferredSize(Size.Empty);
-        PlaceRight(_btnWidth, new Size(Math.Max((int)(34 * dpi), widthSize.Width), (int)(34 * dpi)));
-
-        PlaceRight(_btnSearch);
-
-        int rightBoundary = right - (int)(8 * dpi);
-        int centerX = (_toolbar.Width - _modes.Width) / 2;
-        int titleMinimum = (int)(120 * dpi);
-        int modesLeft;
-
-        if (centerX >= leftBoundary
-            && centerX + _modes.Width <= rightBoundary
-            && centerX - leftBoundary >= titleMinimum + (int)(12 * dpi))
-        {
-            // Centered switcher with room for the document title on its left.
-            modesLeft = centerX;
-            _toolbarTitleLeft = leftBoundary;
-            _toolbarTitleRight = modesLeft - (int)(8 * dpi);
-        }
-        else
-        {
-            // Tight window: keep the switcher right after the buttons and let the title
-            // use whatever room is left before the right-hand group.
-            modesLeft = leftBoundary;
-            if (modesLeft + _modes.Width > rightBoundary)
-            {
-                modesLeft = Math.Max(leftBoundary, rightBoundary - _modes.Width);
-            }
-
-            _toolbarTitleLeft = modesLeft + _modes.Width + (int)(8 * dpi);
-            _toolbarTitleRight = rightBoundary;
-        }
-
-        _modes.Location = new Point(modesLeft, (int)(9 * dpi));
-        _toolbarLeftEnd = leftEnd;
-    }
+    /// <summary>Test hook: reloads the active document with a forced encoding (menu action).</summary>
+    public void ReloadActiveAs(TextEncodingKind kind) => ReloadWithEncoding(kind);
 
     // -------------------------------------------------------------- sessions
-
     public void OpenFile(string path, ViewMode? mode = null, string? anchor = null, int? line = null)
     {
         if (!DocumentSource.TryNormalize(path, out string address, out string? invalid))
@@ -724,21 +513,6 @@ public sealed partial class MainForm : Form
         RecordNavigation(new NavEntry(session.Id, anchor, line));
     }
 
-    private Session? FindSession(string address) =>
-        _sessions.FirstOrDefault(s => string.Equals(s.Path, address, StringComparison.OrdinalIgnoreCase));
-
-    private bool ConfirmBinary(string address)
-    {
-        DialogResult binary = MessageBox.Show(
-            this,
-            L.T("dialog.binary"),
-            L.T("app.title"),
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning,
-            MessageBoxDefaultButton.Button2);
-        return binary == DialogResult.Yes;
-    }
-
     public void OpenUntitled(string? initialText = null, string? suggestedName = null)
     {
         var session = new Session { Id = ++_nextSessionId, Path = null, Text = initialText ?? string.Empty };
@@ -747,12 +521,6 @@ public sealed partial class MainForm : Form
         _sessions.Add(session);
         ActivateSession(_sessions.Count - 1);
         RecordNavigation(new NavEntry(session.Id));
-    }
-
-    private static void UpdateStatistics(Session session)
-    {
-        session.Statistics = session.Document is null ? null : DocumentStatistics.FromDocument(session.Document);
-        session.LiveStatistics = null;
     }
 
     /// <summary>W06: stores the active document draft (editor text or the session text when dirty).</summary>
@@ -778,6 +546,334 @@ public sealed partial class MainForm : Form
 
         Toast(L.T("autosave.saved"));
         return true;
+    }
+
+    // -------------------------------------------------------- dragged tabs
+
+    /// <summary>
+    /// The user pulled a tab away. Dropping it on another MD Viewer window makes it a tab
+    /// there (that window returns Move and this one lets it go); dropping it on any other
+    /// place — the desktop, another monitor — opens a new window exactly where it landed.
+    /// </summary>
+    public void StartTabDrag(int index)
+    {
+        if (index < 0 || index >= _sessions.Count)
+        {
+            return;
+        }
+
+        Session session = _sessions[index];
+        if (session.Path is null)
+        {
+            Toast(L.T("tabdrag.untitled"));
+            return;
+        }
+
+        DragDropEffects effect = _tabs.DoDragDrop(TabDrag.Create(session.Path, Handle.ToInt64()), DragDropEffects.Move);
+        if (effect == DragDropEffects.Move)
+        {
+            RemoveSessionQuietly(session);
+            return;
+        }
+
+        if (effect != DragDropEffects.None)
+        {
+            return;
+        }
+
+        // Dropped outside every MD Viewer window: the document gets its own window there.
+        if (session.Dirty && !SaveSession(session))
+        {
+            Toast(string.Format(L.T("tabdrag.failed"), session.Title));
+            return;
+        }
+
+        if (DetachToNewWindow(session, Cursor.Position))
+        {
+            RemoveSessionQuietly(session);
+        }
+    }
+
+    /// <summary>A dropped tab: Move means this window takes it and the source closes its copy.</summary>
+    public DragDropEffects HandleTabDrop(string path, long sourceHandle)
+    {
+        if (!DocumentSource.TryNormalize(path, out string fullPath, out _))
+        {
+            return DragDropEffects.None;
+        }
+
+        // Every tab drop requires a live window handle owned by this process: a payload with
+        // handle 0 (or a foreign process handle) must not make the window open a chosen path.
+        if (!TabDrag.IsOwnWindow(sourceHandle))
+        {
+            return DragDropEffects.None;
+        }
+
+        bool fromThisWindow = sourceHandle == Handle.ToInt64();
+        bool alreadyOpen = FindSession(fullPath) is not null;
+        DragDropEffects effect = TabDrag.Decide(fromThisWindow, alreadyOpen);
+
+        if (effect is DragDropEffects.Move or DragDropEffects.Link)
+        {
+            OpenFile(fullPath);
+        }
+
+        return effect;
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        LayoutChrome();
+    }
+
+    private static void UpdateStatistics(Session session)
+    {
+        session.Statistics = session.Document is null ? null : DocumentStatistics.FromDocument(session.Document);
+        session.LiveStatistics = null;
+    }
+
+    private static DocumentStatistics EffectiveStats(Session session) =>
+        session.LiveStatistics
+        ?? session.Statistics
+        ?? (session.Document is null ? DocumentStatistics.FromText(session.Text) : DocumentStatistics.FromDocument(session.Document));
+
+    private static string SanitizeFileName(string name)
+    {
+        foreach (char c in Path.GetInvalidFileNameChars())
+        {
+            name = name.Replace(c, '-');
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? "image" : name;
+    }
+
+    // ------------------------------------------------------------------- UI
+    private ToolButton NewButton(IconKind icon, string tooltip, Action action)
+    {
+        var button = new ToolButton { Icon = icon, ToolTipText = tooltip, Size = new Size(34, 34) };
+        button.Click += (_, _) => action();
+        var tip = new ToolTip();
+        tip.SetToolTip(button, tooltip);
+        _buttonTips[button] = tip;
+        _toolbar.Controls.Add(button);
+        return button;
+    }
+
+    private void PaintToolbar(object? sender, PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        Palette colors = _theme.Colors;
+        using (var brush = new SolidBrush(colors.Surface))
+        {
+            g.FillRectangle(brush, _toolbar.ClientRectangle);
+        }
+
+        using (var pen = new Pen(colors.Border, 1f))
+        {
+            g.DrawLine(pen, 0, _toolbar.Height - 1, _toolbar.Width, _toolbar.Height - 1);
+        }
+
+        if (_active is null)
+        {
+            return;
+        }
+
+        float maxWidth = _toolbarTitleRight - _toolbarTitleLeft;
+        if (maxWidth < 40f)
+        {
+            // A narrow window gives the buttons and the mode switcher priority: the
+            // document name is still in the window caption, so the title is omitted
+            // instead of being painted underneath them.
+            return;
+        }
+
+        Font nameFont = _renderer.Fonts.UiFont(13f * _theme.Scale, FontStyle.Bold);
+        Font pathFont = _renderer.Fonts.UiFont(10.8f * _theme.Scale);
+        float x = _toolbarTitleLeft;
+        string title = _active.Title + (_active.Dirty ? " •" : string.Empty);
+        using (var titleBrush = new SolidBrush(colors.Text))
+        using (var pathBrush = new SolidBrush(colors.TextFaint))
+        {
+            g.DrawString(FitToolbarText(title, nameFont, maxWidth), nameFont, titleBrush, x, (_toolbar.Height / 2f) - 17f);
+            string subtitle = _active.Subtitle;
+            if (subtitle.Length > 0)
+            {
+                g.DrawString(FitToolbarText(subtitle, pathFont, maxWidth), pathFont, pathBrush, x, (_toolbar.Height / 2f) + 3f);
+            }
+        }
+    }
+
+    private string FitToolbarText(string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+        {
+            return string.Empty;
+        }
+
+        if (_renderer.Fonts.Measure(text, font) <= maxWidth)
+        {
+            return text;
+        }
+
+        string trimmed = text;
+        while (trimmed.Length > 1 && _renderer.Fonts.Measure(trimmed + "…", font) > maxWidth)
+        {
+            trimmed = trimmed[..^1];
+        }
+
+        return trimmed + "…";
+    }
+
+    private void LayoutChrome()
+    {
+        if (!_uiReady || WindowState == FormWindowState.Minimized)
+        {
+            return;
+        }
+
+        float dpi = DeviceDpi / 96f;
+        int toolbarHeight = (int)(52 * dpi);
+        int tabsHeight = _tabs.Visible ? (int)(36 * dpi) : 0;
+        bool showExternalBar = ShouldShowExternalImagesBar();
+        if (_externalImages.Visible != showExternalBar)
+        {
+            _externalImages.Visible = showExternalBar;
+        }
+
+        int externalHeight = showExternalBar ? (int)(38 * dpi) : 0;
+        int statusHeight = (int)(28 * dpi);
+        int outlineWidth = _outlineVisible ? (int)(262 * dpi) : 0;
+
+        _toolbar.SetBounds(0, 0, ClientSize.Width, toolbarHeight);
+        _tabs.SetBounds(0, toolbarHeight, ClientSize.Width, tabsHeight);
+        _externalImages.SetBounds(0, toolbarHeight + tabsHeight, ClientSize.Width, externalHeight);
+        _status.SetBounds(0, ClientSize.Height - statusHeight, ClientSize.Width, statusHeight);
+
+        int bodyTop = toolbarHeight + tabsHeight + externalHeight;
+        int bodyHeight = Math.Max(40, ClientSize.Height - bodyTop - statusHeight);
+
+        _outline.SetBounds(0, bodyTop, outlineWidth, bodyHeight);
+
+        int contentLeft = outlineWidth;
+        int contentWidth = Math.Max(120, ClientSize.Width - outlineWidth);
+
+        bool split = _mode == ViewMode.Editor && _previewVisible;
+        if (split)
+        {
+            int half = contentWidth / 2;
+            _editor.SetBounds(contentLeft, bodyTop, half - 1, bodyHeight);
+            _view.SetBounds(contentLeft + half, bodyTop, contentWidth - half, bodyHeight);
+            _view.Visible = true;
+            _editor.Visible = true;
+        }
+        else
+        {
+            _view.SetBounds(contentLeft, bodyTop, contentWidth, bodyHeight);
+            _editor.SetBounds(contentLeft, bodyTop, contentWidth, bodyHeight);
+            _view.Visible = _mode == ViewMode.Rendered;
+            _editor.Visible = _mode != ViewMode.Rendered;
+        }
+
+        int findWidth = (int)(420 * dpi);
+        _find.SetBounds(contentLeft + contentWidth - findWidth - (int)(24 * dpi), bodyTop + (int)(16 * dpi), findWidth, (int)(40 * dpi));
+        _find.BringToFront();
+
+        LayoutToolbar(dpi);
+    }
+
+    private void LayoutToolbar(float dpi)
+    {
+        int y = (int)(9 * dpi);
+        int x = (int)(10 * dpi);
+        int gap = (int)(2 * dpi);
+
+        void Place(ToolButton button)
+        {
+            button.Size = new Size((int)(34 * dpi), (int)(34 * dpi));
+            button.Location = new Point(x, y);
+            x += button.Width + gap;
+        }
+
+        // The File menu button sits in the far-left corner: its main menu opens under it and
+        // second/third-level menus unfold to the right, staying on the same monitor.
+        Place(_btnMore);
+        Place(_btnOutline);
+        Place(_btnOpen);
+        Place(_btnSave);
+        Place(_btnCopyMd);
+        Place(_btnCopyHtml);
+        int leftEnd = x - gap;
+        int leftBoundary = x + (int)(8 * dpi);
+
+        Size modesSize = _modes.GetPreferredSize(Size.Empty);
+        _modes.Bounds = new Rectangle(0, 0, modesSize.Width + (int)(6 * dpi), (int)(34 * dpi));
+
+        int right = ClientSize.Width - (int)(10 * dpi);
+        void PlaceRight(ToolButton button, Size? explicitSize = null)
+        {
+            Size size = explicitSize ?? new Size((int)(34 * dpi), (int)(34 * dpi));
+            button.Size = size;
+            right -= size.Width;
+            button.Location = new Point(right, y);
+            right -= gap;
+        }
+
+        PlaceRight(_btnTheme);
+        PlaceRight(_btnZoomIn);
+        PlaceRight(_btnZoomOut);
+
+        // The width switch sits next to the magnifier and carries its own percentage label.
+        Size widthSize = _btnWidth.GetPreferredSize(Size.Empty);
+        PlaceRight(_btnWidth, new Size(Math.Max((int)(34 * dpi), widthSize.Width), (int)(34 * dpi)));
+
+        PlaceRight(_btnSearch);
+
+        int rightBoundary = right - (int)(8 * dpi);
+        int centerX = (_toolbar.Width - _modes.Width) / 2;
+        int titleMinimum = (int)(120 * dpi);
+        int modesLeft;
+
+        if (centerX >= leftBoundary
+            && centerX + _modes.Width <= rightBoundary
+            && centerX - leftBoundary >= titleMinimum + (int)(12 * dpi))
+        {
+            // Centered switcher with room for the document title on its left.
+            modesLeft = centerX;
+            _toolbarTitleLeft = leftBoundary;
+            _toolbarTitleRight = modesLeft - (int)(8 * dpi);
+        }
+        else
+        {
+            // Tight window: keep the switcher right after the buttons and let the title
+            // use whatever room is left before the right-hand group.
+            modesLeft = leftBoundary;
+            if (modesLeft + _modes.Width > rightBoundary)
+            {
+                modesLeft = Math.Max(leftBoundary, rightBoundary - _modes.Width);
+            }
+
+            _toolbarTitleLeft = modesLeft + _modes.Width + (int)(8 * dpi);
+            _toolbarTitleRight = rightBoundary;
+        }
+
+        _modes.Location = new Point(modesLeft, (int)(9 * dpi));
+        _toolbarLeftEnd = leftEnd;
+    }
+
+    private Session? FindSession(string address) =>
+        _sessions.FirstOrDefault(s => string.Equals(s.Path, address, StringComparison.OrdinalIgnoreCase));
+
+    private bool ConfirmBinary(string address)
+    {
+        DialogResult binary = MessageBox.Show(
+            this,
+            L.T("dialog.binary"),
+            L.T("app.title"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        return binary == DialogResult.Yes;
     }
 
     private void RestoreAutosave(Session session)
@@ -871,11 +967,6 @@ public sealed partial class MainForm : Form
 
     private void SyncGlossary() => _view.SetGlossary(_active?.Document?.Glossary ?? new Dictionary<string, string>());
 
-    private static DocumentStatistics EffectiveStats(Session session) =>
-        session.LiveStatistics
-        ?? session.Statistics
-        ?? (session.Document is null ? DocumentStatistics.FromText(session.Text) : DocumentStatistics.FromDocument(session.Document));
-
     private string Stats(Session session)
     {
         DocumentStatistics stats = EffectiveStats(session);
@@ -940,7 +1031,6 @@ public sealed partial class MainForm : Form
     }
 
     // --------------------------------------------------------------- editing
-
     private void OnEditorChanged()
     {
         if (_suppressEditorEvents || _active is null)
@@ -1004,16 +1094,6 @@ public sealed partial class MainForm : Form
         {
             image.Dispose();
         }
-    }
-
-    private static string SanitizeFileName(string name)
-    {
-        foreach (char c in Path.GetInvalidFileNameChars())
-        {
-            name = name.Replace(c, '-');
-        }
-
-        return string.IsNullOrWhiteSpace(name) ? "image" : name;
     }
 
     /// <summary>Inserts links to files dropped onto the editor, relative to the document.</summary>
@@ -1140,9 +1220,6 @@ public sealed partial class MainForm : Form
         _editor.Focus();
         _editor.ReplaceObject(obj.Start, obj.Length, replacement);
     }
-
-    private const int BackgroundLayoutThreshold = 200_000;
-    private const int NavigationBackgroundThreshold = 8_000;
 
     private void StartBackgroundPreview(Session session)
     {
@@ -1272,10 +1349,6 @@ public sealed partial class MainForm : Form
         UpdateStatus();
     }
 
-    // --------------------------------------------------- editor ↔ preview sync
-
-    private bool SplitPreviewActive => _mode == ViewMode.Editor && _previewVisible && _active is not null;
-
     private void SyncPreviewToEditor() => SyncPreviewToEditor(force: false);
 
     private void SyncPreviewToEditor(bool force)
@@ -1286,7 +1359,7 @@ public sealed partial class MainForm : Form
         }
 
         float y = SourceLineMap.TopForLine(layout, _editor.CaretLine, _editor.LineCount);
-        _view.ScrollTo(MathF.Max(0f, y - _view.ClientSize.Height * 0.2f), animate: false);
+        _view.ScrollTo(MathF.Max(0f, y - (_view.ClientSize.Height * 0.2f)), animate: false);
     }
 
     private void SyncPreviewViewport()
@@ -1424,79 +1497,6 @@ public sealed partial class MainForm : Form
         UpdateTabs();
     }
 
-    // -------------------------------------------------------- dragged tabs
-
-    /// <summary>
-    /// The user pulled a tab away. Dropping it on another MD Viewer window makes it a tab
-    /// there (that window returns Move and this one lets it go); dropping it on any other
-    /// place — the desktop, another monitor — opens a new window exactly where it landed.
-    /// </summary>
-    public void StartTabDrag(int index)
-    {
-        if (index < 0 || index >= _sessions.Count)
-        {
-            return;
-        }
-
-        Session session = _sessions[index];
-        if (session.Path is null)
-        {
-            Toast(L.T("tabdrag.untitled"));
-            return;
-        }
-
-        DragDropEffects effect = _tabs.DoDragDrop(TabDrag.Create(session.Path, Handle.ToInt64()), DragDropEffects.Move);
-        if (effect == DragDropEffects.Move)
-        {
-            RemoveSessionQuietly(session);
-            return;
-        }
-
-        if (effect != DragDropEffects.None)
-        {
-            return;
-        }
-
-        // Dropped outside every MD Viewer window: the document gets its own window there.
-        if (session.Dirty && !SaveSession(session))
-        {
-            Toast(string.Format(L.T("tabdrag.failed"), session.Title));
-            return;
-        }
-
-        if (DetachToNewWindow(session, Cursor.Position))
-        {
-            RemoveSessionQuietly(session);
-        }
-    }
-
-    /// <summary>A dropped tab: Move means this window takes it and the source closes its copy.</summary>
-    public DragDropEffects HandleTabDrop(string path, long sourceHandle)
-    {
-        if (!DocumentSource.TryNormalize(path, out string fullPath, out _))
-        {
-            return DragDropEffects.None;
-        }
-
-        // Every tab drop requires a live window handle owned by this process: a payload with
-        // handle 0 (or a foreign process handle) must not make the window open a chosen path.
-        if (!TabDrag.IsOwnWindow(sourceHandle))
-        {
-            return DragDropEffects.None;
-        }
-
-        bool fromThisWindow = sourceHandle == Handle.ToInt64();
-        bool alreadyOpen = FindSession(fullPath) is not null;
-        DragDropEffects effect = TabDrag.Decide(fromThisWindow, alreadyOpen);
-
-        if (effect is DragDropEffects.Move or DragDropEffects.Link)
-        {
-            OpenFile(fullPath);
-        }
-
-        return effect;
-    }
-
     private void RemoveSessionQuietly(Session session)
     {
         int index = _sessions.IndexOf(session);
@@ -1606,7 +1606,6 @@ public sealed partial class MainForm : Form
     }
 
     // ----------------------------------------------------------------- modes
-
     public void SetMode(ViewMode mode, bool persist = true)
     {
         if (_mode == mode)
@@ -1651,6 +1650,9 @@ public sealed partial class MainForm : Form
     /// </summary>
     public void CycleWidth() => SetWidthMode(NextWidthMode(_widthMode), persist: true);
 
+    /// <summary>
+    ///
+    /// </summary>
     /// <param name="persist">True for the toolbar gesture and the settings dialog.</param>
     public void SetWidthMode(string mode, bool persist)
     {
@@ -1677,6 +1679,658 @@ public sealed partial class MainForm : Form
 
     public string CurrentWidthMode => _widthMode;
 
+    public bool ExternalImagesPromptVisible => ShouldShowExternalImagesBar();
+
+    public bool ActiveAllowsExternalImages => _active?.AllowExternalImages ?? false;
+
+    public bool ActiveUsesExternalImages =>
+        _active?.Document is { } document && DocumentImages.HasExternalImages(document, _active.Path);
+
+    public bool CanGoBack => _history.CanGoBack && _active is not null;
+
+    public bool CanGoForward => _history.CanGoForward && _active is not null;
+
+    public ThemeMode CurrentThemeMode => _themeMode;
+
+    /// <summary>The palette currently painted (what the user sees, not the stored mode).</summary>
+    public Theme Theme => _theme;
+
+    public ViewMode CurrentMode => _mode;
+
+    /// <summary>Test hook: the File-menu button's rectangle in client pixels.</summary>
+    public Rectangle MenuButtonBounds => _btnMore.Bounds;
+
+    /// <summary>Start info for the "open in a new window" preference (also used by tests).</summary>
+    public static ProcessStartInfo NewWindowStart(string exe, string path)
+    {
+        var start = new ProcessStartInfo(exe) { UseShellExecute = true };
+        start.ArgumentList.Add(path);
+        if (AppSettings.Portable)
+        {
+            start.ArgumentList.Add("--portable");
+        }
+
+        return start;
+    }
+
+    /// <summary>
+    /// Flips the actual appearance instead of walking Auto → Light → Dark. With Windows in dark
+    /// mode "Auto" looks exactly like "Dark", so a three-step cycle made the first click look dead.
+    /// "Follow Windows" stays one click away in the View menu.
+    /// </summary>
+    public void ToggleTheme()
+    {
+        _themeMode = _theme.IsDark ? ThemeMode.Light : ThemeMode.Dark;
+        ApplyTheme(persist: true);
+    }
+
+    /// <summary>Explicit consent: load external images in the active document until it is closed.</summary>
+    public void AllowExternalImagesForActiveDocument()
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        _active.AllowExternalImages = true;
+        _renderer.Images.AllowRemoteImages = true;
+        _renderer.Invalidate();
+        UpdateExternalImagesBar();
+        _view.RebindLayout();
+        UpdateStatus();
+    }
+
+    /// <summary>
+    /// Where the File menu is anchored, in <b>screen</b> coordinates. A dropdown is placed
+    /// from its own coordinates, so a client-relative point sends it to the wrong monitor
+    /// on a multi-display desktop.
+    /// </summary>
+    public Point MenuAnchor() => _btnMore.PointToScreen(new Point(0, _btnMore.Height));
+
+    /// <summary>Development: opens the File menu, reports both rectangles in screen coordinates.</summary>
+    public (Rectangle Button, Rectangle Menu) ShowMenuAndDescribe()
+    {
+        ContextMenuStrip menu = ShowFileMenu();
+        Rectangle bounds = menu.Bounds;
+        menu.Close();
+        return (_btnMore.RectangleToScreen(_btnMore.ClientRectangle), bounds);
+    }
+
+    /// <summary>F8: cached numbers; edited text is parsed once when the dialog opens.</summary>
+    public DocumentStatistics CurrentStatistics()
+    {
+        if (_active is null)
+        {
+            return DocumentStatistics.FromText(string.Empty);
+        }
+
+        if (_active.LiveStatistics is null)
+        {
+            if (_active.Statistics is not null)
+            {
+                return _active.Statistics;
+            }
+
+            if (_active.Document is not null)
+            {
+                _active.Statistics = DocumentStatistics.FromDocument(_active.Document);
+                return _active.Statistics;
+            }
+        }
+
+        MarkdownDocument parsed = Parse(_active.Text, _active.Path);
+        DocumentStatistics stats = DocumentStatistics.FromDocument(parsed);
+        _active.Statistics = stats;
+        _active.LiveStatistics = null;
+        return stats;
+    }
+
+    public bool GoBack()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        _history.UpdateCurrent(CurrentEntry());
+        while (_history.TryBack(out NavEntry? entry))
+        {
+            if (entry is not null && ApplyHistoryEntry(entry))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool GoForward()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        _history.UpdateCurrent(CurrentEntry());
+        while (_history.TryForward(out NavEntry? entry))
+        {
+            if (entry is not null && ApplyHistoryEntry(entry))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void Export(string format)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        if (_active.Document is null)
+        {
+            _active.Document = Parse(_active.Text, _active.Path);
+        }
+
+        if (format is "html" or "text")
+        {
+            bool html = format == "html";
+            using var dialog = new SaveFileDialog
+            {
+                Title = html ? L.T("dialog.exportHtml") : L.T("dialog.exportText"),
+                Filter = html ? "HTML (*.html)|*.html" : "Text (*.txt)|*.txt",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + (html ? ".html" : ".txt"),
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                if (html)
+                {
+                    File.WriteAllText(dialog.FileName, RenderedHtmlExporter.ToHtml(_active.Document, null, RenderedHtmlExporter.DefaultWidth, RenderedHtmlExporter.DefaultScale, _active.AllowExternalImages));
+                }
+                else
+                {
+                    File.WriteAllText(dialog.FileName, PlainTextExporter.ToText(_active.Document));
+                }
+
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
+
+            return;
+        }
+
+        if (format == "png")
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Title = L.T("dialog.exportPng"),
+                Filter = "PNG (*.png)|*.png",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + ".png",
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                ExportPng(dialog.FileName);
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
+
+            return;
+        }
+
+        if (format == "pdf")
+        {
+            bool allowRemoteImages = AllowExternalImagesForOutput();
+            using var dialog = new SaveFileDialog
+            {
+                Title = L.T("dialog.exportPdf"),
+                Filter = "PDF (*.pdf)|*.pdf",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + ".pdf",
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                File.WriteAllBytes(dialog.FileName, PdfExporter.ToPdf(_active.Document, allowRemoteImages));
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
+
+            return;
+        }
+
+        if (format is "epub" or "svg")
+        {
+            bool epub = format == "epub";
+            bool allowRemoteImages = AllowExternalImagesForOutput();
+            using var dialog = new SaveFileDialog
+            {
+                Title = epub ? L.T("dialog.exportEpub") : L.T("dialog.exportSvg"),
+                Filter = epub ? "EPUB (*.epub)|*.epub" : "SVG (*.svg)|*.svg",
+                FileName = Path.GetFileNameWithoutExtension(_active.Title) + (epub ? ".epub" : ".svg"),
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                if (epub)
+                {
+                    File.WriteAllBytes(dialog.FileName, EpubExporter.ToEpub(_active.Document, allowRemoteImages));
+                }
+                else
+                {
+                    File.WriteAllText(dialog.FileName, SvgExporter.ToSvg(_active.Document, 900f, 1f, allowRemoteImages));
+                }
+
+                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
+            }
+            catch (Exception ex)
+            {
+                Toast(string.Format(L.T("export.failed"), ex.Message));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Consent gate for print and GUI PDF export (MDV-010): the output renderer
+    /// follows the per-document <see cref="Session.AllowExternalImages"/> flag and,
+    /// when external images are blocked, surfaces the consent bar and a notice.
+    /// </summary>
+    public bool AllowExternalImagesForOutput()
+    {
+        if (_active is null)
+        {
+            return false;
+        }
+
+        if (!_active.AllowExternalImages
+            && _active.Document is { } document
+            && DocumentImages.HasExternalImages(document, _active.Path))
+        {
+            UpdateExternalImagesBar();
+            Toast(L.T("externalImages.outputBlocked"));
+            return false;
+        }
+
+        return _active.AllowExternalImages;
+    }
+
+    /// <summary>Headless PNG export used by <c>--export png</c> and the menu.</summary>
+    public void ExportPng(string path, float? width = null)
+    {
+        if (_active?.Document is null)
+        {
+            return;
+        }
+
+        float pixelWidth = width ?? 1000f * DeviceDpi / 96f;
+        using Bitmap bitmap = _renderer.RenderToBitmap(pixelWidth);
+        bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
+    public void SetThemeMode(ThemeMode mode)
+    {
+        _themeMode = mode;
+        ApplyTheme(persist: false);
+    }
+
+    public void SetOutlineVisible(bool visible)
+    {
+        if (_outlineVisible != visible)
+        {
+            ToggleOutline();
+        }
+    }
+
+    public void SetPreviewVisible(bool visible)
+    {
+        if (_previewVisible != visible)
+        {
+            TogglePreview();
+        }
+    }
+
+    /// <summary>Development hook: positions the rendered view for a screenshot.</summary>
+    public void ScrollContent(float y) => _view.ScrollTo(y, animate: false);
+
+    public void SetReadingWidth(float width)
+    {
+        _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
+        _view.RebindLayout();
+    }
+
+    /// <summary>Pins the reading column to a width in dip; 0 restores the automatic width mode.</summary>
+    public void SetColumnWidth(float width, bool persist = false)
+    {
+        if (width <= 0f)
+        {
+            _view.ReadingWidthOverride = null;
+            if (persist)
+            {
+                _settings.ColumnWidth = 0f;
+                _settings.Save();
+            }
+        }
+        else
+        {
+            _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
+            if (persist)
+            {
+                _settings.ColumnWidth = _view.ReadingWidthOverride.Value;
+                _settings.Save();
+            }
+        }
+
+        _view.RebindLayout();
+    }
+
+    /// <summary>Body text size in dip (12…28).</summary>
+    public void SetReadingFontSize(float size, bool persist = false)
+    {
+        _readingFontSize = Math.Clamp(size, 12f, 28f);
+        if (persist)
+        {
+            _settings.ReadingFontSize = _readingFontSize;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Line-height multiplier (1.2…2.4).</summary>
+    public void SetReadingLineHeight(float height, bool persist = false)
+    {
+        _readingLineHeight = Math.Clamp(height, 1.2f, 2.4f);
+        if (persist)
+        {
+            _settings.ReadingLineHeight = _readingLineHeight;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Body font family; empty restores the theme default.</summary>
+    public void SetReadingFont(string? family, bool persist = false)
+    {
+        _readingFont = family?.Trim() ?? string.Empty;
+        if (persist)
+        {
+            _settings.ReadingFont = _readingFont;
+            _settings.Save();
+        }
+
+        _renderer.SetReadingFont(_readingFont);
+        _view.RebindLayout();
+    }
+
+    /// <summary>User palette JSON overrides applied on top of the active theme.</summary>
+    public void SetPaletteJson(string? json, bool persist = false)
+    {
+        _paletteJson = json ?? string.Empty;
+        if (persist)
+        {
+            _settings.PaletteJson = _paletteJson;
+            _settings.Save();
+        }
+
+        ApplyTheme();
+    }
+
+    /// <summary>Focus mode: dims blocks outside the viewport centre.</summary>
+    public void SetFocusMode(bool enabled, bool persist = false)
+    {
+        _focusMode = enabled;
+        if (persist)
+        {
+            _settings.FocusMode = enabled;
+            _settings.Save();
+        }
+
+        _view.FocusMode = enabled;
+        _view.Invalidate();
+    }
+
+    public void FocusFind() => ShowFind();
+
+    public void PrintCurrentDocument() => PrintDocument();
+
+    /// <summary>Development / tests: toolbar control rectangles and the title span in client pixels.</summary>
+    public (Rectangle[] Controls, RectangleF Title) DescribeToolbar()
+    {
+        var controls = new List<Rectangle>();
+        foreach (Control control in _toolbar.Controls)
+        {
+            if (control is ToolButton || ReferenceEquals(control, _modes))
+            {
+                controls.Add(control.Bounds);
+            }
+        }
+
+        return (controls.ToArray(), new RectangleF(_toolbarTitleLeft, 0f, Math.Max(0f, _toolbarTitleRight - _toolbarTitleLeft), _toolbar.Height));
+    }
+
+    public string DescribeLayout()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"form        : {Width}x{Height} client {ClientSize.Width}x{ClientSize.Height} dpi {DeviceDpi}");
+        sb.AppendLine($"view        : {_view.Bounds} visible={_view.Visible}");
+        sb.AppendLine($"outline     : {_outline.Bounds} visible={_outline.Visible}");
+        sb.AppendLine($"sheet       : {_view.SheetRect} content={_view.MeasuredContentWidth:0.0} left={_view.MeasuredSheetLeft:0.0}");
+        sb.AppendLine($"layout      : {(this._renderer.Layout is null ? "null" : $"{_renderer.Layout.Blocks.Count} blocks, height {_renderer.Layout.Height:0.0}")}");
+        sb.AppendLine($"theme       : {_theme.Id} scale={_theme.Scale} dark={_theme.IsDark}");
+        sb.AppendLine($"mode        : {_mode}  sessions={_sessions.Count}");
+        sb.AppendLine("tabs        : " + _tabs.Bounds + " visible=" + _tabs.Visible + " "
+            + string.Join(" ", _tabs.ScreenPills().Select(p => $"[{p.X},{p.Y} {p.Width}x{p.Height}]")));
+        if (_renderer.Layout is { } layout)
+        {
+            foreach (BlockLayout block in layout.Blocks.Take(6))
+            {
+                sb.AppendLine($"  block {block.Source.GetType().Name,-18} top={block.Top,7:0.0} h={block.Height,7:0.0} left={block.Left,6:0.0} w={block.Width,6:0.0}");
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    // ------------------------------------------------------------------ input
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (_keyMap.Resolve(keyData, out string mappedCommand) && ExecuteCommand(mappedCommand))
+        {
+            return true;
+        }
+
+        switch (keyData)
+        {
+            case Keys.Control | Keys.O:
+                OpenFileDialog();
+                return true;
+            case Keys.Control | Keys.L:
+                OpenUrlDialog();
+                return true;
+            case Keys.Control | Keys.S:
+                SaveActive(false);
+                return true;
+            case Keys.Control | Keys.Shift | Keys.S:
+                SaveActive(true);
+                return true;
+            case Keys.Control | Keys.W:
+                if (_active is not null)
+                {
+                    CloseSession(_sessions.IndexOf(_active));
+                }
+
+                return true;
+            case Keys.Control | Keys.T:
+                OpenUntitled();
+                return true;
+            case Keys.Control | Keys.Tab:
+                if (_sessions.Count > 1 && _active is not null)
+                {
+                    ActivateSession((_sessions.IndexOf(_active) + 1) % _sessions.Count);
+                }
+
+                return true;
+            case Keys.Control | Keys.Shift | Keys.F:
+                ShowFindInFiles();
+                return true;
+            case Keys.Control | Keys.F:
+                ShowFind();
+                return true;
+            case Keys.Control | Keys.H:
+                ShowReplace();
+                return true;
+            case Keys.Control | Keys.R:
+                SetMode(ViewMode.Rendered);
+                return true;
+            case Keys.Control | Keys.U:
+                SetMode(ViewMode.Source);
+                return true;
+            case Keys.Control | Keys.E:
+                SetMode(ViewMode.Editor);
+                return true;
+            case Keys.Control | Keys.Shift | Keys.M:
+                SetMode((ViewMode)(((int)_mode + 1) % 3));
+                return true;
+            case Keys.Control | Keys.Shift | Keys.L:
+                ToggleTheme();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.C:
+                CopyAsMarkdown();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.H:
+                CopyHtml();
+                return true;
+            case Keys.Control | Keys.K:
+                ShowCommandPalette();
+                return true;
+            case Keys.Shift | Keys.F5:
+                ReloadAllTabs();
+                return true;
+            case Keys.Alt | Keys.Left:
+                GoBack();
+                return true;
+            case Keys.Alt | Keys.Right:
+                GoForward();
+                return true;
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Add:
+                SetZoom(_theme.Scale + 0.1f);
+                return true;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract:
+                SetZoom(_theme.Scale - 0.1f);
+                return true;
+            case Keys.Control | Keys.D0:
+                SetZoom(1f);
+                return true;
+            case Keys.Control | Keys.OemBackslash:
+                ToggleOutline();
+                return true;
+            case Keys.Control | Keys.P:
+                PrintDocument();
+                return true;
+            case Keys.F1:
+                ShowShortcuts();
+                return true;
+            case Keys.F5:
+                ReloadActive();
+                return true;
+            case Keys.Escape when _find.Visible:
+                HideFind();
+                return true;
+            case Keys.F3:
+                ShowFind();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.P:
+                TogglePreview();
+                return true;
+        }
+
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        LayoutChrome();
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+        _view.Focus();
+    }
+
+    /// <summary>
+    /// "Auto" follows the Windows app mode; Windows broadcasts WM_SETTINGCHANGE when the
+    /// user flips it, and the window must repaint without a restart.
+    /// </summary>
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+
+        const int WmSettingChange = 0x001A;
+        const int WmThemeChanged = 0x031A;
+        if ((m.Msg == WmSettingChange || m.Msg == WmThemeChanged) && _themeMode == ThemeMode.Auto && _uiReady)
+        {
+            BeginInvoke(FollowWindowsTheme);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            CancelNavigationParse();
+            CancelQuietly(_layoutCts);
+            _layoutCts = null;
+            _watcher?.Dispose();
+            _watcher = null;
+            StopAndDispose(_autosaveTimer);
+            StopAndDispose(_previewTimer);
+            StopAndDispose(_toastTimer);
+            StopAndDispose(_statsTimer);
+            StopAndDispose(_watchTimer);
+            _replaceDialog?.Dispose();
+            _replaceDialog = null;
+            _view.Renderer = null;
+            _renderer.Dispose();
+            _backgroundRenderer?.Dispose();
+            _backgroundRenderer = null;
+        }
+
+        base.Dispose(disposing);
+    }
+
     private static string NormalizeWidthMode(string? mode) => WidthModes.Normalize(mode);
 
     private static float WidthFraction(string mode) => mode switch
@@ -1699,6 +2353,170 @@ public sealed partial class MainForm : Form
         "50" => "50%",
         _ => "100%",
     };
+
+    private static void DisposeCts(CancellationTokenSource cts, SynchronizationContext? uiContext)
+    {
+        if (uiContext is not null)
+        {
+            try
+            {
+                uiContext.Post(_ => cts.Dispose(), null);
+                return;
+            }
+            catch (InvalidOperationException)
+            {
+                // The UI context is gone; the worker owns the last reference.
+            }
+        }
+
+        cts.Dispose();
+    }
+
+    private static void CancelQuietly(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The background task that owned the source already completed and disposed it.
+        }
+    }
+
+    private static string UriPath(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : url;
+
+    private static bool LaunchInNewWindow(string path)
+    {
+        string? exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe))
+        {
+            return false;
+        }
+
+        try
+        {
+            Process.Start(NewWindowStart(exe, path));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("new window failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Chooses the opening direction of every submenu so it fits the button's monitor and
+    /// adds an Opened guard that pulls a mis-placed dropdown back onto that monitor.
+    /// </summary>
+    private static void KeepSubmenusOnScreen(ToolStripDropDown owner, Screen screen)
+    {
+        foreach (ToolStripItem item in owner.Items)
+        {
+            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
+            {
+                continue;
+            }
+
+            int needed = parent.DropDownItems.Cast<ToolStripItem>()
+                .Select(i => i.GetPreferredSize(Size.Empty).Width)
+                .DefaultIfEmpty(0)
+                .Max() + 32;
+            int rightEdge = owner is ToolStripDropDown drop ? drop.Bounds.Right : screen.WorkingArea.Left;
+            bool roomRight = rightEdge + needed <= screen.WorkingArea.Right;
+            parent.DropDownDirection = roomRight
+                ? ToolStripDropDownDirection.Right
+                : ToolStripDropDownDirection.Left;
+
+            ToolStripDropDown submenu = parent.DropDown;
+            submenu.Opened += (_, _) => KeepSubmenuOnScreen(parent, screen);
+            KeepSubmenusOnScreen(submenu, screen);
+        }
+    }
+
+    private static void KeepSubmenuOnScreen(ToolStripDropDownItem parent, Screen screen)
+    {
+        ToolStripDropDown drop = parent.DropDown;
+        if (parent.Owner is null || !parent.Owner.IsHandleCreated)
+        {
+            return;
+        }
+
+        if (Screen.FromRectangle(drop.Bounds).Equals(screen))
+        {
+            return;
+        }
+
+        Rectangle parentRect = parent.Owner.RectangleToScreen(parent.Bounds);
+        drop.Location = TabDrag.FitSubmenu(parentRect, drop.Bounds.Size, screen.WorkingArea).Location;
+    }
+
+    private static bool TryGetDroppedUrl(IDataObject? data, out string url)
+    {
+        url = string.Empty;
+        if (data is null || !data.GetDataPresent(DataFormats.UnicodeText))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (data.GetData(DataFormats.UnicodeText) is string text)
+            {
+                string trimmed = text.Trim();
+                if (DocumentSource.IsWebUrl(trimmed))
+                {
+                    url = trimmed;
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // foreign drag payloads may fail to materialise
+        }
+
+        return false;
+    }
+
+    private static ThemeMode ParseTheme(string value) => value.ToLowerInvariant() switch
+    {
+        "light" => ThemeMode.Light,
+        "dark" => ThemeMode.Dark,
+        _ => ThemeMode.Auto,
+    };
+
+    private static ViewMode ParseMode(string value) => value.ToLowerInvariant() switch
+    {
+        "source" => ViewMode.Source,
+        "editor" => ViewMode.Editor,
+        _ => ViewMode.Rendered,
+    };
+
+    private static void StopAndDispose(System.Windows.Forms.Timer? timer)
+    {
+        if (timer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            timer.Stop();
+            timer.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed by a previous cleanup path.
+        }
+    }
 
     private void SetZoom(float zoom, bool fromWheel = false, bool persist = true)
     {
@@ -1733,19 +2551,6 @@ public sealed partial class MainForm : Form
         _ = fromWheel;
     }
 
-    /// <summary>
-    /// Flips the actual appearance instead of walking Auto → Light → Dark. With Windows in dark
-    /// mode "Auto" looks exactly like "Dark", so a three-step cycle made the first click look dead.
-    /// "Follow Windows" stays one click away in the View menu.
-    /// </summary>
-    public void ToggleTheme()
-    {
-        _themeMode = _theme.IsDark ? ThemeMode.Light : ThemeMode.Dark;
-        ApplyTheme(persist: true);
-    }
-
-    /// <param name="persist">True for a user gesture; false for start-up, launch switches and
-    /// following the Windows theme — those must not rewrite the saved preference.</param>
     /// <summary>Resolves the theme and applies reader typography and the user palette JSON.</summary>
     private Theme BuildTheme(ThemeMode mode, float zoom, bool serif)
     {
@@ -1761,6 +2566,7 @@ public sealed partial class MainForm : Form
         {
             _settings.Theme = _themeMode.ToString().ToLowerInvariant();
         }
+
         _renderer.SetTheme(_theme);
         _renderer.SetReadingFont(_readingFont);
 
@@ -1821,29 +2627,6 @@ public sealed partial class MainForm : Form
         }
     }
 
-    /// <summary>Explicit consent: load external images in the active document until it is closed.</summary>
-    public void AllowExternalImagesForActiveDocument()
-    {
-        if (_active is null)
-        {
-            return;
-        }
-
-        _active.AllowExternalImages = true;
-        _renderer.Images.AllowRemoteImages = true;
-        _renderer.Invalidate();
-        UpdateExternalImagesBar();
-        _view.RebindLayout();
-        UpdateStatus();
-    }
-
-    public bool ExternalImagesPromptVisible => ShouldShowExternalImagesBar();
-
-    public bool ActiveAllowsExternalImages => _active?.AllowExternalImages ?? false;
-
-    public bool ActiveUsesExternalImages =>
-        _active?.Document is { } document && DocumentImages.HasExternalImages(document, _active.Path);
-
     private void ToggleOutline()
     {
         _outlineVisible = !_outlineVisible;
@@ -1870,7 +2653,6 @@ public sealed partial class MainForm : Form
     }
 
     // -------------------------------------------------------------- navigation
-
     private void NavigateToAnchor(string id, bool record = true)
     {
         if (id.Length == 0 || _active is null)
@@ -2021,24 +2803,6 @@ public sealed partial class MainForm : Form
         });
     }
 
-    private static void DisposeCts(CancellationTokenSource cts, SynchronizationContext? uiContext)
-    {
-        if (uiContext is not null)
-        {
-            try
-            {
-                uiContext.Post(_ => cts.Dispose(), null);
-                return;
-            }
-            catch (InvalidOperationException)
-            {
-                // The UI context is gone; the worker owns the last reference.
-            }
-        }
-
-        cts.Dispose();
-    }
-
     private void CancelNavigationParse()
     {
         _navigationParseRevision++;
@@ -2046,23 +2810,6 @@ public sealed partial class MainForm : Form
         {
             _navigationCts = null;
             CancelQuietly(cts);
-        }
-    }
-
-    private static void CancelQuietly(CancellationTokenSource? cts)
-    {
-        if (cts is null)
-        {
-            return;
-        }
-
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // The background task that owned the source already completed and disposed it.
         }
     }
 
@@ -2096,6 +2843,7 @@ public sealed partial class MainForm : Form
         {
             _editor.Focus();
         }
+
         _outline.SetActive(heading.Id);
         if (record)
         {
@@ -2326,9 +3074,6 @@ public sealed partial class MainForm : Form
         Toast(string.Format(L.T("toast.blockedLink"), "unsupported link"));
     }
 
-    private static string UriPath(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : url;
-
     private void RevealInExplorer(string path)
     {
         try
@@ -2357,7 +3102,6 @@ public sealed partial class MainForm : Form
     }
 
     // ------------------------------------------------------------------ find
-
     private void ShowFind()
     {
         _find.Visible = true;
@@ -2395,7 +3139,7 @@ public sealed partial class MainForm : Form
             _find.SetCount(0, _renderedHits.Count);
             if (_renderedHits.Count > 0 && _active is not null)
             {
-                float target = MathF.Max(0f, _renderedHits[0].Top - _view.ClientSize.Height * 0.4f);
+                float target = MathF.Max(0f, _renderedHits[0].Top - (_view.ClientSize.Height * 0.4f));
                 RecordNavigation(new NavEntry(_active.Id, ScrollY: target));
             }
 
@@ -2419,7 +3163,7 @@ public sealed partial class MainForm : Form
                 return;
             }
 
-            _renderedHitIndex = ((_renderedHitIndex + direction) % _renderedHits.Count + _renderedHits.Count) % _renderedHits.Count;
+            _renderedHitIndex = (((_renderedHitIndex + direction) % _renderedHits.Count) + _renderedHits.Count) % _renderedHits.Count;
             _view.SetSearchHits(_renderedHits, _renderedHitIndex);
             _find.SetCount(_renderedHitIndex, _renderedHits.Count);
             return;
@@ -2458,9 +3202,6 @@ public sealed partial class MainForm : Form
     // --------------------------------------------------------- find & replace
 
     /// <summary>W15: executes a key-map command by id; unknown ids are ignored.</summary>
-
-
-
     private void ShowReplace()
     {
         bool canReplace = _mode != ViewMode.Rendered && _active is not null;
@@ -2557,7 +3298,6 @@ public sealed partial class MainForm : Form
     }
 
     // ----------------------------------------------------------------- status
-
     private void OnViewScrolled()
     {
         if (_active is not null)
@@ -2621,7 +3361,6 @@ public sealed partial class MainForm : Form
     }
 
     // ---------------------------------------------------------------- dialogs
-
     private void OpenFileDialog()
     {
         using var dialog = new OpenFileDialog
@@ -2674,39 +3413,6 @@ public sealed partial class MainForm : Form
         }
 
         OpenFile(path);
-    }
-
-    private static bool LaunchInNewWindow(string path)
-    {
-        string? exe = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exe))
-        {
-            return false;
-        }
-
-        try
-        {
-            Process.Start(NewWindowStart(exe, path));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine("new window failed: " + ex.Message);
-            return false;
-        }
-    }
-
-    /// <summary>Start info for the "open in a new window" preference (also used by tests).</summary>
-    public static ProcessStartInfo NewWindowStart(string exe, string path)
-    {
-        var start = new ProcessStartInfo(exe) { UseShellExecute = true };
-        start.ArgumentList.Add(path);
-        if (AppSettings.Portable)
-        {
-            start.ArgumentList.Add("--portable");
-        }
-
-        return start;
     }
 
     private void ShowPreferences()
@@ -2802,13 +3508,6 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>
-    /// Where the File menu is anchored, in <b>screen</b> coordinates. A dropdown is placed
-    /// from its own coordinates, so a client-relative point sends it to the wrong monitor
-    /// on a multi-display desktop.
-    /// </summary>
-    public Point MenuAnchor() => _btnMore.PointToScreen(new Point(0, _btnMore.Height));
-
-    /// <summary>
     /// Opens the File menu under its button and guarantees it belongs to the same monitor:
     /// whatever the placement code did (mixed DPI, a window straddling two screens), the
     /// menu is pulled back into the button's screen; submenus are kept on that monitor too.
@@ -2829,62 +3528,6 @@ public sealed partial class MainForm : Form
         KeepSubmenusOnScreen(menu, screen);
         return menu;
     }
-
-    /// <summary>
-    /// Chooses the opening direction of every submenu so it fits the button's monitor and
-    /// adds an Opened guard that pulls a mis-placed dropdown back onto that monitor.
-    /// </summary>
-    private static void KeepSubmenusOnScreen(ToolStripDropDown owner, Screen screen)
-    {
-        foreach (ToolStripItem item in owner.Items)
-        {
-            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
-            {
-                continue;
-            }
-
-            int needed = parent.DropDownItems.Cast<ToolStripItem>()
-                .Select(i => i.GetPreferredSize(Size.Empty).Width)
-                .DefaultIfEmpty(0)
-                .Max() + 32;
-            int rightEdge = owner is ToolStripDropDown drop ? drop.Bounds.Right : screen.WorkingArea.Left;
-            bool roomRight = rightEdge + needed <= screen.WorkingArea.Right;
-            parent.DropDownDirection = roomRight
-                ? ToolStripDropDownDirection.Right
-                : ToolStripDropDownDirection.Left;
-
-            ToolStripDropDown submenu = parent.DropDown;
-            submenu.Opened += (_, _) => KeepSubmenuOnScreen(parent, screen);
-            KeepSubmenusOnScreen(submenu, screen);
-        }
-    }
-
-    private static void KeepSubmenuOnScreen(ToolStripDropDownItem parent, Screen screen)
-    {
-        ToolStripDropDown drop = parent.DropDown;
-        if (parent.Owner is null || !parent.Owner.IsHandleCreated)
-        {
-            return;
-        }
-
-        if (Screen.FromRectangle(drop.Bounds).Equals(screen))
-        {
-            return;
-        }
-
-        Rectangle parentRect = parent.Owner.RectangleToScreen(parent.Bounds);
-        drop.Location = TabDrag.FitSubmenu(parentRect, drop.Bounds.Size, screen.WorkingArea).Location;
-    }
-
-    /// <summary>Development: opens the File menu, reports both rectangles in screen coordinates.</summary>
-    public (Rectangle Button, Rectangle Menu) ShowMenuAndDescribe()
-    {
-        ContextMenuStrip menu = ShowFileMenu();
-        Rectangle bounds = menu.Bounds;
-        menu.Close();
-        return (_btnMore.RectangleToScreen(_btnMore.ClientRectangle), bounds);
-    }
-
 
     private void ShowStatistics()
     {
@@ -2910,37 +3553,7 @@ public sealed partial class MainForm : Form
         dialog.ShowDialog(this);
     }
 
-    /// <summary>F8: cached numbers; edited text is parsed once when the dialog opens.</summary>
-    public DocumentStatistics CurrentStatistics()
-    {
-        if (_active is null)
-        {
-            return DocumentStatistics.FromText(string.Empty);
-        }
-
-        if (_active.LiveStatistics is null)
-        {
-            if (_active.Statistics is not null)
-            {
-                return _active.Statistics;
-            }
-
-            if (_active.Document is not null)
-            {
-                _active.Statistics = DocumentStatistics.FromDocument(_active.Document);
-                return _active.Statistics;
-            }
-        }
-
-        MarkdownDocument parsed = Parse(_active.Text, _active.Path);
-        DocumentStatistics stats = DocumentStatistics.FromDocument(parsed);
-        _active.Statistics = stats;
-        _active.LiveStatistics = null;
-        return stats;
-    }
-
     // ------------------------------------------------------------ navigation
-
     private void RecordNavigation(NavEntry entry)
     {
         if (_navigatingHistory || _active is null)
@@ -2965,48 +3578,6 @@ public sealed partial class MainForm : Form
             Line: anchored ? current!.Line : null,
             ScrollY: _view.Visible ? _view.ScrollY : 0f,
             Caret: _editor.CaretIndex);
-    }
-
-    public bool CanGoBack => _history.CanGoBack && _active is not null;
-
-    public bool CanGoForward => _history.CanGoForward && _active is not null;
-
-    public bool GoBack()
-    {
-        if (_active is null)
-        {
-            return false;
-        }
-
-        _history.UpdateCurrent(CurrentEntry());
-        while (_history.TryBack(out NavEntry? entry))
-        {
-            if (entry is not null && ApplyHistoryEntry(entry))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public bool GoForward()
-    {
-        if (_active is null)
-        {
-            return false;
-        }
-
-        _history.UpdateCurrent(CurrentEntry());
-        while (_history.TryForward(out NavEntry? entry))
-        {
-            if (entry is not null && ApplyHistoryEntry(entry))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private bool ApplyHistoryEntry(NavEntry entry)
@@ -3069,182 +3640,6 @@ public sealed partial class MainForm : Form
         }
     }
 
-    public void Export(string format)
-    {
-        if (_active is null)
-        {
-            return;
-        }
-
-        if (_active.Document is null)
-        {
-            _active.Document = Parse(_active.Text, _active.Path);
-        }
-
-        if (format is "html" or "text")
-        {
-            bool html = format == "html";
-            using var dialog = new SaveFileDialog
-            {
-                Title = html ? L.T("dialog.exportHtml") : L.T("dialog.exportText"),
-                Filter = html ? "HTML (*.html)|*.html" : "Text (*.txt)|*.txt",
-                FileName = Path.GetFileNameWithoutExtension(_active.Title) + (html ? ".html" : ".txt"),
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
-            try
-            {
-                if (html)
-                {
-                    File.WriteAllText(dialog.FileName, RenderedHtmlExporter.ToHtml(_active.Document, null, RenderedHtmlExporter.DefaultWidth, RenderedHtmlExporter.DefaultScale, _active.AllowExternalImages));
-                }
-                else
-                {
-                    File.WriteAllText(dialog.FileName, PlainTextExporter.ToText(_active.Document));
-                }
-
-                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
-            }
-            catch (Exception ex)
-            {
-                Toast(string.Format(L.T("export.failed"), ex.Message));
-            }
-
-            return;
-        }
-
-        if (format == "png")
-        {
-            using var dialog = new SaveFileDialog
-            {
-                Title = L.T("dialog.exportPng"),
-                Filter = "PNG (*.png)|*.png",
-                FileName = Path.GetFileNameWithoutExtension(_active.Title) + ".png",
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
-            try
-            {
-                ExportPng(dialog.FileName);
-                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
-            }
-            catch (Exception ex)
-            {
-                Toast(string.Format(L.T("export.failed"), ex.Message));
-            }
-
-            return;
-        }
-
-        if (format == "pdf")
-        {
-            bool allowRemoteImages = AllowExternalImagesForOutput();
-            using var dialog = new SaveFileDialog
-            {
-                Title = L.T("dialog.exportPdf"),
-                Filter = "PDF (*.pdf)|*.pdf",
-                FileName = Path.GetFileNameWithoutExtension(_active.Title) + ".pdf",
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
-            try
-            {
-                File.WriteAllBytes(dialog.FileName, PdfExporter.ToPdf(_active.Document, allowRemoteImages));
-                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
-            }
-            catch (Exception ex)
-            {
-                Toast(string.Format(L.T("export.failed"), ex.Message));
-            }
-
-            return;
-        }
-
-        if (format is "epub" or "svg")
-        {
-            bool epub = format == "epub";
-            bool allowRemoteImages = AllowExternalImagesForOutput();
-            using var dialog = new SaveFileDialog
-            {
-                Title = epub ? L.T("dialog.exportEpub") : L.T("dialog.exportSvg"),
-                Filter = epub ? "EPUB (*.epub)|*.epub" : "SVG (*.svg)|*.svg",
-                FileName = Path.GetFileNameWithoutExtension(_active.Title) + (epub ? ".epub" : ".svg"),
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
-            try
-            {
-                if (epub)
-                {
-                    File.WriteAllBytes(dialog.FileName, EpubExporter.ToEpub(_active.Document, allowRemoteImages));
-                }
-                else
-                {
-                    File.WriteAllText(dialog.FileName, SvgExporter.ToSvg(_active.Document, 900f, 1f, allowRemoteImages));
-                }
-
-                Toast(string.Format(L.T("export.done"), Path.GetFileName(dialog.FileName)));
-            }
-            catch (Exception ex)
-            {
-                Toast(string.Format(L.T("export.failed"), ex.Message));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Consent gate for print and GUI PDF export (MDV-010): the output renderer
-    /// follows the per-document <see cref="Session.AllowExternalImages"/> flag and,
-    /// when external images are blocked, surfaces the consent bar and a notice.
-    /// </summary>
-    public bool AllowExternalImagesForOutput()
-    {
-        if (_active is null)
-        {
-            return false;
-        }
-
-        if (!_active.AllowExternalImages
-            && _active.Document is { } document
-            && DocumentImages.HasExternalImages(document, _active.Path))
-        {
-            UpdateExternalImagesBar();
-            Toast(L.T("externalImages.outputBlocked"));
-            return false;
-        }
-
-        return _active.AllowExternalImages;
-    }
-
-    /// <summary>Headless PNG export used by <c>--export png</c> and the menu.</summary>
-    public void ExportPng(string path, float? width = null)
-    {
-        if (_active?.Document is null)
-        {
-            return;
-        }
-
-        float pixelWidth = width ?? 1000f * DeviceDpi / 96f;
-        using Bitmap bitmap = _renderer.RenderToBitmap(pixelWidth);
-        bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
-    }
-
     private void PrintDocument()
     {
         if (_active?.Document is null)
@@ -3261,7 +3656,6 @@ public sealed partial class MainForm : Form
     }
 
     // ------------------------------------------------------------------ watch
-
     private void WatchFile()
     {
         _watcher?.Dispose();
@@ -3336,7 +3730,6 @@ public sealed partial class MainForm : Form
     }
 
     // ------------------------------------------------------------- window state
-
     private void RestoreWindow()
     {
         Rectangle bounds = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
@@ -3352,12 +3745,12 @@ public sealed partial class MainForm : Form
             }
             else
             {
-                Bounds = new Rectangle(bounds.Left + (bounds.Width - width) / 2, bounds.Top + (bounds.Height - height) / 2, width, height);
+                Bounds = new Rectangle(bounds.Left + ((bounds.Width - width) / 2), bounds.Top + ((bounds.Height - height) / 2), width, height);
             }
         }
         else
         {
-            Bounds = new Rectangle(bounds.Left + (bounds.Width - width) / 2, bounds.Top + (bounds.Height - height) / 2, width, height);
+            Bounds = new Rectangle(bounds.Left + ((bounds.Width - width) / 2), bounds.Top + ((bounds.Height - height) / 2), width, height);
         }
 
         if (_settings.Maximized)
@@ -3404,125 +3797,6 @@ public sealed partial class MainForm : Form
         _settings.Save();
     }
 
-    // ------------------------------------------------------------------ input
-
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-    {
-        if (_keyMap.Resolve(keyData, out string mappedCommand) && ExecuteCommand(mappedCommand))
-        {
-            return true;
-        }
-
-        switch (keyData)
-        {
-            case Keys.Control | Keys.O:
-                OpenFileDialog();
-                return true;
-            case Keys.Control | Keys.L:
-                OpenUrlDialog();
-                return true;
-            case Keys.Control | Keys.S:
-                SaveActive(false);
-                return true;
-            case Keys.Control | Keys.Shift | Keys.S:
-                SaveActive(true);
-                return true;
-            case Keys.Control | Keys.W:
-                if (_active is not null)
-                {
-                    CloseSession(_sessions.IndexOf(_active));
-                }
-
-                return true;
-            case Keys.Control | Keys.T:
-                OpenUntitled();
-                return true;
-            case Keys.Control | Keys.Tab:
-                if (_sessions.Count > 1 && _active is not null)
-                {
-                    ActivateSession((_sessions.IndexOf(_active) + 1) % _sessions.Count);
-                }
-
-                return true;
-            case Keys.Control | Keys.Shift | Keys.F:
-                ShowFindInFiles();
-                return true;
-            case Keys.Control | Keys.F:
-                ShowFind();
-                return true;
-            case Keys.Control | Keys.H:
-                ShowReplace();
-                return true;
-            case Keys.Control | Keys.R:
-                SetMode(ViewMode.Rendered);
-                return true;
-            case Keys.Control | Keys.U:
-                SetMode(ViewMode.Source);
-                return true;
-            case Keys.Control | Keys.E:
-                SetMode(ViewMode.Editor);
-                return true;
-            case Keys.Control | Keys.Shift | Keys.M:
-                SetMode((ViewMode)(((int)_mode + 1) % 3));
-                return true;
-            case Keys.Control | Keys.Shift | Keys.L:
-                ToggleTheme();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.C:
-                CopyAsMarkdown();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.H:
-                CopyHtml();
-                return true;
-            case Keys.Control | Keys.K:
-                ShowCommandPalette();
-                return true;
-            case Keys.Shift | Keys.F5:
-                ReloadAllTabs();
-                return true;
-            case Keys.Alt | Keys.Left:
-                GoBack();
-                return true;
-            case Keys.Alt | Keys.Right:
-                GoForward();
-                return true;
-            case Keys.Control | Keys.Oemplus:
-            case Keys.Control | Keys.Add:
-                SetZoom(_theme.Scale + 0.1f);
-                return true;
-            case Keys.Control | Keys.OemMinus:
-            case Keys.Control | Keys.Subtract:
-                SetZoom(_theme.Scale - 0.1f);
-                return true;
-            case Keys.Control | Keys.D0:
-                SetZoom(1f);
-                return true;
-            case Keys.Control | Keys.OemBackslash:
-                ToggleOutline();
-                return true;
-            case Keys.Control | Keys.P:
-                PrintDocument();
-                return true;
-            case Keys.F1:
-                ShowShortcuts();
-                return true;
-            case Keys.F5:
-                ReloadActive();
-                return true;
-            case Keys.Escape when _find.Visible:
-                HideFind();
-                return true;
-            case Keys.F3:
-                ShowFind();
-                return true;
-            case Keys.Control | Keys.Shift | Keys.P:
-                TogglePreview();
-                return true;
-        }
-
-        return base.ProcessCmdKey(ref msg, keyData);
-    }
-
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
         if (e.Data is not null && TabDrag.TryRead(e.Data, out _, out long sourceHandle))
@@ -3535,34 +3809,6 @@ public sealed partial class MainForm : Form
         {
             e.Effect = DragDropEffects.Copy;
         }
-    }
-
-    private static bool TryGetDroppedUrl(IDataObject? data, out string url)
-    {
-        url = string.Empty;
-        if (data is null || !data.GetDataPresent(DataFormats.UnicodeText))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (data.GetData(DataFormats.UnicodeText) is string text)
-            {
-                string trimmed = text.Trim();
-                if (DocumentSource.IsWebUrl(trimmed))
-                {
-                    url = trimmed;
-                    return true;
-                }
-            }
-        }
-        catch
-        {
-            // foreign drag payloads may fail to materialise
-        }
-
-        return false;
     }
 
     private void OnDragDrop(object? sender, DragEventArgs e)
@@ -3604,174 +3850,6 @@ public sealed partial class MainForm : Form
         }
     }
 
-    protected override void OnShown(EventArgs e)
-    {
-        base.OnShown(e);
-        LayoutChrome();
-        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
-        _view.Focus();
-    }
-
-    private static ThemeMode ParseTheme(string value) => value.ToLowerInvariant() switch
-    {
-        "light" => ThemeMode.Light,
-        "dark" => ThemeMode.Dark,
-        _ => ThemeMode.Auto,
-    };
-
-    private static ViewMode ParseMode(string value) => value.ToLowerInvariant() switch
-    {
-        "source" => ViewMode.Source,
-        "editor" => ViewMode.Editor,
-        _ => ViewMode.Rendered,
-    };
-
-    public ThemeMode CurrentThemeMode => _themeMode;
-
-    /// <summary>The palette currently painted (what the user sees, not the stored mode).</summary>
-    public Theme Theme => _theme;
-
-    public ViewMode CurrentMode => _mode;
-
-    public void SetThemeMode(ThemeMode mode)
-    {
-        _themeMode = mode;
-        ApplyTheme(persist: false);
-    }
-
-    public void SetOutlineVisible(bool visible)
-    {
-        if (_outlineVisible != visible)
-        {
-            ToggleOutline();
-        }
-    }
-
-    public void SetPreviewVisible(bool visible)
-    {
-        if (_previewVisible != visible)
-        {
-            TogglePreview();
-        }
-    }
-
-    /// <summary>Development hook: positions the rendered view for a screenshot.</summary>
-    public void ScrollContent(float y) => _view.ScrollTo(y, animate: false);
-
-    public void SetReadingWidth(float width)
-    {
-        _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
-        _view.RebindLayout();
-    }
-
-    /// <summary>Pins the reading column to a width in dip; 0 restores the automatic width mode.</summary>
-    public void SetColumnWidth(float width, bool persist = false)
-    {
-        if (width <= 0f)
-        {
-            _view.ReadingWidthOverride = null;
-            if (persist)
-            {
-                _settings.ColumnWidth = 0f;
-                _settings.Save();
-            }
-        }
-        else
-        {
-            _view.ReadingWidthOverride = Math.Clamp(width, 380f, 1600f);
-            if (persist)
-            {
-                _settings.ColumnWidth = _view.ReadingWidthOverride.Value;
-                _settings.Save();
-            }
-        }
-
-        _view.RebindLayout();
-    }
-
-    /// <summary>Body text size in dip (12…28).</summary>
-    public void SetReadingFontSize(float size, bool persist = false)
-    {
-        _readingFontSize = Math.Clamp(size, 12f, 28f);
-        if (persist)
-        {
-            _settings.ReadingFontSize = _readingFontSize;
-            _settings.Save();
-        }
-
-        ApplyTheme();
-    }
-
-    /// <summary>Line-height multiplier (1.2…2.4).</summary>
-    public void SetReadingLineHeight(float height, bool persist = false)
-    {
-        _readingLineHeight = Math.Clamp(height, 1.2f, 2.4f);
-        if (persist)
-        {
-            _settings.ReadingLineHeight = _readingLineHeight;
-            _settings.Save();
-        }
-
-        ApplyTheme();
-    }
-
-    /// <summary>Body font family; empty restores the theme default.</summary>
-    public void SetReadingFont(string? family, bool persist = false)
-    {
-        _readingFont = family?.Trim() ?? string.Empty;
-        if (persist)
-        {
-            _settings.ReadingFont = _readingFont;
-            _settings.Save();
-        }
-
-        _renderer.SetReadingFont(_readingFont);
-        _view.RebindLayout();
-    }
-
-    /// <summary>User palette JSON overrides applied on top of the active theme.</summary>
-    public void SetPaletteJson(string? json, bool persist = false)
-    {
-        _paletteJson = json ?? string.Empty;
-        if (persist)
-        {
-            _settings.PaletteJson = _paletteJson;
-            _settings.Save();
-        }
-
-        ApplyTheme();
-    }
-
-    /// <summary>Focus mode: dims blocks outside the viewport centre.</summary>
-    public void SetFocusMode(bool enabled, bool persist = false)
-    {
-        _focusMode = enabled;
-        if (persist)
-        {
-            _settings.FocusMode = enabled;
-            _settings.Save();
-        }
-
-        _view.FocusMode = enabled;
-        _view.Invalidate();
-    }
-
-    /// <summary>
-    /// "Auto" follows the Windows app mode; Windows broadcasts WM_SETTINGCHANGE when the
-    /// user flips it, and the window must repaint without a restart.
-    /// </summary>
-    protected override void WndProc(ref Message m)
-    {
-        base.WndProc(ref m);
-
-        const int WmSettingChange = 0x001A;
-        const int WmThemeChanged = 0x031A;
-        if ((m.Msg == WmSettingChange || m.Msg == WmThemeChanged) && _themeMode == ThemeMode.Auto && _uiReady)
-        {
-            BeginInvoke(FollowWindowsTheme);
-        }
-    }
-
     private void FollowWindowsTheme()
     {
         Theme resolved = ThemeCatalog.Resolve("auto");
@@ -3782,105 +3860,4 @@ public sealed partial class MainForm : Form
 
         ApplyTheme(persist: false);
     }
-
-    public void FocusFind() => ShowFind();
-
-    public void PrintCurrentDocument() => PrintDocument();
-
-    /// <summary>Test hook: the File-menu button's rectangle in client pixels.</summary>
-    public Rectangle MenuButtonBounds => _btnMore.Bounds;
-
-    /// <summary>Development / tests: toolbar control rectangles and the title span in client pixels.</summary>
-    public (Rectangle[] Controls, RectangleF Title) DescribeToolbar()
-    {
-        var controls = new List<Rectangle>();
-        foreach (Control control in _toolbar.Controls)
-        {
-            if (control is ToolButton || ReferenceEquals(control, _modes))
-            {
-                controls.Add(control.Bounds);
-            }
-        }
-
-        return (controls.ToArray(), new RectangleF(_toolbarTitleLeft, 0f, Math.Max(0f, _toolbarTitleRight - _toolbarTitleLeft), _toolbar.Height));
-    }
-
-    public string DescribeLayout()
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine($"form        : {Width}x{Height} client {ClientSize.Width}x{ClientSize.Height} dpi {DeviceDpi}");
-        sb.AppendLine($"view        : {_view.Bounds} visible={_view.Visible}");
-        sb.AppendLine($"outline     : {_outline.Bounds} visible={_outline.Visible}");
-        sb.AppendLine($"sheet       : {_view.SheetRect} content={_view.MeasuredContentWidth:0.0} left={_view.MeasuredSheetLeft:0.0}");
-        sb.AppendLine($"layout      : {(this._renderer.Layout is null ? "null" : $"{_renderer.Layout.Blocks.Count} blocks, height {_renderer.Layout.Height:0.0}")}");
-        sb.AppendLine($"theme       : {_theme.Id} scale={_theme.Scale} dark={_theme.IsDark}");
-        sb.AppendLine($"mode        : {_mode}  sessions={_sessions.Count}");
-        sb.AppendLine("tabs        : " + _tabs.Bounds + " visible=" + _tabs.Visible + " "
-            + string.Join(" ", _tabs.ScreenPills().Select(p => $"[{p.X},{p.Y} {p.Width}x{p.Height}]")));
-        if (_renderer.Layout is { } layout)
-        {
-            foreach (BlockLayout block in layout.Blocks.Take(6))
-            {
-                sb.AppendLine($"  block {block.Source.GetType().Name,-18} top={block.Top,7:0.0} h={block.Height,7:0.0} left={block.Left,6:0.0} w={block.Width,6:0.0}");
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    private static void StopAndDispose(System.Windows.Forms.Timer? timer)
-    {
-        if (timer is null)
-        {
-            return;
-        }
-
-        try
-        {
-            timer.Stop();
-            timer.Dispose();
-        }
-        catch (ObjectDisposedException)
-        {
-            // Already disposed by a previous cleanup path.
-        }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            CancelNavigationParse();
-            CancelQuietly(_layoutCts);
-            _layoutCts = null;
-            _watcher?.Dispose();
-            _watcher = null;
-            StopAndDispose(_autosaveTimer);
-            StopAndDispose(_previewTimer);
-            StopAndDispose(_toastTimer);
-            StopAndDispose(_statsTimer);
-            StopAndDispose(_watchTimer);
-            _replaceDialog?.Dispose();
-            _replaceDialog = null;
-            _view.Renderer = null;
-            _renderer.Dispose();
-            _backgroundRenderer?.Dispose();
-            _backgroundRenderer = null;
-        }
-
-        base.Dispose(disposing);
-    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

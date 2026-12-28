@@ -100,41 +100,6 @@ public sealed class TableVisual : BlockLayout
         }
     }
 
-    private void DrawCell(PaintContext ctx, TableCellVisual cell, float x, float y, float width, float height, bool bold)
-    {
-        float contentWidth = width - Ctx.Px(CellPadX * 2f);
-        float textHeight = cell.Text.Lines.Sum(l => l.Height);
-        float offsetY = y + MathF.Max(Ctx.Px(CellPadY), (height - textHeight) / 2f);
-
-        CellAlign align = cell.EffectiveAlign;
-        float lineTop = offsetY;
-
-        // A single glyph wider than the column would otherwise paint over the neighbour
-        // cell and past the table border.
-        GraphicsState state = ctx.G.Save();
-        ctx.G.SetClip(new RectangleF(x, y, width, height), CombineMode.Intersect);
-        foreach (ShapedLine line in cell.Text.Lines)
-        {
-            float dx = align switch
-            {
-                CellAlign.Center => x + (width - MathF.Min(line.Width, contentWidth)) / 2f,
-                CellAlign.Right => x + width - Ctx.Px(CellPadX) - MathF.Min(line.Width, contentWidth),
-                _ => x + Ctx.Px(CellPadX),
-            };
-
-            foreach (Run run in line.Runs)
-            {
-                ctx.DrawRun(run, dx, lineTop);
-            }
-
-            lineTop += line.Height;
-        }
-
-        ctx.G.Restore(state);
-
-        _ = !bold || contentWidth >= 0;
-    }
-
     public override void CollectText(TextSelectionMap map)
     {
         float x = Left;
@@ -155,26 +120,6 @@ public sealed class TableVisual : BlockLayout
             }
 
             rowTop += RowHeights[r];
-        }
-    }
-
-    private void AddCellText(TextSelectionMap map, TableCellVisual cell, float x, float y, float width, float height)
-    {
-        float contentWidth = width - Ctx.Px(CellPadX * 2f);
-        float textHeight = cell.Text.Lines.Sum(l => l.Height);
-        float lineTop = y + MathF.Max(Ctx.Px(CellPadY), (height - textHeight) / 2f);
-
-        foreach (ShapedLine line in cell.Text.Lines)
-        {
-            float dx = cell.EffectiveAlign switch
-            {
-                CellAlign.Center => x + (width - MathF.Min(line.Width, contentWidth)) / 2f,
-                CellAlign.Right => x + width - Ctx.Px(CellPadX) - MathF.Min(line.Width, contentWidth),
-                _ => x + Ctx.Px(CellPadX),
-            };
-
-            map.AddRuns(line.Runs, dx, lineTop, line.Height, line.Width);
-            lineTop += line.Height;
         }
     }
 
@@ -211,6 +156,61 @@ public sealed class TableVisual : BlockLayout
             }
 
             y += RowHeights[r];
+        }
+    }
+
+    private void DrawCell(PaintContext ctx, TableCellVisual cell, float x, float y, float width, float height, bool bold)
+    {
+        float contentWidth = width - Ctx.Px(CellPadX * 2f);
+        float textHeight = cell.Text.Lines.Sum(l => l.Height);
+        float offsetY = y + MathF.Max(Ctx.Px(CellPadY), (height - textHeight) / 2f);
+
+        CellAlign align = cell.EffectiveAlign;
+        float lineTop = offsetY;
+
+        // A single glyph wider than the column would otherwise paint over the neighbour
+        // cell and past the table border.
+        GraphicsState state = ctx.G.Save();
+        ctx.G.SetClip(new RectangleF(x, y, width, height), CombineMode.Intersect);
+        foreach (ShapedLine line in cell.Text.Lines)
+        {
+            float dx = align switch
+            {
+                CellAlign.Center => x + ((width - MathF.Min(line.Width, contentWidth)) / 2f),
+                CellAlign.Right => x + width - Ctx.Px(CellPadX) - MathF.Min(line.Width, contentWidth),
+                _ => x + Ctx.Px(CellPadX),
+            };
+
+            foreach (Run run in line.Runs)
+            {
+                ctx.DrawRun(run, dx, lineTop);
+            }
+
+            lineTop += line.Height;
+        }
+
+        ctx.G.Restore(state);
+
+        _ = !bold || contentWidth >= 0;
+    }
+
+    private void AddCellText(TextSelectionMap map, TableCellVisual cell, float x, float y, float width, float height)
+    {
+        float contentWidth = width - Ctx.Px(CellPadX * 2f);
+        float textHeight = cell.Text.Lines.Sum(l => l.Height);
+        float lineTop = y + MathF.Max(Ctx.Px(CellPadY), (height - textHeight) / 2f);
+
+        foreach (ShapedLine line in cell.Text.Lines)
+        {
+            float dx = cell.EffectiveAlign switch
+            {
+                CellAlign.Center => x + ((width - MathF.Min(line.Width, contentWidth)) / 2f),
+                CellAlign.Right => x + width - Ctx.Px(CellPadX) - MathF.Min(line.Width, contentWidth),
+                _ => x + Ctx.Px(CellPadX),
+            };
+
+            map.AddRuns(line.Runs, dx, lineTop, line.Height, line.Width);
+            lineTop += line.Height;
         }
     }
 }

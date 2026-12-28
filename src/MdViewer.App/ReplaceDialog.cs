@@ -13,8 +13,8 @@ public sealed class ReplaceDialog : Form
     private readonly CheckBox _case;
     private readonly CheckBox _word;
     private readonly CheckBox _regex;
-    private SearchOptions _options;
     private readonly Label _status;
+    private SearchOptions _options;
 
     public ReplaceDialog(Theme theme, string initialFind, string initialReplace, SearchOptions options, bool canReplace)
     {

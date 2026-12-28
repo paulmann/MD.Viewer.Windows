@@ -30,8 +30,6 @@ public sealed class AutosaveStore
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
-
     public bool Save(string path, string text)
     {
         if (string.IsNullOrWhiteSpace(path) || text is null || text.Length > MaxTextChars)
@@ -60,7 +58,11 @@ public sealed class AutosaveStore
                 string[] all = [.. System.IO.Directory.GetFiles(Directory, key + ".*.snap").OrderBy(f => f, StringComparer.Ordinal)];
                 for (int i = 0; i < all.Length - MaxSnapshots; i++)
                 {
-                    try { File.Delete(all[i]); } catch { /* best effort */ }
+                    try
+                    {
+                        File.Delete(all[i]);
+                    }
+                    catch { /* best effort */ }
                 }
 
                 return true;
@@ -71,6 +73,8 @@ public sealed class AutosaveStore
             }
         }
     }
+
+    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
 
     public bool TryLoad(string path, out string text)
     {
@@ -119,7 +123,11 @@ public sealed class AutosaveStore
             {
                 string key = KeyFor(path);
                 string draft = Path.Combine(Directory, key + ".json");
-                if (File.Exists(draft)) File.Delete(draft);
+                if (File.Exists(draft))
+                {
+                    File.Delete(draft);
+                }
+
                 foreach (string snapshot in System.IO.Directory.GetFiles(Directory, key + ".*.snap"))
                 {
                     File.Delete(snapshot);
@@ -149,10 +157,12 @@ public sealed class AutosaveStore
                     return [];
                 }
 
-                return [.. System.IO.Directory.GetFiles(Directory, key + ".*.snap")
+                return [
+                    .. System.IO.Directory.GetFiles(Directory, key + ".*.snap")
                     .OrderByDescending(f => f, StringComparer.Ordinal)
                     .Select(Path.GetFileName)
-                    .Where(n => n is not null)!];
+                    .Where(n => n is not null)!,
+                ];
             }
             catch
             {

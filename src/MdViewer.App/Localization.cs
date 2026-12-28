@@ -52,12 +52,36 @@ public static partial class L
             return "auto";
         }
 
-        if (value.StartsWith("ru", StringComparison.Ordinal)) return "ru";
-        if (value.StartsWith("de", StringComparison.Ordinal)) return "de";
-        if (value.StartsWith("es", StringComparison.Ordinal)) return "es";
-        if (value.StartsWith("zh", StringComparison.Ordinal)) return "zh";
-        if (value.StartsWith("hi", StringComparison.Ordinal)) return "hi";
-        if (value.StartsWith("en", StringComparison.Ordinal)) return "en";
+        if (value.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return "ru";
+        }
+
+        if (value.StartsWith("de", StringComparison.Ordinal))
+        {
+            return "de";
+        }
+
+        if (value.StartsWith("es", StringComparison.Ordinal))
+        {
+            return "es";
+        }
+
+        if (value.StartsWith("zh", StringComparison.Ordinal))
+        {
+            return "zh";
+        }
+
+        if (value.StartsWith("hi", StringComparison.Ordinal))
+        {
+            return "hi";
+        }
+
+        if (value.StartsWith("en", StringComparison.Ordinal))
+        {
+            return "en";
+        }
+
         return "auto";
     }
 
@@ -87,7 +111,7 @@ public static partial class L
     {
         string code = NormalizeLanguage(current);
         int index = Array.IndexOf(LanguageCodes, code);
-        int step = ((index + delta) % LanguageCodes.Length + LanguageCodes.Length) % LanguageCodes.Length;
+        int step = (((index + delta) % LanguageCodes.Length) + LanguageCodes.Length) % LanguageCodes.Length;
         return LanguageCodes[step];
     }
 
@@ -847,5 +871,3 @@ public static partial class L
         _ => En(key),
     };
 }
-
-

@@ -26,6 +26,112 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
     public Block[] Parse(string[] lines, int start, int end) => Parse(lines, start, end, 0, 0);
 
+    internal static bool TrySetextUnderline(string line, out int level)
+    {
+        level = 0;
+        int indent = LeadingSpaces(line);
+        if (indent > 3)
+        {
+            return false;
+        }
+
+        string trimmed = line[indent..].TrimEnd();
+        if (trimmed.Length == 0)
+        {
+            return false;
+        }
+
+        char marker = trimmed[0];
+        if (marker is not ('=' or '-'))
+        {
+            return false;
+        }
+
+        foreach (char ch in trimmed)
+        {
+            if (ch != marker)
+            {
+                return false;
+            }
+        }
+
+        level = marker == '=' ? 1 : 2;
+        return true;
+    }
+
+    // ----------------------------------------------------------- html/misc
+    internal static bool IsHtmlBlockStart(string line, out bool comment)
+    {
+        comment = false;
+        string trimmed = line.TrimStart();
+        if (LeadingSpaces(line) > 3 || !trimmed.StartsWith('<'))
+        {
+            return false;
+        }
+
+        comment = trimmed.StartsWith("<!--", StringComparison.Ordinal);
+        if (comment)
+        {
+            return true;
+        }
+
+        int k = 1;
+        if (k < trimmed.Length && trimmed[k] == '/')
+        {
+            k++;
+        }
+
+        int nameStart = k;
+        while (k < trimmed.Length && char.IsAsciiLetterOrDigit(trimmed[k]))
+        {
+            k++;
+        }
+
+        string name = trimmed[nameStart..k].ToLowerInvariant();
+        bool tag = name.Length > 0 && Array.IndexOf(HtmlBlockTags, name) >= 0;
+        if (!tag && name.Length > 0 && k < trimmed.Length && trimmed[k] is ' ' or '>' or '/')
+        {
+            // single-line inline html is treated as text content
+            tag = name is "br" or "hr" or "img";
+        }
+
+        return tag;
+    }
+
+    internal static bool TryThematicBreak(string line)
+    {
+        string trimmed = line.Trim();
+        if (trimmed.Length < 3)
+        {
+            return false;
+        }
+
+        char c = trimmed[0];
+        if (c is not ('-' or '*' or '_'))
+        {
+            return false;
+        }
+
+        int count = 0;
+        foreach (char ch in trimmed)
+        {
+            if (ch == c)
+            {
+                count++;
+                continue;
+            }
+
+            if (ch == ' ' || ch == '\t')
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return count >= 3;
+    }
+
     private Block[] Parse(string[] lines, int start, int end, int depth, int lineOffset)
     {
         var blocks = new List<Block>();
@@ -138,7 +244,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     }
 
     // ------------------------------------------------------------- headings
-
     private bool TryAtxHeading(string line, int lineNumber, out HeadingBlock? heading)
     {
         heading = null;
@@ -225,37 +330,112 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return false;
     }
 
-    internal static bool TrySetextUnderline(string line, out int level)
+    private static bool TryReadMarker(string line, out bool ordered, out int number, out int markerWidth, out int contentOffset)
     {
-        level = 0;
-        int indent = LeadingSpaces(line);
-        if (indent > 3)
+        ordered = false;
+        number = 1;
+        markerWidth = 0;
+        contentOffset = 0;
+
+        int i = LeadingSpaces(line);
+        if (i > 3 || i >= line.Length)
         {
             return false;
         }
 
-        string trimmed = line[indent..].TrimEnd();
+        char c = line[i];
+        if (c is '-' or '*' or '+')
+        {
+            markerWidth = i + 1;
+            if (markerWidth < line.Length && line[markerWidth] != ' ')
+            {
+                return false;
+            }
+
+            contentOffset = markerWidth;
+            while (contentOffset < line.Length && line[contentOffset] == ' ')
+            {
+                contentOffset++;
+            }
+
+            if (contentOffset - markerWidth > 4)
+            {
+                contentOffset = markerWidth + 1;
+            }
+
+            return true;
+        }
+
+        if (!char.IsAsciiDigit(c))
+        {
+            return false;
+        }
+
+        int digits = 0;
+        while (i + digits < line.Length && char.IsAsciiDigit(line[i + digits]))
+        {
+            digits++;
+        }
+
+        if (digits is 0 or > 9 || i + digits >= line.Length)
+        {
+            return false;
+        }
+
+        char separator = line[i + digits];
+        if (separator is not ('.' or ')'))
+        {
+            return false;
+        }
+
+        markerWidth = i + digits + 1;
+        if (markerWidth < line.Length && line[markerWidth] != ' ')
+        {
+            return false;
+        }
+
+        number = int.TryParse(line.AsSpan(i, digits), out int parsed) ? parsed : 1;
+        contentOffset = markerWidth;
+        while (contentOffset < line.Length && line[contentOffset] == ' ')
+        {
+            contentOffset++;
+        }
+
+        if (contentOffset - markerWidth > 4)
+        {
+            contentOffset = markerWidth + 1;
+        }
+
+        ordered = true;
+        return true;
+    }
+
+    private static bool IsDelimiterRow(string line)
+    {
+        string trimmed = line.Trim();
         if (trimmed.Length == 0)
         {
             return false;
         }
 
-        char marker = trimmed[0];
-        if (marker is not ('=' or '-'))
+        bool sawDash = false;
+        foreach (char c in trimmed)
         {
+            if (c == '-')
+            {
+                sawDash = true;
+                continue;
+            }
+
+            if (c is '|' or ':' or ' ' or '\t')
+            {
+                continue;
+            }
+
             return false;
         }
 
-        foreach (char ch in trimmed)
-        {
-            if (ch != marker)
-            {
-                return false;
-            }
-        }
-
-        level = marker == '=' ? 1 : 2;
-        return true;
+        return (sawDash && trimmed.Contains('|')) || (sawDash && !trimmed.Contains(' '));
     }
 
     private HeadingBlock BuildHeading(int level, string text, int lineNumber)
@@ -302,7 +482,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     }
 
     // ----------------------------------------------------------------- code
-
     private bool TryFencedCode(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
@@ -530,7 +709,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     }
 
     // --------------------------------------------------------------- quotes
-
     private bool TryBlockQuote(string[] lines, ref int i, int end, int depth, int lineOffset, out Block? block)
     {
         block = null;
@@ -638,7 +816,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
     }
 
     // ---------------------------------------------------------------- lists
-
     private bool TryList(string[] lines, ref int i, int end, int depth, int lineOffset, out Block? block)
     {
         block = null;
@@ -787,88 +964,7 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private static bool TryReadMarker(string line, out bool ordered, out int number, out int markerWidth, out int contentOffset)
-    {
-        ordered = false;
-        number = 1;
-        markerWidth = 0;
-        contentOffset = 0;
-
-        int i = LeadingSpaces(line);
-        if (i > 3 || i >= line.Length)
-        {
-            return false;
-        }
-
-        char c = line[i];
-        if (c is '-' or '*' or '+')
-        {
-            markerWidth = i + 1;
-            if (markerWidth < line.Length && line[markerWidth] != ' ')
-            {
-                return false;
-            }
-
-            contentOffset = markerWidth;
-            while (contentOffset < line.Length && line[contentOffset] == ' ')
-            {
-                contentOffset++;
-            }
-
-            if (contentOffset - markerWidth > 4)
-            {
-                contentOffset = markerWidth + 1;
-            }
-
-            return true;
-        }
-
-        if (!char.IsAsciiDigit(c))
-        {
-            return false;
-        }
-
-        int digits = 0;
-        while (i + digits < line.Length && char.IsAsciiDigit(line[i + digits]))
-        {
-            digits++;
-        }
-
-        if (digits is 0 or > 9 || i + digits >= line.Length)
-        {
-            return false;
-        }
-
-        char separator = line[i + digits];
-        if (separator is not ('.' or ')'))
-        {
-            return false;
-        }
-
-        markerWidth = i + digits + 1;
-        if (markerWidth < line.Length && line[markerWidth] != ' ')
-        {
-            return false;
-        }
-
-        number = int.TryParse(line.AsSpan(i, digits), out int parsed) ? parsed : 1;
-        contentOffset = markerWidth;
-        while (contentOffset < line.Length && line[contentOffset] == ' ')
-        {
-            contentOffset++;
-        }
-
-        if (contentOffset - markerWidth > 4)
-        {
-            contentOffset = markerWidth + 1;
-        }
-
-        ordered = true;
-        return true;
-    }
-
     // --------------------------------------------------------------- tables
-
     private bool TryTable(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
@@ -951,34 +1047,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private static bool IsDelimiterRow(string line)
-    {
-        string trimmed = line.Trim();
-        if (trimmed.Length == 0)
-        {
-            return false;
-        }
-
-        bool sawDash = false;
-        foreach (char c in trimmed)
-        {
-            if (c == '-')
-            {
-                sawDash = true;
-                continue;
-            }
-
-            if (c is '|' or ':' or ' ' or '\t')
-            {
-                continue;
-            }
-
-            return false;
-        }
-
-        return sawDash && trimmed.Contains('|') || sawDash && !trimmed.Contains(' ');
-    }
-
     private static string[] SplitRow(string line)
     {
         string trimmed = line.Trim();
@@ -1016,46 +1084,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
 
         cells.Add(sb.ToString().Trim());
         return [.. cells];
-    }
-
-    // ----------------------------------------------------------- html/misc
-
-    internal static bool IsHtmlBlockStart(string line, out bool comment)
-    {
-        comment = false;
-        string trimmed = line.TrimStart();
-        if (LeadingSpaces(line) > 3 || !trimmed.StartsWith('<'))
-        {
-            return false;
-        }
-
-        comment = trimmed.StartsWith("<!--", StringComparison.Ordinal);
-        if (comment)
-        {
-            return true;
-        }
-
-        int k = 1;
-        if (k < trimmed.Length && trimmed[k] == '/')
-        {
-            k++;
-        }
-
-        int nameStart = k;
-        while (k < trimmed.Length && char.IsAsciiLetterOrDigit(trimmed[k]))
-        {
-            k++;
-        }
-
-        string name = trimmed[nameStart..k].ToLowerInvariant();
-        bool tag = name.Length > 0 && Array.IndexOf(HtmlBlockTags, name) >= 0;
-        if (!tag && name.Length > 0 && k < trimmed.Length && trimmed[k] is ' ' or '>' or '/')
-        {
-            // single-line inline html is treated as text content
-            tag = name is "br" or "hr" or "img";
-        }
-
-        return tag;
     }
 
     private bool TryHtmlBlock(string[] lines, ref int i, int end, out Block? block)
@@ -1229,42 +1257,10 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    internal static bool TryThematicBreak(string line)
-    {
-        string trimmed = line.Trim();
-        if (trimmed.Length < 3)
-        {
-            return false;
-        }
-
-        char c = trimmed[0];
-        if (c is not ('-' or '*' or '_'))
-        {
-            return false;
-        }
-
-        int count = 0;
-        foreach (char ch in trimmed)
-        {
-            if (ch == c)
-            {
-                count++;
-                continue;
-            }
-
-            if (ch == ' ' || ch == '\t')
-            {
-                continue;
-            }
-
-            return false;
-        }
-
-        return count >= 3;
-    }
+    // -------------------------------------------------------------- helpers
+    private static bool IsBlank(string line) => line.Length == 0 || line.All(c => c == ' ' || c == '\t');
 
     // ------------------------------------------------------------ paragraph
-
     private bool TryParagraph(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
         block = null;
@@ -1386,14 +1382,11 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         {
             items.Add(new DefinitionItem(single, [.. definitions]));
         }
+
         block = new DefinitionListBlock { Items = [.. items] };
         nextLine = j;
         return true;
     }
-
-    // -------------------------------------------------------------- helpers
-
-    private static bool IsBlank(string line) => line.Length == 0 || line.All(c => c == ' ' || c == '\t');
 
     private static int LeadingSpaces(string line)
     {
@@ -1454,5 +1447,3 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return false;
     }
 }
-
-

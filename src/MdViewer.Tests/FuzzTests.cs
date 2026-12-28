@@ -15,7 +15,7 @@ public static class FuzzTests
 
     private static readonly string[] Fragments =
     [
-        "# Heading", "## Sub", "### Deep", "", "Paragraph with **bold**, *italic*, `code`, ~~strike~~ and $x^2$.",
+        "# Heading", "## Sub", "### Deep", string.Empty, "Paragraph with **bold**, *italic*, `code`, ~~strike~~ and $x^2$.",
         "- item", "1. numbered", "> quote", "```", "```csharp", "    indented", "| A | B |", "|---|---|", "| 1 | 2 |",
         "[link](https://example.com/a)", "![img](pic.png)", "<div>html</div>", "<script>alert(1)</script>",
         "$$\\frac{a}{b}$$", "```mermaid\ngraph TD\n A-->B\n```", "---", "[^1]: footnote", "text [^1]",

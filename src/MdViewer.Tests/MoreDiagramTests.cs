@@ -9,25 +9,6 @@ namespace MdViewer.Tests;
 /// <summary>W01: the nine Mermaid families that used to be rejected as unsupported.</summary>
 public static class MoreDiagramTests
 {
-    private static void Parses<T>(string source, Action<T> check) where T : MermaidDiagram
-    {
-        bool ok = MermaidDiagrams.TryParse(source, out MermaidDiagram? diagram, out string? error);
-        Harness.True(ok, "parsed: " + error);
-        Harness.True(diagram is T, $"expected {typeof(T).Name}, got {diagram?.GetType().Name}");
-        check((T)diagram!);
-    }
-
-    private static void Layouts<T>(string source) where T : MermaidDiagram
-    {
-        var document = new MarkdownParser().Parse("```mermaid\n" + source + "\n```");
-        using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
-        renderer.SetDocument(document);
-        DocumentLayout layout = renderer.EnsureLayout(700f)!;
-        Harness.True(layout.Blocks[0] is MoreDiagramVisual, $"visual for {typeof(T).Name}: {layout.Blocks[0].GetType().Name}");
-        Harness.True(layout.Blocks[0].Height > 40f, $"height {layout.Blocks[0].Height}");
-        Harness.True(MermaidDiagrams.TryParse(source, out MermaidDiagram? parsed, out _) && parsed is T, "parsed type");
-    }
-
     public static void Run()
     {
         Harness.Suite("mermaid: more types");
@@ -43,7 +24,7 @@ public static class MoreDiagramTests
         Harness.Test("radar parses axes and curves", () =>
             Parses<RadarDiagram>("radar-beta\ntitle Skills\naxis a[\"Code\"]\naxis b[\"Tests\"]\naxis c[\"Docs\"]\ncurve now[\"Now\"]{80, 60, 70}\n", d =>
             {
-                Harness.Equal("Skills", d.Title ?? "", "title");
+                Harness.Equal("Skills", d.Title ?? string.Empty, "title");
                 Harness.Equal(3, d.Axes.Count, "axes");
                 Harness.Equal(1, d.Series.Count, "series");
                 Harness.Equal(3, d.Series[0].Values.Count, "values");
@@ -100,7 +81,7 @@ public static class MoreDiagramTests
         Harness.Test("zenuml parses participants and messages", () =>
             Parses<ZenUmlDiagram>("zenuml\ntitle Login\n@Alice\nAlice -> Bob: hello\nBob -> Alice: hi\n", d =>
             {
-                Harness.Equal("Login", d.Title ?? "", "title");
+                Harness.Equal("Login", d.Title ?? string.Empty, "title");
                 Harness.True(d.Participants.Contains("Alice"), "participant");
                 Harness.Equal(2, d.Steps.Count, "steps");
                 Harness.Equal("hello", d.Steps[0].Text, "text");
@@ -122,7 +103,29 @@ public static class MoreDiagramTests
         Harness.Test("unknown diagrams still fall back with a reason", () =>
         {
             Harness.False(MermaidDiagrams.TryParse("mysteryDiagram\n  x", out _, out string? error), "rejected");
-            Harness.Contains(error ?? "", "unknown diagram type", "reason");
+            Harness.Contains(error ?? string.Empty, "unknown diagram type", "reason");
         });
+    }
+
+
+    private static void Parses<T>(string source, Action<T> check)
+        where T : MermaidDiagram
+    {
+        bool ok = MermaidDiagrams.TryParse(source, out MermaidDiagram? diagram, out string? error);
+        Harness.True(ok, "parsed: " + error);
+        Harness.True(diagram is T, $"expected {typeof(T).Name}, got {diagram?.GetType().Name}");
+        check((T)diagram!);
+    }
+
+    private static void Layouts<T>(string source)
+        where T : MermaidDiagram
+    {
+        var document = new MarkdownParser().Parse("```mermaid\n" + source + "\n```");
+        using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
+        renderer.SetDocument(document);
+        DocumentLayout layout = renderer.EnsureLayout(700f)!;
+        Harness.True(layout.Blocks[0] is MoreDiagramVisual, $"visual for {typeof(T).Name}: {layout.Blocks[0].GetType().Name}");
+        Harness.True(layout.Blocks[0].Height > 40f, $"height {layout.Blocks[0].Height}");
+        Harness.True(MermaidDiagrams.TryParse(source, out MermaidDiagram? parsed, out _) && parsed is T, "parsed type");
     }
 }

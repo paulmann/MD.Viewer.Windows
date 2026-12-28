@@ -15,6 +15,8 @@ public sealed class KeyBindingsDialog : Form
     private readonly Button _ok;
     private readonly Button _cancel;
 
+    private int _selected;
+
     public KeyBindingsDialog(KeyMap map, Theme theme)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -41,7 +43,13 @@ public sealed class KeyBindingsDialog : Form
         _ok = new Button { Text = L.T("keys.ok"), Location = new Point(310, 336), Width = 92 };
         _cancel = new Button { Text = L.T("keys.cancel"), Location = new Point(410, 336), Width = 92 };
 
-        _list.SelectedIndexChanged += (_, _) => { if (_list.SelectedIndex >= 0) _selected = _list.SelectedIndex; };
+        _list.SelectedIndexChanged += (_, _) =>
+        {
+            if (_list.SelectedIndex >= 0)
+            {
+                _selected = _list.SelectedIndex;
+            }
+        };
         _reset.Click += (_, _) => ResetAll();
         _ok.Click += (_, _) => Confirm();
         _cancel.Click += (_, _) => CancelDialog();
@@ -52,8 +60,6 @@ public sealed class KeyBindingsDialog : Form
         RefreshList();
         _list.SelectedIndex = 0;
     }
-
-    private int _selected;
 
     public KeyMap Original { get; }
 
@@ -112,13 +118,6 @@ public sealed class KeyBindingsDialog : Form
         Close();
     }
 
-    private void CancelDialog()
-    {
-        ResultMap = null;
-        DialogResult = DialogResult.Cancel;
-        Close();
-    }
-
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Escape)
@@ -144,6 +143,13 @@ public sealed class KeyBindingsDialog : Form
         }
 
         base.OnKeyDown(e);
+    }
+
+    private void CancelDialog()
+    {
+        ResultMap = null;
+        DialogResult = DialogResult.Cancel;
+        Close();
     }
 
     private void RefreshList()

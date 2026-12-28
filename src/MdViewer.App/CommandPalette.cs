@@ -173,6 +173,17 @@ public sealed class CommandPaletteForm : Form
         _input.SelectAll();
     }
 
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape)
+        {
+            Close();
+            return true;
+        }
+
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     private void RefreshList()
     {
         _filtered = _model.Filter(_input.Text);
@@ -253,8 +264,8 @@ public sealed class CommandPaletteForm : Form
 
         PaletteItem item = _filtered[e.Index];
         float padding = 12f * _theme.Scale;
-        var titleRect = new RectangleF(e.Bounds.X + padding, e.Bounds.Y + 5f * _theme.Scale, e.Bounds.Width - padding * 2, e.Bounds.Height / 2f);
-        var detailRect = new RectangleF(titleRect.X, e.Bounds.Y + e.Bounds.Height / 2f, titleRect.Width, e.Bounds.Height / 2f);
+        var titleRect = new RectangleF(e.Bounds.X + padding, e.Bounds.Y + (5f * _theme.Scale), e.Bounds.Width - (padding * 2), e.Bounds.Height / 2f);
+        var detailRect = new RectangleF(titleRect.X, e.Bounds.Y + (e.Bounds.Height / 2f), titleRect.Width, e.Bounds.Height / 2f);
         using var titleBrush = new SolidBrush(_theme.Colors.Text);
         using var detailBrush = new SolidBrush(_theme.Colors.TextFaint);
         using var format = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
@@ -265,17 +276,6 @@ public sealed class CommandPaletteForm : Form
         }
 
         e.DrawFocusRectangle();
-    }
-
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-    {
-        if (keyData == Keys.Escape)
-        {
-            Close();
-            return true;
-        }
-
-        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     protected override void Dispose(bool disposing)

@@ -9,16 +9,6 @@ namespace MdViewer.Tests;
 
 public static class RenderTests
 {
-    private static MarkdownDocument Doc(string markdown) => new MarkdownParser().Parse(markdown);
-
-    private static (MarkdownRenderer Renderer, DocumentLayout Layout) LayoutDocument(string markdown, float width = 900f, Theme? theme = null)
-    {
-        var renderer = new MarkdownRenderer(theme ?? ThemeCatalog.Light, 1f);
-        renderer.SetDocument(Doc(markdown));
-        DocumentLayout layout = renderer.EnsureLayout(width)!;
-        return (renderer, layout);
-    }
-
     public static void Run()
     {
         Harness.Suite("layout");
@@ -147,7 +137,7 @@ public static class RenderTests
             {
                 BlockLayout second = layout.Anchors[renderer.Document!.Outline[1].Id];
                 string? anchor = layout.AnchorAt(second.Top + 4);
-                Harness.Equal(renderer.Document.Outline[1].Id, anchor ?? "", "nearest anchor");
+                Harness.Equal(renderer.Document.Outline[1].Id, anchor ?? string.Empty, "nearest anchor");
             }
         });
 
@@ -182,7 +172,7 @@ public static class RenderTests
 
         Harness.Test("empty document still lays out", () =>
         {
-            var (renderer, layout) = LayoutDocument("");
+            var (renderer, layout) = LayoutDocument(string.Empty);
             using (renderer)
             {
                 Harness.Equal(0, layout.Blocks.Count, "blocks");
@@ -200,5 +190,15 @@ public static class RenderTests
             }
         });
     }
-}
 
+
+    private static MarkdownDocument Doc(string markdown) => new MarkdownParser().Parse(markdown);
+
+    private static (MarkdownRenderer Renderer, DocumentLayout Layout) LayoutDocument(string markdown, float width = 900f, Theme? theme = null)
+    {
+        var renderer = new MarkdownRenderer(theme ?? ThemeCatalog.Light, 1f);
+        renderer.SetDocument(Doc(markdown));
+        DocumentLayout layout = renderer.EnsureLayout(width)!;
+        return (renderer, layout);
+    }
+}

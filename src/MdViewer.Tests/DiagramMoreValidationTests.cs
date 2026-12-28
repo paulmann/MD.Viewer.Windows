@@ -9,21 +9,6 @@ namespace MdViewer.Tests;
 /// <summary>W01: checks from branch B for the nine new Mermaid families, adapted to the A models.</summary>
 internal static class DiagramMoreValidationTests
 {
-    private static DocumentLayout Layout(string mermaid)
-    {
-        MarkdownDocument document = new MarkdownParser().Parse("```mermaid\n" + mermaid + "\n```");
-        using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
-        renderer.SetDocument(document);
-        return renderer.EnsureLayout(700f)!;
-    }
-
-    private static void HasVisual(string source, string what)
-    {
-        DocumentLayout layout = Layout(source);
-        Harness.True(layout.Blocks[0] is MoreDiagramVisual, what + " visual");
-        Harness.True(layout.Blocks[0].Height > 40f, what + $" height {layout.Blocks[0].Height}");
-    }
-
     public static void Run()
     {
         Harness.Suite("diagrams: new mermaid types (B checks)");
@@ -33,7 +18,7 @@ internal static class DiagramMoreValidationTests
             const string source = "sankey-beta\ntitle Energy\nCoal,Electricity,40\nGas,Heating,25\nElectricity,Losses,5";
             Harness.True(MermaidDiagrams.TryParse(source, out MermaidDiagram? model, out string? error), $"parsed ({error})");
             var sankey = (SankeyDiagram)model!;
-            Harness.Equal("Energy", sankey.Title ?? "", "title");
+            Harness.Equal("Energy", sankey.Title ?? string.Empty, "title");
             Harness.Equal(3, sankey.Links.Count, "links");
             HasVisual(source, "sankey");
         });
@@ -41,7 +26,7 @@ internal static class DiagramMoreValidationTests
         Harness.Test("sankey-beta rejects empty and malformed input", () =>
         {
             Harness.False(MermaidDiagrams.TryParse("sankey-beta\n", out _, out string? error), "no links rejected");
-            Harness.Contains(error ?? "", "no links", "reason");
+            Harness.Contains(error ?? string.Empty, "no links", "reason");
             Harness.False(MermaidDiagrams.TryParse("sankey-beta\nA,B,not-a-number", out _, out _), "bad value rejected");
         });
 
@@ -59,7 +44,7 @@ internal static class DiagramMoreValidationTests
         Harness.Test("radar-beta needs three axes", () =>
         {
             Harness.False(MermaidDiagrams.TryParse("radar-beta\naxis a, b\ncurve one{1, 2}", out _, out string? error), "two axes rejected");
-            Harness.Contains(error ?? "", "3 axes", "reason");
+            Harness.Contains(error ?? string.Empty, "3 axes", "reason");
         });
 
         Harness.Test("treemap parses positive values and lays out", () =>
@@ -122,7 +107,7 @@ internal static class DiagramMoreValidationTests
             var architecture = (ArchitectureDiagram)model!;
             Harness.Equal(1, architecture.Groups.Count, "groups");
             Harness.Equal(2, architecture.Services.Count, "services");
-            Harness.Equal("api", architecture.Services[0].Group ?? "", "group membership");
+            Harness.Equal("api", architecture.Services[0].Group ?? string.Empty, "group membership");
             Harness.Equal(1, architecture.Edges.Count, "links");
             HasVisual(source, "architecture");
         });
@@ -152,7 +137,7 @@ internal static class DiagramMoreValidationTests
         {
             DocumentLayout layout = Layout("unknownchart-beta\n  a: 1");
             Harness.True(layout.Blocks[0] is MermaidVisual, "fallback visual");
-            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? "", "unknown diagram type", "reason shown");
+            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? string.Empty, "unknown diagram type", "reason shown");
         });
 
         Harness.Test("new parsers reject foreign headers", () =>
@@ -166,8 +151,24 @@ internal static class DiagramMoreValidationTests
             foreach ((string keyword, string header) in pairs)
             {
                 Harness.False(MermaidMore.TryParse(keyword, "pie\n\"a\": 1", out _, out string? error), $"{header} rejects foreign header");
-                Harness.True((error ?? "").Length > 0, $"{header} reason");
+                Harness.True((error ?? string.Empty).Length > 0, $"{header} reason");
             }
         });
+    }
+
+
+    private static DocumentLayout Layout(string mermaid)
+    {
+        MarkdownDocument document = new MarkdownParser().Parse("```mermaid\n" + mermaid + "\n```");
+        using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
+        renderer.SetDocument(document);
+        return renderer.EnsureLayout(700f)!;
+    }
+
+    private static void HasVisual(string source, string what)
+    {
+        DocumentLayout layout = Layout(source);
+        Harness.True(layout.Blocks[0] is MoreDiagramVisual, what + " visual");
+        Harness.True(layout.Blocks[0].Height > 40f, what + $" height {layout.Blocks[0].Height}");
     }
 }

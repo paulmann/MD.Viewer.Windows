@@ -73,6 +73,8 @@ public sealed class MarkdownTableModel
         return true;
     }
 
+    public static bool IsTableLine(string line) => line.TrimStart().StartsWith('|');
+
     public string ToMarkdown()
     {
         var sb = new StringBuilder();
@@ -92,18 +94,6 @@ public sealed class MarkdownTableModel
         return sb.ToString().TrimEnd('\r', '\n');
     }
 
-    private void AppendRow(StringBuilder sb, IReadOnlyList<string> cells)
-    {
-        sb.Append('|');
-        for (int c = 0; c < ColumnCount; c++)
-        {
-            string cell = c < cells.Count ? cells[c] : string.Empty;
-            sb.Append(' ').Append(EscapeCell(cell)).Append(" |");
-        }
-
-        sb.AppendLine();
-    }
-
     public List<string> AddRow()
     {
         var row = new List<string>(ColumnCount);
@@ -114,6 +104,18 @@ public sealed class MarkdownTableModel
 
         Rows.Add(row);
         return row;
+    }
+
+    private void AppendRow(StringBuilder sb, IReadOnlyList<string> cells)
+    {
+        sb.Append('|');
+        for (int c = 0; c < ColumnCount; c++)
+        {
+            string cell = c < cells.Count ? cells[c] : string.Empty;
+            sb.Append(' ').Append(EscapeCell(cell)).Append(" |");
+        }
+
+        sb.AppendLine();
     }
 
     public void AddColumn(string header = "Column")
@@ -156,8 +158,6 @@ public sealed class MarkdownTableModel
 
         return true;
     }
-
-    public static bool IsTableLine(string line) => line.TrimStart().StartsWith('|');
 
     private static bool IsDelimiterRow(IReadOnlyList<string> cells)
     {

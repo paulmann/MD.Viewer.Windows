@@ -34,8 +34,6 @@ public static class PdfExporter
     // 2x supersampling keeps text crisp when zoomed in a PDF viewer.
     private const float RenderScale = 2f;
 
-    private sealed record OutlineEntry(string Title, int PageIndex, float Y);
-
     public static byte[] ToPdf(MarkdownDocument document, bool allowRemoteImages = false) =>
         ToPdf(document, allowRemoteImages, PdfPaperOptions.A4);
 
@@ -55,7 +53,7 @@ public static class PdfExporter
         {
             renderer.Images.AllowRemoteImages = allowRemoteImages;
             renderer.SetDocument(document);
-            float contentWidth = pageWidthPx - 2f * marginPx;
+            float contentWidth = pageWidthPx - (2f * marginPx);
             DocumentLayout? layout = renderer.EnsureLayout(contentWidth);
             if (layout is null)
             {
@@ -63,7 +61,7 @@ public static class PdfExporter
             }
             else
             {
-                float pageContentHeight = pageHeightPx - 2f * marginPx;
+                float pageContentHeight = pageHeightPx - (2f * marginPx);
                 List<PageSpan> spans = PagePaginator.Paginate(layout, pageContentHeight);
                 float pxToPt = paper.HeightPt / pageHeightPx;
 
@@ -73,7 +71,7 @@ public static class PdfExporter
                     {
                         int pageIndex = PageIndexAt(spans, heading.Top);
                         float yFromPageTopPx = heading.Top - spans[pageIndex].Start + marginPx;
-                        float yPt = Math.Clamp(paper.HeightPt - yFromPageTopPx * pxToPt, 0f, paper.HeightPt);
+                        float yPt = Math.Clamp(paper.HeightPt - (yFromPageTopPx * pxToPt), 0f, paper.HeightPt);
                         outline.Add(new OutlineEntry(source.Text, pageIndex, yPt));
                     }
                 }
@@ -112,7 +110,7 @@ public static class PdfExporter
 
             GraphicsState state = g.Save();
             g.TranslateTransform(marginPx, marginPx);
-            g.SetClip(new RectangleF(0f, 0f, widthPx - 2f * marginPx, heightPx - 2f * marginPx), CombineMode.Intersect);
+            g.SetClip(new RectangleF(0f, 0f, widthPx - (2f * marginPx), heightPx - (2f * marginPx)), CombineMode.Intersect);
             g.TranslateTransform(0f, -scrollY);
             renderer.PaintContent(g, 0f);
             g.Restore(state);
@@ -121,12 +119,12 @@ public static class PdfExporter
             using var brush = new SolidBrush(ThemeCatalog.Light.Colors.TextFaint);
             string footer = pageNumber.ToString(CultureInfo.InvariantCulture) + " / " + pageCount.ToString(CultureInfo.InvariantCulture);
             float footerWidth = renderer.Fonts.Measure(footer, footerFont);
-            g.DrawString(footer, footerFont, brush, (widthPx - footerWidth) / 2f, heightPx - marginPx + 28f * RenderScale);
+            g.DrawString(footer, footerFont, brush, (widthPx - footerWidth) / 2f, heightPx - marginPx + (28f * RenderScale));
 
             if (title.Length > 0)
             {
                 string header = title.Length > 90 ? title[..87] + "…" : title;
-                g.DrawString(header, footerFont, brush, marginPx, marginPx - 30f * RenderScale);
+                g.DrawString(header, footerFont, brush, marginPx, marginPx - (30f * RenderScale));
             }
         }
 
@@ -157,7 +155,7 @@ public static class PdfExporter
         output.Write([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]);
 
         int pageCount = pageJpegs.Count;
-        int outlineRoot = 3 + pageCount * 3;
+        int outlineRoot = 3 + (pageCount * 3);
         int outlineFirst = outlineRoot + 1;
         bool hasOutline = outline.Count > 0;
         string widthPt = paper.WidthPt.ToString("0.##", CultureInfo.InvariantCulture);
@@ -177,7 +175,7 @@ public static class PdfExporter
                 kids.Append(' ');
             }
 
-            kids.Append(3 + i * 3).Append(" 0 R");
+            kids.Append(3 + (i * 3)).Append(" 0 R");
         }
 
         BeginObject(2);
@@ -187,7 +185,7 @@ public static class PdfExporter
         for (int i = 0; i < pageCount; i++)
         {
             byte[] jpeg = pageJpegs[i];
-            int pageObj = 3 + i * 3;
+            int pageObj = 3 + (i * 3);
             int imageObj = pageObj + 1;
             int contentObj = pageObj + 2;
             string content = $"q {widthPt} 0 0 {heightPt} 0 0 cm /Im0 Do Q";
@@ -217,7 +215,7 @@ public static class PdfExporter
             {
                 OutlineEntry entry = outline[i];
                 int number = outlineFirst + i;
-                int pageObj = 3 + entry.PageIndex * 3;
+                int pageObj = 3 + (entry.PageIndex * 3);
                 var item = new StringBuilder();
                 item.Append("<< /Title ").Append(PdfString(entry.Title))
                     .Append(" /Parent ").Append(outlineRoot).Append(" 0 R");
@@ -283,4 +281,6 @@ public static class PdfExporter
         hex.Append('>');
         return hex.ToString();
     }
+
+    private sealed record OutlineEntry(string Title, int PageIndex, float Y);
 }

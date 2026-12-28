@@ -49,7 +49,6 @@ public abstract class BlockLayout
     {
     }
 
-
     /// <summary>Appends the block's text lines to the selectable text map.</summary>
     public virtual void CollectText(TextSelectionMap map)
     {
@@ -154,5 +153,3 @@ public sealed class DocumentLayout
         return best;
     }
 }
-
-

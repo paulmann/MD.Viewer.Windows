@@ -7,15 +7,6 @@ namespace MdViewer.Tests;
 /// <summary>Rich editor actions: formatting, auto-pairs, smart Enter, line operations.</summary>
 public static class EditorFormatTests
 {
-    private static MarkdownEditor MakeEditor(string text, int caret = 0)
-    {
-        var editor = new MarkdownEditor { Size = new Size(700, 400) };
-        editor.ApplyTheme(ThemeCatalog.Light, new MdViewer.Render.Text.FontBook(1f));
-        editor.Text = text;
-        editor.GoToOffset(caret);
-        return editor;
-    }
-
     public static void Run()
     {
         Harness.Suite("editor formatting");
@@ -72,7 +63,7 @@ public static class EditorFormatTests
 
         Harness.Test("auto-pairs insert both characters and step over the twin", () =>
         {
-            using MarkdownEditor editor = MakeEditor("", 0);
+            using MarkdownEditor editor = MakeEditor(string.Empty, 0);
             editor.TypeCharacter('(');
             Harness.Equal("()", editor.Text, "brackets paired");
             Harness.Equal(1, editor.CaretIndex, "caret inside");
@@ -146,7 +137,7 @@ public static class EditorFormatTests
 
         Harness.Test("block wrappers produce valid Markdown", () =>
         {
-            using MarkdownEditor editor = MakeEditor("", 0);
+            using MarkdownEditor editor = MakeEditor(string.Empty, 0);
             editor.ApplyFormat(FormatKind.MathBlock);
             Harness.Equal("$$\n\n$$", editor.Text, "math block");
             Harness.Equal(3, editor.CaretIndex, "caret inside math block");
@@ -156,11 +147,21 @@ public static class EditorFormatTests
             editor.ApplyFormat(FormatKind.CodeBlock);
             Harness.Equal("```\nx + y\n```", editor.Text, "code block wraps selection");
 
-            editor.Text = "";
+            editor.Text = string.Empty;
             editor.GoToOffset(0);
             editor.ApplyFormat(FormatKind.Table);
             Harness.Contains(editor.Text, "| Column 1 | Column 2 |", "table header");
             Harness.Contains(editor.Text, "| --- | --- |", "table delimiter");
         });
+    }
+
+
+    private static MarkdownEditor MakeEditor(string text, int caret = 0)
+    {
+        var editor = new MarkdownEditor { Size = new Size(700, 400) };
+        editor.ApplyTheme(ThemeCatalog.Light, new MdViewer.Render.Text.FontBook(1f));
+        editor.Text = text;
+        editor.GoToOffset(caret);
+        return editor;
     }
 }

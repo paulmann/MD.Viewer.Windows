@@ -7,15 +7,6 @@ namespace MdViewer.Tests;
 /// <summary>CommonMark/GFM corners that the first release got wrong or skipped.</summary>
 public static class MarkdownExtraTests
 {
-    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
-        new MarkdownParser().Parse(markdown, options);
-
-    private static string Inl(string markdown, MarkdownOptions? options = null)
-    {
-        MarkdownDocument document = Parse(markdown, options);
-        return document.Blocks is [ParagraphBlock paragraph] ? AstDump.Inline(paragraph.Inlines) : string.Empty;
-    }
-
     public static void Run()
     {
         Harness.Suite("emphasis edge cases");
@@ -51,7 +42,7 @@ public static class MarkdownExtraTests
         {
             MarkdownDocument document = Parse("[a](x) and [docs][d]\n\n[d]: https://e.com/d\n  \"Title here\"");
             SequenceProbe(document, out LinkInline reference);
-            Harness.Equal("Title here", reference.Title ?? "", "next-line title");
+            Harness.Equal("Title here", reference.Title ?? string.Empty, "next-line title");
         });
 
         Harness.Suite("definition lists");
@@ -156,10 +147,19 @@ public static class MarkdownExtraTests
         });
     }
 
+
+    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
+        new MarkdownParser().Parse(markdown, options);
+
+    private static string Inl(string markdown, MarkdownOptions? options = null)
+    {
+        MarkdownDocument document = Parse(markdown, options);
+        return document.Blocks is [ParagraphBlock paragraph] ? AstDump.Inline(paragraph.Inlines) : string.Empty;
+    }
+
     private static void SequenceProbe(MarkdownDocument document, out LinkInline link)
     {
         var paragraph = (ParagraphBlock)document.Blocks[0];
         link = paragraph.Inlines.OfType<LinkInline>().Last();
     }
 }
-

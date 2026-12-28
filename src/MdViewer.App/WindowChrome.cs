@@ -14,12 +14,11 @@ internal static partial class WindowChrome
 
     private const int DwmwcpRound = 2;
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    private const int WmSetRedraw = 0x000B;
 
-    public static void Apply(IntPtr handle, bool dark, Color caption, Color text)
+    public static void Apply(nint handle, bool dark, Color caption, Color text)
     {
-        if (handle == IntPtr.Zero)
+        if (handle == nint.Zero)
         {
             return;
         }
@@ -51,31 +50,32 @@ internal static partial class WindowChrome
         }
     }
 
+    public static void SuspendRedraw(nint handle)
+    {
+        if (handle != nint.Zero)
+        {
+            SendMessageW(handle, WmSetRedraw, nint.Zero, nint.Zero);
+        }
+    }
+
+    public static void ResumeRedraw(nint handle)
+    {
+        if (handle != nint.Zero)
+        {
+            SendMessageW(handle, WmSetRedraw, new nint(1), nint.Zero);
+            InvalidateRect(handle, nint.Zero, true);
+        }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+
     private static int ToColorRef(Color color) => color.R | (color.G << 8) | (color.B << 16);
 
     [DllImport("user32.dll")]
-    private static extern IntPtr SendMessageW(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
-    private const int WmSetRedraw = 0x000B;
-
-    public static void SuspendRedraw(IntPtr handle)
-    {
-        if (handle != IntPtr.Zero)
-        {
-            SendMessageW(handle, WmSetRedraw, IntPtr.Zero, IntPtr.Zero);
-        }
-    }
-
-    public static void ResumeRedraw(IntPtr handle)
-    {
-        if (handle != IntPtr.Zero)
-        {
-            SendMessageW(handle, WmSetRedraw, new IntPtr(1), IntPtr.Zero);
-            InvalidateRect(handle, IntPtr.Zero, true);
-        }
-    }
+    private static extern nint SendMessageW(nint hWnd, int msg, nint wParam, nint lParam);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool InvalidateRect(IntPtr hWnd, IntPtr rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    private static extern bool InvalidateRect(nint hWnd, nint rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
 }

@@ -17,7 +17,198 @@ namespace MdViewer.App;
 
 /// <summary>W16: command dispatch, find-in-files, completion context and key-binding entry points.</summary>
 public sealed partial class MainForm
-{    private void UpdateCompletionContext()
+{
+    public bool ExecuteCommand(string commandId)
+    {
+        switch (commandId)
+        {
+            case "open":
+                OpenFileDialog();
+                return true;
+            case "save":
+                SaveActive(false);
+                return true;
+            case "find":
+                ShowFind();
+                return true;
+            case "replace":
+                ShowReplace();
+                return true;
+            case "findInFiles":
+                ShowFindInFiles();
+                return true;
+            case "commandPalette":
+                ShowCommandPalette();
+                return true;
+            case "print":
+                PrintDocument();
+                return true;
+            case "reload":
+                ReloadActive();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+
+    /// <summary>Development: opens the File menu and reports each submenu's rectangle and monitor.</summary>
+    public List<(string Name, Rectangle Bounds, bool SameScreen)> DescribeSubmenus()
+    {
+        var result = new List<(string Name, Rectangle Bounds, bool SameScreen)>();
+        ContextMenuStrip menu = ShowFileMenu();
+        Screen screen = Screen.FromRectangle(menu.Bounds);
+        foreach (ToolStripItem item in menu.Items)
+        {
+            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
+            {
+                continue;
+            }
+
+            parent.ShowDropDown();
+            Rectangle bounds = parent.DropDown.Bounds;
+            result.Add((parent.Text ?? string.Empty, bounds, Screen.FromRectangle(bounds).Equals(screen)));
+            parent.HideDropDown();
+        }
+
+        menu.Close();
+        return result;
+    }
+
+
+    /// <summary>Ctrl+K contents: commands, the open document's headings and recent files.</summary>
+    public List<PaletteItem> BuildPaletteItems()
+    {
+        var items = new List<PaletteItem>();
+        bool hasDoc = _active?.Document is not null;
+        bool hasPath = _active?.Path is not null;
+
+        items.Add(new PaletteItem(L.T("menu.open"), "Ctrl+O", OpenFileDialog));
+        items.Add(new PaletteItem(L.T("menu.openUrl"), "Ctrl+L", OpenUrlDialog));
+        if (hasDoc)
+        {
+            string path = _active!.Path ?? string.Empty;
+            items.Add(new PaletteItem(L.T("menu.save"), path, () => SaveActive(false)));
+            items.Add(new PaletteItem(L.T("menu.saveAs"), string.Empty, () => SaveActive(true)));
+            items.Add(new PaletteItem(L.T("menu.reload"), path, ReloadActive));
+            items.Add(new PaletteItem(L.T("menu.copyMarkdown"), "Ctrl+Shift+C", () => CopyAsMarkdown()));
+            items.Add(new PaletteItem(L.T("menu.copyHtml"), "Ctrl+Shift+H", () => CopyHtml()));
+            items.Add(new PaletteItem(L.T("menu.copyHtmlFragment"), string.Empty, () => CopyHtmlFragment()));
+            items.Add(new PaletteItem(L.T("menu.stats"), string.Empty, ShowStatistics));
+            items.Add(new PaletteItem(L.T("menu.exportHtml"), string.Empty, () => Export("html")));
+            items.Add(new PaletteItem(L.T("menu.exportPdf"), string.Empty, () => Export("pdf")));
+            items.Add(new PaletteItem(L.T("menu.close"), "Ctrl+W", () =>
+            {
+                if (_active is not null)
+                {
+                    CloseSession(_sessions.IndexOf(_active));
+                }
+            }));
+
+            if (_active.Document is { } document)
+            {
+                foreach (HeadingInfo heading in document.Outline)
+                {
+                    HeadingInfo captured = heading;
+                    items.Add(new PaletteItem(
+                        heading.Text.Length == 0 ? "(untitled)" : heading.Text,
+                        $"H{heading.Level} · {heading.Line}",
+                        () => GoToHeading(captured)));
+                }
+            }
+        }
+
+        if (hasDoc && ShouldShowExternalImagesBar())
+        {
+            items.Add(new PaletteItem(L.T("externalImages.allow"), L.T("externalImages.blocked"), AllowExternalImagesForActiveDocument));
+        }
+
+        if (hasPath)
+        {
+            string path = _active!.Path!;
+            items.Add(new PaletteItem(L.T("menu.copyPath"), path, () => CopyFilePath()));
+            items.Add(new PaletteItem(L.T("menu.copyName"), DocumentSource.DisplayName(path), () => CopyFileName()));
+            items.Add(new PaletteItem(L.T("menu.openExternal"), path, OpenInExternalEditor));
+        }
+
+        items.Add(new PaletteItem(L.T("menu.reloadAll"), "Shift+F5", () => ReloadAllTabs()));
+        items.Add(new PaletteItem(L.T("mode.render"), "Ctrl+R", () => SetMode(ViewMode.Rendered)));
+        items.Add(new PaletteItem(L.T("mode.source"), "Ctrl+U", () => SetMode(ViewMode.Source)));
+        items.Add(new PaletteItem(L.T("mode.editor"), "Ctrl+E", () => SetMode(ViewMode.Editor)));
+        items.Add(new PaletteItem(L.T("menu.theme"), "Ctrl+Shift+L", ToggleTheme));
+        items.Add(new PaletteItem(L.T("menu.preferences"), "Ctrl+,", ShowPreferences));
+
+        foreach (string recent in RecentFiles.Visible(_settings.Recent))
+        {
+            string captured = recent;
+            items.Add(new PaletteItem(DocumentSource.DisplayName(captured), captured, () => OpenFromShell(captured)));
+        }
+
+        return items;
+    }
+
+
+    /// <summary>Shift+F5: reloads every clean tab from disk; unsaved edits stay untouched.</summary>
+    public int ReloadAllTabs()
+    {
+        int reloaded = 0;
+        foreach (Session session in _sessions.ToList())
+        {
+            if (session.Path is null || session.Dirty)
+            {
+                continue;
+            }
+
+            if (ReloadSession(session, forced: null, showToast: false))
+            {
+                reloaded++;
+            }
+        }
+
+        if (!ReferenceEquals(_active, null))
+        {
+            _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
+            _renderer.SetDocument(_active.Document);
+            UpdateExternalImagesBar();
+            _view.RebindLayout();
+            _outline.SetDocument(_active.Document);
+            _outline.SetHeader(_active.Title, Stats(_active));
+            SyncGlossary();
+            _suppressEditorEvents = true;
+            _editor.Text = _active.Text;
+            _suppressEditorEvents = false;
+            _editor.Dirty = _active.Dirty;
+            UpdateStatus();
+        }
+
+        Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("toast.reloadedAll"), reloaded));
+        return reloaded;
+    }
+
+
+    /// <summary>F1: the open document's Markdown source, unchanged, as UnicodeText.</summary>
+    public bool CopyAsMarkdown()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        try
+        {
+            ClipboardSupport.SetTextWithRetry(_active!.Text);
+            Toast(L.T("toast.copiedMarkdown"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+
+    private void UpdateCompletionContext()
     {
         if (_active is null)
         {
@@ -57,39 +248,6 @@ public sealed partial class MainForm
         _editor.CompletionContext = new CompletionContext { Anchors = anchors, Files = files };
     }
 
-    public bool ExecuteCommand(string commandId)
-    {
-        switch (commandId)
-        {
-            case "open":
-                OpenFileDialog();
-                return true;
-            case "save":
-                SaveActive(false);
-                return true;
-            case "find":
-                ShowFind();
-                return true;
-            case "replace":
-                ShowReplace();
-                return true;
-            case "findInFiles":
-                ShowFindInFiles();
-                return true;
-            case "commandPalette":
-                ShowCommandPalette();
-                return true;
-            case "print":
-                PrintDocument();
-                return true;
-            case "reload":
-                ReloadActive();
-                return true;
-            default:
-                return false;
-        }
-    }
-
     private void ShowKeyBindings()
     {
         using var dialog = new KeyBindingsDialog(_keyMap, _theme);
@@ -113,27 +271,11 @@ public sealed partial class MainForm
         dialog.ShowDialog(this);
     }
 
-    /// <summary>Development: opens the File menu and reports each submenu's rectangle and monitor.</summary>
-    public List<(string Name, Rectangle Bounds, bool SameScreen)> DescribeSubmenus()
+    private static void AddViewItem(ToolStripMenuItem parent, string text, bool isChecked, Action action)
     {
-        var result = new List<(string Name, Rectangle Bounds, bool SameScreen)>();
-        ContextMenuStrip menu = ShowFileMenu();
-        Screen screen = Screen.FromRectangle(menu.Bounds);
-        foreach (ToolStripItem item in menu.Items)
-        {
-            if (item is not ToolStripMenuItem { DropDownItems.Count: > 0 } parent)
-            {
-                continue;
-            }
-
-            parent.ShowDropDown();
-            Rectangle bounds = parent.DropDown.Bounds;
-            result.Add((parent.Text ?? string.Empty, bounds, Screen.FromRectangle(bounds).Equals(screen)));
-            parent.HideDropDown();
-        }
-
-        menu.Close();
-        return result;
+        var item = new ToolStripMenuItem(text) { Checked = isChecked, CheckOnClick = false };
+        item.Click += (_, _) => action();
+        parent.DropDownItems.Add(item);
     }
 
     private ContextMenuStrip BuildMenu()
@@ -466,13 +608,6 @@ public sealed partial class MainForm
         return menu;
     }
 
-    private static void AddViewItem(ToolStripMenuItem parent, string text, bool isChecked, Action action)
-    {
-        var item = new ToolStripMenuItem(text) { Checked = isChecked, CheckOnClick = false };
-        item.Click += (_, _) => action();
-        parent.DropDownItems.Add(item);
-    }
-
     private static string ShortcutText(Keys keys)
     {
         if (keys == Keys.None)
@@ -517,77 +652,6 @@ public sealed partial class MainForm
         }
 
         selected?.Execute();
-    }
-
-    /// <summary>Ctrl+K contents: commands, the open document's headings and recent files.</summary>
-    public List<PaletteItem> BuildPaletteItems()
-    {
-        var items = new List<PaletteItem>();
-        bool hasDoc = _active?.Document is not null;
-        bool hasPath = _active?.Path is not null;
-
-        items.Add(new PaletteItem(L.T("menu.open"), "Ctrl+O", OpenFileDialog));
-        items.Add(new PaletteItem(L.T("menu.openUrl"), "Ctrl+L", OpenUrlDialog));
-        if (hasDoc)
-        {
-            string path = _active!.Path ?? string.Empty;
-            items.Add(new PaletteItem(L.T("menu.save"), path, () => SaveActive(false)));
-            items.Add(new PaletteItem(L.T("menu.saveAs"), string.Empty, () => SaveActive(true)));
-            items.Add(new PaletteItem(L.T("menu.reload"), path, ReloadActive));
-            items.Add(new PaletteItem(L.T("menu.copyMarkdown"), "Ctrl+Shift+C", () => CopyAsMarkdown()));
-            items.Add(new PaletteItem(L.T("menu.copyHtml"), "Ctrl+Shift+H", () => CopyHtml()));
-            items.Add(new PaletteItem(L.T("menu.copyHtmlFragment"), string.Empty, () => CopyHtmlFragment()));
-            items.Add(new PaletteItem(L.T("menu.stats"), string.Empty, ShowStatistics));
-            items.Add(new PaletteItem(L.T("menu.exportHtml"), string.Empty, () => Export("html")));
-            items.Add(new PaletteItem(L.T("menu.exportPdf"), string.Empty, () => Export("pdf")));
-            items.Add(new PaletteItem(L.T("menu.close"), "Ctrl+W", () =>
-            {
-                if (_active is not null)
-                {
-                    CloseSession(_sessions.IndexOf(_active));
-                }
-            }));
-
-            if (_active!.Document is { } document)
-            {
-                foreach (HeadingInfo heading in document.Outline)
-                {
-                    HeadingInfo captured = heading;
-                    items.Add(new PaletteItem(
-                        heading.Text.Length == 0 ? "(untitled)" : heading.Text,
-                        $"H{heading.Level} · {heading.Line}",
-                        () => GoToHeading(captured)));
-                }
-            }
-        }
-
-        if (hasDoc && ShouldShowExternalImagesBar())
-        {
-            items.Add(new PaletteItem(L.T("externalImages.allow"), L.T("externalImages.blocked"), AllowExternalImagesForActiveDocument));
-        }
-
-        if (hasPath)
-        {
-            string path = _active!.Path!;
-            items.Add(new PaletteItem(L.T("menu.copyPath"), path, () => CopyFilePath()));
-            items.Add(new PaletteItem(L.T("menu.copyName"), DocumentSource.DisplayName(path), () => CopyFileName()));
-            items.Add(new PaletteItem(L.T("menu.openExternal"), path, OpenInExternalEditor));
-        }
-
-        items.Add(new PaletteItem(L.T("menu.reloadAll"), "Shift+F5", () => ReloadAllTabs()));
-        items.Add(new PaletteItem(L.T("mode.render"), "Ctrl+R", () => SetMode(ViewMode.Rendered)));
-        items.Add(new PaletteItem(L.T("mode.source"), "Ctrl+U", () => SetMode(ViewMode.Source)));
-        items.Add(new PaletteItem(L.T("mode.editor"), "Ctrl+E", () => SetMode(ViewMode.Editor)));
-        items.Add(new PaletteItem(L.T("menu.theme"), "Ctrl+Shift+L", ToggleTheme));
-        items.Add(new PaletteItem(L.T("menu.preferences"), "Ctrl+,", ShowPreferences));
-
-        foreach (string recent in RecentFiles.Visible(_settings.Recent))
-        {
-            string captured = recent;
-            items.Add(new PaletteItem(DocumentSource.DisplayName(captured), captured, () => OpenFromShell(captured)));
-        }
-
-        return items;
     }
 
     private void GoToHeading(HeadingInfo heading)
@@ -751,45 +815,7 @@ public sealed partial class MainForm
         }
     }
 
-    /// <summary>Shift+F5: reloads every clean tab from disk; unsaved edits stay untouched.</summary>
-    public int ReloadAllTabs()
-    {
-        int reloaded = 0;
-        foreach (Session session in _sessions.ToList())
-        {
-            if (session.Path is null || session.Dirty)
-            {
-                continue;
-            }
-
-            if (ReloadSession(session, forced: null, showToast: false))
-            {
-                reloaded++;
-            }
-        }
-
-        if (!ReferenceEquals(_active, null))
-        {
-            _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
-            _renderer.SetDocument(_active.Document);
-            UpdateExternalImagesBar();
-            _view.RebindLayout();
-            _outline.SetDocument(_active.Document);
-            _outline.SetHeader(_active.Title, Stats(_active));
-            SyncGlossary();
-            _suppressEditorEvents = true;
-            _editor.Text = _active.Text;
-            _suppressEditorEvents = false;
-            _editor.Dirty = _active.Dirty;
-            UpdateStatus();
-        }
-
-        Toast(string.Format(System.Globalization.CultureInfo.CurrentCulture, L.T("toast.reloadedAll"), reloaded));
-        return reloaded;
-    }
-
     // ---------------------------------------------------------------- exports
-
     private bool RequireDocument()
     {
         if (_active?.Document is not null)
@@ -799,27 +825,6 @@ public sealed partial class MainForm
 
         Toast(L.T("toast.noDocument"));
         return false;
-    }
-
-    /// <summary>F1: the open document's Markdown source, unchanged, as UnicodeText.</summary>
-    public bool CopyAsMarkdown()
-    {
-        if (!RequireDocument())
-        {
-            return false;
-        }
-
-        try
-        {
-            ClipboardSupport.SetTextWithRetry(_active!.Text);
-            Toast(L.T("toast.copiedMarkdown"));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
-            return false;
-        }
     }
 
     /// <summary>F1/F2: the standalone HTML export as CF_HTML (+ UnicodeText).</summary>
@@ -904,24 +909,6 @@ public sealed partial class MainForm
         }
     }
 
-    private void CopyAllText()
-    {
-        if (!RequireDocument())
-        {
-            return;
-        }
-
-        try
-        {
-            ClipboardSupport.SetTextWithRetry(PlainTextExporter.ToText(_active!.Document!));
-            Toast(L.T("toast.copied"));
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
-        }
-    }
-
     public bool CopyFilePath()
     {
         if (_active?.Path is not { Length: > 0 } path)
@@ -940,6 +927,24 @@ public sealed partial class MainForm
         {
             Toast(ex.Message);
             return false;
+        }
+    }
+
+    private void CopyAllText()
+    {
+        if (!RequireDocument())
+        {
+            return;
+        }
+
+        try
+        {
+            ClipboardSupport.SetTextWithRetry(PlainTextExporter.ToText(_active!.Document!));
+            Toast(L.T("toast.copied"));
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
         }
     }
 

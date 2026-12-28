@@ -25,7 +25,9 @@ public static class DocxExporter
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteEntry(zip, "[Content_Types].xml",
+            WriteEntry(
+                zip,
+                "[Content_Types].xml",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
                 "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
@@ -33,12 +35,16 @@ public static class DocxExporter
                 "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
                 "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>" +
                 "</Types>");
-            WriteEntry(zip, "_rels/.rels",
+            WriteEntry(
+                zip,
+                "_rels/.rels",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
                 "</Relationships>");
-            WriteEntry(zip, "word/_rels/document.xml.rels",
+            WriteEntry(
+                zip,
+                "word/_rels/document.xml.rels",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
@@ -48,6 +54,37 @@ public static class DocxExporter
         }
 
         return stream.ToArray();
+    }
+
+    public static string Escape(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder(text!.Length + 16);
+        foreach (char c in text)
+        {
+            switch (c)
+            {
+                case '&': sb.Append("&amp;"); break;
+                case '<': sb.Append("&lt;"); break;
+                case '>': sb.Append("&gt;"); break;
+                case '"': sb.Append("&quot;"); break;
+                case '\'': sb.Append("&apos;"); break;
+                default:
+                    if (c < 0x20 && c is not ('\t' or '\n' or '\r'))
+                    {
+                        continue;
+                    }
+
+                    sb.Append(c);
+                    break;
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static void WriteEntry(ZipArchive zip, string name, string content)
@@ -67,7 +104,7 @@ public static class DocxExporter
         sb.Append("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>");
         for (int level = 1; level <= 6; level++)
         {
-            int size = Math.Max(24, 40 - level * 2);
+            int size = Math.Max(24, 40 - (level * 2));
             sb.Append($"<w:style w:type=\"paragraph\" w:styleId=\"Heading{level}\"><w:name w:val=\"heading {level}\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:b/><w:sz w:val=\"{size}\"/></w:rPr></w:style>");
         }
 
@@ -117,8 +154,14 @@ public static class DocxExporter
                     {
                         ListItem item = list.Items[index];
                         string prefix = list.Ordered ? $"{list.Start + index}. " : "- ";
-                        if (item.Task == TaskState.Done) prefix += "[x] ";
-                        else if (item.Task == TaskState.Todo) prefix += "[ ] ";
+                        if (item.Task == TaskState.Done)
+                        {
+                            prefix += "[x] ";
+                        }
+                        else if (item.Task == TaskState.Todo)
+                        {
+                            prefix += "[ ] ";
+                        }
 
                         bool first = true;
                         foreach (Block child in item.Children)
@@ -298,41 +341,22 @@ public static class DocxExporter
 
         var sb = new StringBuilder();
         sb.Append("<w:r><w:rPr>");
-        if (bold) sb.Append("<w:b/>");
-        if (italic) sb.Append("<w:i/>");
-        if (mono) sb.Append("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>");
+        if (bold)
+        {
+            sb.Append("<w:b/>");
+        }
+
+        if (italic)
+        {
+            sb.Append("<w:i/>");
+        }
+
+        if (mono)
+        {
+            sb.Append("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>");
+        }
+
         sb.Append("</w:rPr><w:t xml:space=\"preserve\">").Append(Escape(text)).Append("</w:t></w:r>");
-        return sb.ToString();
-    }
-
-    public static string Escape(string? text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return string.Empty;
-        }
-
-        var sb = new StringBuilder(text!.Length + 16);
-        foreach (char c in text)
-        {
-            switch (c)
-            {
-                case '&': sb.Append("&amp;"); break;
-                case '<': sb.Append("&lt;"); break;
-                case '>': sb.Append("&gt;"); break;
-                case '"': sb.Append("&quot;"); break;
-                case '\'': sb.Append("&apos;"); break;
-                default:
-                    if (c < 0x20 && c is not ('\t' or '\n' or '\r'))
-                    {
-                        continue;
-                    }
-
-                    sb.Append(c);
-                    break;
-            }
-        }
-
         return sb.ToString();
     }
 }

@@ -133,6 +133,12 @@ public sealed class TableEditorDialog : Form
     /// <summary>The edited model after OK.</summary>
     public MarkdownTableModel Result => _model;
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
+    }
+
     private void Populate()
     {
         _grid.Rows.Clear();
@@ -209,11 +215,5 @@ public sealed class TableEditorDialog : Form
             int column = Math.Clamp(selectColumn, 0, _grid.Columns.Count - 1);
             _grid.CurrentCell = _grid.Rows[row].Cells[column];
         }
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
     }
 }

@@ -109,7 +109,7 @@ public static class NetworkTests
             Harness.Contains(file ?? string.Empty, "unsupported", "scheme reason");
             Harness.False(WebFetch.TryResolveRedirect(http, "http://user:pass@example.com/x", out _, out string? creds), "credentials refused");
             Harness.False(WebFetch.TryResolveRedirect(http, "http://example.com/a b", out _, out _), "whitespace refused");
-            Harness.False(WebFetch.TryResolveRedirect(http, "", out _, out _), "empty location refused");
+            Harness.False(WebFetch.TryResolveRedirect(http, string.Empty, out _, out _), "empty location refused");
         });
 
         Harness.Test("fetcher refuses redirects to file URIs, credentials and loops", () =>
@@ -306,7 +306,7 @@ public static class NetworkTests
             Harness.Contains(scheme ?? string.Empty, "unsupported", "scheme reason");
             Harness.False(DocumentSource.TryNormalize(@"\\.\pipe\evil.md", out _, out string? device), "device refused");
             Harness.Equal("device path", device ?? string.Empty, "device reason");
-            Harness.False(DocumentSource.TryNormalize("", out _, out _), "empty refused");
+            Harness.False(DocumentSource.TryNormalize(string.Empty, out _, out _), "empty refused");
         });
 
         Harness.Test("derives display name and location for URLs", () =>
@@ -557,6 +557,39 @@ public static class NetworkTests
 
         public string BaseUrl => "http://127.0.0.1:" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _listener.Stop();
+            _stop.Dispose();
+        }
+
+        private static async Task<string> ReadRequestPath(NetworkStream stream)
+        {
+            byte[] buffer = new byte[4096];
+            using var collected = new MemoryStream();
+            while (collected.Length < 16 * 1024)
+            {
+                int read = await stream.ReadAsync(buffer).ConfigureAwait(false);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                collected.Write(buffer, 0, read);
+                string text = Encoding.ASCII.GetString(collected.ToArray());
+                int end = text.IndexOf("\r\n", StringComparison.Ordinal);
+                if (end > 0)
+                {
+                    string line = text[..end];
+                    string[] parts = line.Split(' ');
+                    return parts.Length >= 2 ? parts[1] : "/";
+                }
+            }
+
+            return "/";
+        }
+
         private async Task AcceptLoop()
         {
             while (!_stop.IsCancellationRequested)
@@ -609,32 +642,6 @@ public static class NetworkTests
             }
         }
 
-        private static async Task<string> ReadRequestPath(NetworkStream stream)
-        {
-            byte[] buffer = new byte[4096];
-            using var collected = new MemoryStream();
-            while (collected.Length < 16 * 1024)
-            {
-                int read = await stream.ReadAsync(buffer).ConfigureAwait(false);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                collected.Write(buffer, 0, read);
-                string text = Encoding.ASCII.GetString(collected.ToArray());
-                int end = text.IndexOf("\r\n", StringComparison.Ordinal);
-                if (end > 0)
-                {
-                    string line = text[..end];
-                    string[] parts = line.Split(' ');
-                    return parts.Length >= 2 ? parts[1] : "/";
-                }
-            }
-
-            return "/";
-        }
-
         private (int Status, string ContentType, byte[] Body, string? Location) Route(string path)
         {
             switch (path)
@@ -667,13 +674,6 @@ public static class NetworkTests
                 default:
                     return (404, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("not found"), null);
             }
-        }
-
-        public void Dispose()
-        {
-            _stop.Cancel();
-            _listener.Stop();
-            _stop.Dispose();
         }
     }
 }

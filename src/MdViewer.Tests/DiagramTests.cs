@@ -26,7 +26,7 @@ public static class DiagramTests
             Harness.Equal(5, chart!.Nodes.Count, "nodes");
             Harness.Equal(4, chart.Edges.Count, "edges");
             Harness.Equal(NodeShape.Diamond, chart.Find("B")!.Shape, "diamond");
-            Harness.Equal("ok", chart.Edges[1].Label ?? "", "edge label");
+            Harness.Equal("ok", chart.Edges[1].Label ?? string.Empty, "edge label");
         });
 
         Harness.Test("left-to-right direction", () =>
@@ -52,7 +52,7 @@ public static class DiagramTests
         Harness.Test("non-flowchart reports an error instead of throwing", () =>
         {
             Harness.False(MermaidFlowchart.TryParse("sequenceDiagram\n  A->>B: hi", out _, out string? error), "rejected");
-            Harness.Contains(error ?? "", "flowchart", "error text");
+            Harness.Contains(error ?? string.Empty, "flowchart", "error text");
         });
 
         Harness.Test("diagram block layouts as a drawing", () =>
@@ -72,7 +72,7 @@ public static class DiagramTests
             renderer.SetDocument(document);
             DocumentLayout layout = renderer.EnsureLayout(700f)!;
             Harness.True(layout.Blocks[0] is MermaidVisual, "fallback visual");
-            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? "", "unknown diagram type", "reason shown");
+            Harness.Contains(((MermaidVisual)layout.Blocks[0]).Message ?? string.Empty, "unknown diagram type", "reason shown");
         });
 
         Harness.Suite("mermaid: sequence");
@@ -117,7 +117,7 @@ public static class DiagramTests
         {
             const string source = "pie showData title Time\n  \"Parse\" : 30\n  Layout : 20.5\n";
             Harness.True(MermaidPie.TryParse(source, out PieDiagram? pie, out string? error), $"parsed ({error})");
-            Harness.Equal("Time", pie!.Title ?? "", "title");
+            Harness.Equal("Time", pie!.Title ?? string.Empty, "title");
             Harness.True(pie.ShowData, "showData");
             Harness.Equal(2, pie.Slices.Count, "slices");
             Harness.True(Math.Abs(pie.Slices[1].Value - 20.5) < 0.001, "decimal value");
@@ -144,14 +144,14 @@ public static class DiagramTests
             Harness.True(MermaidClass.TryParse(Classes, out ClassDiagram? diagram, out string? error), $"parsed ({error})");
             Harness.Equal(3, diagram!.Classes.Count, "classes");
             ClassNode block = diagram.Classes.First(c => c.Name == "Block");
-            Harness.Equal("abstract", block.Annotation ?? "", "annotation");
+            Harness.Equal("abstract", block.Annotation ?? string.Empty, "annotation");
             Harness.Equal(2, block.Members.Count, "members");
             Harness.Equal("+", block.Members[0].Visibility, "visibility");
             Harness.True(block.Members[1].IsMethod, "method");
             ClassRelation inheritance = diagram.Relations.First(r => r.Kind == RelationKind.Inheritance);
             Harness.Equal("ParagraphBlock", inheritance.From, "child");
             Harness.Equal("Block", inheritance.To, "parent");
-            Harness.Equal("measures", diagram.Relations.First(r => r.Kind == RelationKind.Association).Label ?? "", "label");
+            Harness.Equal("measures", diagram.Relations.First(r => r.Kind == RelationKind.Association).Label ?? string.Empty, "label");
         });
 
         Harness.Suite("mermaid: state");
@@ -162,7 +162,7 @@ public static class DiagramTests
             Harness.True(MermaidState.TryParse(source, out Flowchart? chart, out string? error), $"parsed ({error})");
             Harness.Equal(2, chart!.Nodes.Count(n => n.Shape == NodeShape.StartEnd), "start and end");
             Harness.Equal(3, chart.Edges.Count, "transitions");
-            Harness.Equal("start", chart.Edges[1].Label ?? "", "edge label");
+            Harness.Equal("start", chart.Edges[1].Label ?? string.Empty, "edge label");
             Harness.True(chart.Nodes.Any(n => n.Label == "Idle"), "state node");
         });
 
@@ -188,7 +188,7 @@ public static class DiagramTests
         Harness.Test("gantt parses dates, durations and after", () =>
         {
             Harness.True(MermaidGantt.TryParse(Gantt, out GanttDiagram? diagram, out string? error), $"parsed ({error})");
-            Harness.Equal("Plan", diagram!.Title ?? "", "title");
+            Harness.Equal("Plan", diagram!.Title ?? string.Empty, "title");
             Harness.Equal(2, diagram.Sections.Count, "sections");
             GanttTask parser = diagram.Sections[0].Tasks[0];
             Harness.Equal(new DateTime(2026, 1, 1), parser.Start, "start");
@@ -211,7 +211,7 @@ public static class DiagramTests
         {
             const string source = "journey\n  title Day\n  section Work\n    Tea: 5: Me\n    Code: 2: Me, Cat\n";
             Harness.True(MermaidJourney.TryParse(source, out JourneyDiagram? diagram, out string? error), $"parsed ({error})");
-            Harness.Equal("Day", diagram!.Title ?? "", "title");
+            Harness.Equal("Day", diagram!.Title ?? string.Empty, "title");
             Harness.Equal(2, diagram.Sections[0].Tasks.Count, "tasks");
             Harness.Equal(2, diagram.Sections[0].Tasks[1].Score, "score");
             Harness.Equal("Me, Cat", diagram.Sections[0].Tasks[1].Actors, "actors");
@@ -308,7 +308,7 @@ public static class DiagramTests
             var git = (GitGraphDiagram)diagram!;
             Harness.Equal(2, git.Branches.Count, "branches");
             Harness.Equal(4, git.Commits.Count, "commits");
-            Harness.Equal("v1.0", git.Commits[1].Tag ?? "", "tag");
+            Harness.Equal("v1.0", git.Commits[1].Tag ?? string.Empty, "tag");
             Harness.Equal("develop", git.Commits[2].Branch, "branch lane");
             Harness.True(git.Commits[3].IsMerge, "merge commit");
             Harness.Equal(1, git.Commits[3].SourceLane, "merge source lane");
@@ -327,7 +327,7 @@ public static class DiagramTests
         {
             Harness.True(MermaidDiagrams.TryParse(Timeline, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
             var timeline = (TimelineDiagram)diagram!;
-            Harness.Equal("History", timeline.Title ?? "", "title");
+            Harness.Equal("History", timeline.Title ?? string.Empty, "title");
             Harness.Equal(2, timeline.Periods.Count, "periods");
             Harness.Equal(2, timeline.Periods[1].Events.Count, "continued events");
         });
@@ -336,9 +336,9 @@ public static class DiagramTests
         {
             Harness.True(MermaidDiagrams.TryParse(Quadrant, out MermaidDiagram? diagram, out string? error), $"parsed ({error})");
             var quadrant = (QuadrantDiagram)diagram!;
-            Harness.Equal("Low", quadrant.XLow ?? "", "x low");
-            Harness.Equal("High", quadrant.XHigh ?? "", "x high");
-            Harness.Equal("Expand", quadrant.Quadrants[0] ?? "", "quadrant 1");
+            Harness.Equal("Low", quadrant.XLow ?? string.Empty, "x low");
+            Harness.Equal("High", quadrant.XHigh ?? string.Empty, "x high");
+            Harness.Equal("Expand", quadrant.Quadrants[0] ?? string.Empty, "quadrant 1");
             Harness.Equal(2, quadrant.Points.Count, "points");
             Harness.True(MathF.Abs(quadrant.Points[0].X - 0.3f) < 0.001f, "x coordinate");
         });
@@ -407,7 +407,6 @@ public static class DiagramTests
             }
         });
 
-
         Harness.Suite("editor");
 
         Harness.Test("typing inserts at the caret and records undo", () =>
@@ -453,6 +452,3 @@ public static class DiagramTests
         });
     }
 }
-
-
-

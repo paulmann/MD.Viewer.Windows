@@ -13,13 +13,6 @@ namespace MdViewer.Tests;
 /// <summary>Regression tests for the 1.4.1 security-audit fixes (FIX-01 … FIX-08, HARD-02).</summary>
 public static class AuditFixesTests
 {
-    private static string WriteTemp(string text, string extension = ".md")
-    {
-        string path = Path.Combine(Path.GetTempPath(), "mdview-audit-" + Guid.NewGuid().ToString("N") + extension);
-        File.WriteAllText(path, text);
-        return path;
-    }
-
     public static void Run()
     {
         LinkPolicyFixTests();
@@ -30,6 +23,14 @@ public static class AuditFixesTests
         SettingsFixTests();
         DragHandleFixTests();
         TemplateTestsPlaceholder();
+    }
+
+
+    private static string WriteTemp(string text, string extension = ".md")
+    {
+        string path = Path.Combine(Path.GetTempPath(), "mdview-audit-" + Guid.NewGuid().ToString("N") + extension);
+        File.WriteAllText(path, text);
+        return path;
     }
 
     private static MainForm CreateForm(Action<AppSettings>? configure = null)
@@ -76,6 +77,7 @@ public static class AuditFixesTests
 
     private static void TemplateTestsPlaceholder()
     {
+        // Method intentionally left empty.
     }
 
     private static void SettingsFixTests()
@@ -99,7 +101,10 @@ public static class AuditFixesTests
             finally
             {
                 AppSettings.DirectoryOverride = previous;
-                if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+                if (Directory.Exists(dir))
+                {
+                    Directory.Delete(dir, recursive: true);
+                }
             }
         });
 
@@ -110,7 +115,7 @@ public static class AuditFixesTests
             string? previous = AppSettings.DirectoryOverride;
             try
             {
-                File.WriteAllText(Path.Combine(dir, "settings.json"), new string(' ', 1024 * 1024 + 1));
+                File.WriteAllText(Path.Combine(dir, "settings.json"), new string(' ', (1024 * 1024) + 1));
                 AppSettings.DirectoryOverride = dir;
                 AppSettings settings = AppSettings.Load();
                 Harness.Equal("auto", settings.Theme, "defaults returned");
@@ -144,7 +149,10 @@ public static class AuditFixesTests
             }
             finally
             {
-                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
             }
         });
 
@@ -229,7 +237,7 @@ public static class AuditFixesTests
             Harness.True(PathGuard.IsNetworkPath("file://server/share/x.md"), "file URI UNC");
             Harness.False(PathGuard.IsNetworkPath(@"C:\docs\img.png"), "local drive");
             Harness.False(PathGuard.IsNetworkPath("img/logo.png"), "relative path");
-            Harness.False(PathGuard.IsNetworkPath(""), "empty");
+            Harness.False(PathGuard.IsNetworkPath(string.Empty), "empty");
         });
 
         Harness.Test("HandleLink resolves UNC targets", () =>

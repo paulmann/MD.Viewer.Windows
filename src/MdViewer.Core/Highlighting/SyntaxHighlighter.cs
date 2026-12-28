@@ -24,8 +24,6 @@ public enum TokenKind
     LinkTitle,
 }
 
-public readonly record struct Token(TokenKind Kind, int Start, int Length);
-
 public enum LanguageMode
 {
     None,
@@ -43,15 +41,7 @@ public enum LanguageMode
     Config,
 }
 
-/// <summary>Carry-over state between the lines of one block.</summary>
-public sealed class HighlightState
-{
-    public bool BlockComment { get; set; }
-
-    public string? BlockCommentEnd { get; set; }
-
-    public bool TripleString { get; set; }
-}
+public readonly record struct Token(TokenKind Kind, int Start, int Length);
 
 /// <summary>
 /// Small, dependency-free syntax highlighter for the languages that actually
@@ -62,31 +52,76 @@ public static class SyntaxHighlighter
 {
     private static readonly Dictionary<string, LanguageMode> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["c"] = LanguageMode.CLike, ["h"] = LanguageMode.CLike, ["cpp"] = LanguageMode.CLike,
-        ["c++"] = LanguageMode.CLike, ["cxx"] = LanguageMode.CLike, ["hpp"] = LanguageMode.CLike,
-        ["cs"] = LanguageMode.CLike, ["csharp"] = LanguageMode.CLike, ["java"] = LanguageMode.CLike,
-        ["js"] = LanguageMode.CLike, ["javascript"] = LanguageMode.CLike, ["ts"] = LanguageMode.CLike,
-        ["typescript"] = LanguageMode.CLike, ["jsx"] = LanguageMode.CLike, ["tsx"] = LanguageMode.CLike,
-        ["go"] = LanguageMode.CLike, ["golang"] = LanguageMode.CLike, ["rust"] = LanguageMode.CLike,
-        ["php"] = LanguageMode.CLike, ["swift"] = LanguageMode.CLike, ["kotlin"] = LanguageMode.CLike,
-        ["scala"] = LanguageMode.CLike, ["dart"] = LanguageMode.CLike, ["jsonc"] = LanguageMode.CLike,
-        ["mermaid"] = LanguageMode.None, ["text"] = LanguageMode.None, ["plaintext"] = LanguageMode.None,
-        ["py"] = LanguageMode.Python, ["python"] = LanguageMode.Python, ["python3"] = LanguageMode.Python,
-        ["sh"] = LanguageMode.Shell, ["bash"] = LanguageMode.Shell, ["shell"] = LanguageMode.Shell,
-        ["zsh"] = LanguageMode.Shell, ["console"] = LanguageMode.Shell, ["shell-session"] = LanguageMode.Shell,
-        ["ps1"] = LanguageMode.PowerShell, ["powershell"] = LanguageMode.PowerShell, ["pwsh"] = LanguageMode.PowerShell,
-        ["sql"] = LanguageMode.Sql, ["mysql"] = LanguageMode.Sql, ["postgresql"] = LanguageMode.Sql,
-        ["pgsql"] = LanguageMode.Sql, ["sqlite"] = LanguageMode.Sql, ["tsql"] = LanguageMode.Sql,
-        ["json"] = LanguageMode.Json, ["json5"] = LanguageMode.Json,
-        ["yaml"] = LanguageMode.Yaml, ["yml"] = LanguageMode.Yaml,
-        ["html"] = LanguageMode.Markup, ["xml"] = LanguageMode.Markup, ["svg"] = LanguageMode.Markup,
-        ["xaml"] = LanguageMode.Markup, ["vue"] = LanguageMode.Markup, ["csproj"] = LanguageMode.Markup,
-        ["css"] = LanguageMode.Css, ["scss"] = LanguageMode.Css, ["less"] = LanguageMode.Css,
-        ["md"] = LanguageMode.Markdown, ["markdown"] = LanguageMode.Markdown,
-        ["diff"] = LanguageMode.Diff, ["patch"] = LanguageMode.Diff,
-        ["ini"] = LanguageMode.Config, ["toml"] = LanguageMode.Config, ["conf"] = LanguageMode.Config,
-        ["cfg"] = LanguageMode.Config, ["env"] = LanguageMode.Config, ["properties"] = LanguageMode.Config,
-        ["gitignore"] = LanguageMode.Config, ["editorconfig"] = LanguageMode.Config,
+        ["c"] = LanguageMode.CLike,
+        ["h"] = LanguageMode.CLike,
+        ["cpp"] = LanguageMode.CLike,
+        ["c++"] = LanguageMode.CLike,
+        ["cxx"] = LanguageMode.CLike,
+        ["hpp"] = LanguageMode.CLike,
+        ["cs"] = LanguageMode.CLike,
+        ["csharp"] = LanguageMode.CLike,
+        ["java"] = LanguageMode.CLike,
+        ["js"] = LanguageMode.CLike,
+        ["javascript"] = LanguageMode.CLike,
+        ["ts"] = LanguageMode.CLike,
+        ["typescript"] = LanguageMode.CLike,
+        ["jsx"] = LanguageMode.CLike,
+        ["tsx"] = LanguageMode.CLike,
+        ["go"] = LanguageMode.CLike,
+        ["golang"] = LanguageMode.CLike,
+        ["rust"] = LanguageMode.CLike,
+        ["php"] = LanguageMode.CLike,
+        ["swift"] = LanguageMode.CLike,
+        ["kotlin"] = LanguageMode.CLike,
+        ["scala"] = LanguageMode.CLike,
+        ["dart"] = LanguageMode.CLike,
+        ["jsonc"] = LanguageMode.CLike,
+        ["mermaid"] = LanguageMode.None,
+        ["text"] = LanguageMode.None,
+        ["plaintext"] = LanguageMode.None,
+        ["py"] = LanguageMode.Python,
+        ["python"] = LanguageMode.Python,
+        ["python3"] = LanguageMode.Python,
+        ["sh"] = LanguageMode.Shell,
+        ["bash"] = LanguageMode.Shell,
+        ["shell"] = LanguageMode.Shell,
+        ["zsh"] = LanguageMode.Shell,
+        ["console"] = LanguageMode.Shell,
+        ["shell-session"] = LanguageMode.Shell,
+        ["ps1"] = LanguageMode.PowerShell,
+        ["powershell"] = LanguageMode.PowerShell,
+        ["pwsh"] = LanguageMode.PowerShell,
+        ["sql"] = LanguageMode.Sql,
+        ["mysql"] = LanguageMode.Sql,
+        ["postgresql"] = LanguageMode.Sql,
+        ["pgsql"] = LanguageMode.Sql,
+        ["sqlite"] = LanguageMode.Sql,
+        ["tsql"] = LanguageMode.Sql,
+        ["json"] = LanguageMode.Json,
+        ["json5"] = LanguageMode.Json,
+        ["yaml"] = LanguageMode.Yaml,
+        ["yml"] = LanguageMode.Yaml,
+        ["html"] = LanguageMode.Markup,
+        ["xml"] = LanguageMode.Markup,
+        ["svg"] = LanguageMode.Markup,
+        ["xaml"] = LanguageMode.Markup,
+        ["vue"] = LanguageMode.Markup,
+        ["csproj"] = LanguageMode.Markup,
+        ["css"] = LanguageMode.Css,
+        ["scss"] = LanguageMode.Css,
+        ["less"] = LanguageMode.Css,
+        ["md"] = LanguageMode.Markdown,
+        ["markdown"] = LanguageMode.Markdown,
+        ["diff"] = LanguageMode.Diff,
+        ["patch"] = LanguageMode.Diff,
+        ["ini"] = LanguageMode.Config,
+        ["toml"] = LanguageMode.Config,
+        ["conf"] = LanguageMode.Config,
+        ["cfg"] = LanguageMode.Config,
+        ["env"] = LanguageMode.Config,
+        ["properties"] = LanguageMode.Config,
+        ["gitignore"] = LanguageMode.Config,
+        ["editorconfig"] = LanguageMode.Config,
     };
 
     private static readonly HashSet<string> CLikeKeywords = new(StringComparer.Ordinal)
@@ -182,7 +217,6 @@ public static class SyntaxHighlighter
     };
 
     // ------------------------------------------------------------------ C-like
-
     private static List<Token> ScanCLike(string text, HighlightState state)
     {
         var tokens = new List<Token>();
@@ -262,7 +296,7 @@ public static class SyntaxHighlighter
                 continue;
             }
 
-            if (char.IsDigit(c) || c == '.' && i + 1 < text.Length && char.IsDigit(text[i + 1]))
+            if (char.IsDigit(c) || (c == '.' && i + 1 < text.Length && char.IsDigit(text[i + 1])))
             {
                 int start = i;
                 while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '.' || text[i] == '_'))
@@ -327,7 +361,6 @@ public static class SyntaxHighlighter
     }
 
     // ------------------------------------------------------------------ python
-
     private static List<Token> ScanPython(string text, HighlightState state)
     {
         var tokens = new List<Token>();
@@ -466,7 +499,6 @@ public static class SyntaxHighlighter
     }
 
     // ------------------------------------------------------------------- shell
-
     private static List<Token> ScanShell(string text, HighlightState state, HashSet<string> keywords, char variablePrefix)
     {
         var tokens = new List<Token>();
@@ -554,7 +586,6 @@ public static class SyntaxHighlighter
     }
 
     // --------------------------------------------------------------------- sql
-
     private static List<Token> ScanSql(string text)
     {
         var tokens = new List<Token>();
@@ -618,7 +649,6 @@ public static class SyntaxHighlighter
     }
 
     // -------------------------------------------------------------------- json
-
     private static List<Token> ScanJson(string text)
     {
         var tokens = new List<Token>();
@@ -653,7 +683,7 @@ public static class SyntaxHighlighter
                 continue;
             }
 
-            if (char.IsDigit(c) || c == '-' && i + 1 < text.Length && char.IsDigit(text[i + 1]))
+            if (char.IsDigit(c) || (c == '-' && i + 1 < text.Length && char.IsDigit(text[i + 1])))
             {
                 int start = i;
                 i++;
@@ -685,7 +715,6 @@ public static class SyntaxHighlighter
     }
 
     // -------------------------------------------------------------------- yaml
-
     private static List<Token> ScanYaml(string text)
     {
         var tokens = new List<Token>();
@@ -762,7 +791,6 @@ public static class SyntaxHighlighter
     }
 
     // ------------------------------------------------------------------ markup
-
     private static List<Token> ScanMarkup(string text, HighlightState state)
     {
         var tokens = new List<Token>();
@@ -870,7 +898,6 @@ public static class SyntaxHighlighter
     }
 
     // --------------------------------------------------------------------- css
-
     private static List<Token> ScanCss(string text)
     {
         var tokens = new List<Token>();
@@ -934,7 +961,6 @@ public static class SyntaxHighlighter
     }
 
     // ---------------------------------------------------------------- markdown
-
     private static List<Token> ScanMarkdown(string text)
     {
         var tokens = new List<Token>();
@@ -1141,7 +1167,6 @@ public static class SyntaxHighlighter
     }
 
     // -------------------------------------------------------------------- diff
-
     private static List<Token> ScanDiff(string text)
     {
         var tokens = new List<Token>();
@@ -1179,7 +1204,6 @@ public static class SyntaxHighlighter
     }
 
     // ------------------------------------------------------------------ config
-
     private static List<Token> ScanConfig(string text)
     {
         var tokens = new List<Token>();
@@ -1235,4 +1259,12 @@ public static class SyntaxHighlighter
     }
 }
 
+/// <summary>Carry-over state between the lines of one block.</summary>
+public sealed class HighlightState
+{
+    public bool BlockComment { get; set; }
 
+    public string? BlockCommentEnd { get; set; }
+
+    public bool TripleString { get; set; }
+}

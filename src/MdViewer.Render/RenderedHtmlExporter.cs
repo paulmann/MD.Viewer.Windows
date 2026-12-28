@@ -41,7 +41,7 @@ public static class RenderedHtmlExporter
         renderer.Images.AllowRemoteImages = allowRemoteImages;
         renderer.SetDocument(document);
 
-        float contentWidth = MathF.Max(120f, width * scale - 2f * theme.Type.PagePaddingX * theme.Scale * scale);
+        float contentWidth = MathF.Max(120f, (width * scale) - (2f * theme.Type.PagePaddingX * theme.Scale * scale));
         DocumentLayout? layout = renderer.EnsureLayout(contentWidth);
         if (layout is not null)
         {
@@ -85,8 +85,8 @@ public static class RenderedHtmlExporter
         }
 
         float pad = 4f * scale;
-        int pixelWidth = (int)MathF.Ceiling(block.Width + pad * 2f);
-        int pixelHeight = (int)MathF.Ceiling(block.Height + pad * 2f);
+        int pixelWidth = (int)MathF.Ceiling(block.Width + (pad * 2f));
+        int pixelHeight = (int)MathF.Ceiling(block.Height + (pad * 2f));
         if (pixelWidth <= 0 || pixelHeight <= 0 || pixelWidth > 16_000 || pixelHeight > 16_000 || (long)pixelWidth * pixelHeight > 64_000_000)
         {
             return null;
@@ -116,8 +116,8 @@ public static class RenderedHtmlExporter
             var layout = new MdViewer.Render.Formulas.MathLayout(renderer.Fonts, theme.Colors.Text);
             MdViewer.Render.Formulas.MathBox box = layout.Build(lines, size, display: false);
             float pad = 1f * scale;
-            int pixelWidth = (int)MathF.Ceiling(box.Width + pad * 2f);
-            int pixelHeight = (int)MathF.Ceiling(box.Height + pad * 2f);
+            int pixelWidth = (int)MathF.Ceiling(box.Width + (pad * 2f));
+            int pixelHeight = (int)MathF.Ceiling(box.Height + (pad * 2f));
             if (pixelWidth <= 0 || pixelHeight <= 0)
             {
                 return null;

@@ -17,9 +17,9 @@ public static class KeyMapTests
             Harness.Equal("Ctrl+Shift+F", KeyMap.NormalizeChord("shift+ctrl+f"), "string order");
             Harness.Equal("Ctrl+H", KeyMap.NormalizeChord(" control + h "), "spaces");
             Harness.Equal("F5", KeyMap.NormalizeChord(Keys.F5), "function key");
-            Harness.Equal("", KeyMap.NormalizeChord(""), "empty");
-            Harness.Equal("", KeyMap.NormalizeChord(Keys.Control), "modifier only");
-            Harness.Equal("", KeyMap.NormalizeChord("ctrl+"), "no key");
+            Harness.Equal(string.Empty, KeyMap.NormalizeChord(string.Empty), "empty");
+            Harness.Equal(string.Empty, KeyMap.NormalizeChord(Keys.Control), "modifier only");
+            Harness.Equal(string.Empty, KeyMap.NormalizeChord("ctrl+"), "no key");
         });
 
         Harness.Test("defaults resolve and conflicts/unknown commands are rejected", () =>
@@ -106,12 +106,15 @@ public static class KeyMapTests
                 using var form = new MainForm(settings);
                 Harness.Equal("Ctrl+Shift+Q", form.KeyMap.ChordFor("find"), "persisted binding loaded");
                 Harness.False(form.ExecuteCommand("nope"), "unknown command ignored");
-                Harness.Equal("", new AppSettings().KeyBindingsJson, "default setting empty");
+                Harness.Equal(string.Empty, new AppSettings().KeyBindingsJson, "default setting empty");
             }
             finally
             {
                 AppSettings.DirectoryOverride = previousOverride;
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
 

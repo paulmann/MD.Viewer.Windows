@@ -29,6 +29,25 @@ public sealed class PaintContext : IDisposable
 
     public Palette Colors => Theme.Colors;
 
+    public static GraphicsPath RoundedPath(RectangleF rect, float radius)
+    {
+        var path = new GraphicsPath();
+        float r = MathF.Min(radius, MathF.Min(rect.Width, rect.Height) / 2f);
+        if (r <= 0.5f)
+        {
+            path.AddRectangle(rect);
+            return path;
+        }
+
+        float d = r * 2f;
+        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     /// <summary>Theme DIP → device pixels.</summary>
     public float Px(float dip) => dip * Theme.Scale * Fonts.DpiScale;
 
@@ -82,25 +101,6 @@ public sealed class PaintContext : IDisposable
         G.DrawPath(Pen(color, width), path);
     }
 
-    public static GraphicsPath RoundedPath(RectangleF rect, float radius)
-    {
-        var path = new GraphicsPath();
-        float r = MathF.Min(radius, MathF.Min(rect.Width, rect.Height) / 2f);
-        if (r <= 0.5f)
-        {
-            path.AddRectangle(rect);
-            return path;
-        }
-
-        float d = r * 2f;
-        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
     public void DrawRun(Run run, float dx, float dy)
     {
         TextStyle style = run.Style;
@@ -116,7 +116,7 @@ public sealed class PaintContext : IDisposable
         if (style.Background is Color background)
         {
             float pad = style.PaddingX;
-            var rect = new RectangleF(x, y + run.Ascent * 0.08f, run.Width, run.Ascent + (run.Height - run.Ascent) * 0.9f);
+            var rect = new RectangleF(x, y + (run.Ascent * 0.08f), run.Width, run.Ascent + ((run.Height - run.Ascent) * 0.9f));
             if (style.RoundedBackground)
             {
                 FillRound(rect, 4f * Theme.Scale, background);
@@ -134,7 +134,7 @@ public sealed class PaintContext : IDisposable
         {
             G.DrawString(run.Text, style.Font, Brush(style.Color), textX, y, TextFormat.Typographic);
             float underlineY = y + run.Ascent + 1.5f;
-            G.DrawLine(Pen(style.Color, MathF.Max(1f, Theme.Scale)), textX, underlineY, textX + run.Width - style.PaddingX * 2, underlineY);
+            G.DrawLine(Pen(style.Color, MathF.Max(1f, Theme.Scale)), textX, underlineY, textX + run.Width - (style.PaddingX * 2), underlineY);
         }
         else
         {
@@ -144,12 +144,12 @@ public sealed class PaintContext : IDisposable
         if (style.Underline && style.LinkUrl is null)
         {
             float underlineY = y + run.Ascent + 1.5f;
-            G.DrawLine(Pen(style.Color, MathF.Max(1f, Theme.Scale)), textX, underlineY, textX + run.Width - style.PaddingX * 2, underlineY);
+            G.DrawLine(Pen(style.Color, MathF.Max(1f, Theme.Scale)), textX, underlineY, textX + run.Width - (style.PaddingX * 2), underlineY);
         }
 
         if (style.Strike)
         {
-            float strikeY = y + run.Ascent * 0.62f;
+            float strikeY = y + (run.Ascent * 0.62f);
             G.DrawLine(Pen(style.Color, MathF.Max(1f, Theme.Scale)), textX, strikeY, textX + run.Width, strikeY);
         }
     }
@@ -180,4 +180,3 @@ public sealed class PaintContext : IDisposable
         _pens.Clear();
     }
 }
-

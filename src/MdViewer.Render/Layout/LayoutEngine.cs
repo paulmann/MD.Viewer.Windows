@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Globalization;
-using MdViewer.Core.Highlighting;
 using MdViewer.Core.Formulas;
+using MdViewer.Core.Highlighting;
 using MdViewer.Core.Markdown;
 using MdViewer.Core.Text;
 using MdViewer.Render.Formulas;
@@ -14,6 +14,9 @@ namespace MdViewer.Render.Layout;
 /// <summary>Measures a parsed document into positioned visuals for a given width.</summary>
 public sealed class LayoutEngine
 {
+    private const int CodeCollapseLines = 24;
+
+    private const int CodeCollapsePreview = 12;
     private readonly Theme _theme;
     private readonly FontBook _fonts;
     private readonly ImageCache _images;
@@ -42,8 +45,6 @@ public sealed class LayoutEngine
     }
 
     private Typography Type => _theme.Type;
-
-    private float Px(float dip) => dip * _theme.Scale * _fonts.DpiScale;
 
     public DocumentLayout Layout(MarkdownDocument document, float width, DocumentLayout? previous = null)
     {
@@ -99,8 +100,183 @@ public sealed class LayoutEngine
         return layout;
     }
 
-    // ------------------------------------------------------------- block flow
+    private static CodeDiffKind DiffKindOf(bool diff, string line)
+    {
+        if (!diff || line.Length == 0)
+        {
+            return CodeDiffKind.None;
+        }
 
+        if (line.StartsWith("+++", StringComparison.Ordinal) || line.StartsWith("---", StringComparison.Ordinal)
+            || line.StartsWith("diff ", StringComparison.Ordinal) || line.StartsWith("index ", StringComparison.Ordinal)
+            || line.StartsWith("Index:", StringComparison.Ordinal) || line.StartsWith("===", StringComparison.Ordinal))
+        {
+            return CodeDiffKind.Header;
+        }
+
+        if (line.StartsWith("@@", StringComparison.Ordinal))
+        {
+            return CodeDiffKind.Hunk;
+        }
+
+        return line[0] switch
+        {
+            '+' => CodeDiffKind.Added,
+            '-' => CodeDiffKind.Removed,
+            _ => CodeDiffKind.None,
+        };
+    }
+
+    private static TokenKind TokenKindOf(List<Token> tokens, int index)
+    {
+        int lo = 0;
+        int hi = tokens.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = (lo + hi) / 2;
+            Token token = tokens[mid];
+            if (index < token.Start)
+            {
+                hi = mid - 1;
+            }
+            else if (index >= token.Start + token.Length)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                return token.Kind;
+            }
+        }
+
+        return TokenKind.Plain;
+    }
+
+    // ------------------------------------------------------------------- math
+    private static Dictionary<string, string> CollectEquationTags(MarkdownDocument document)
+    {
+        var formulas = new List<string>();
+        void WalkInlines(Inline[]? inlines)
+        {
+            if (inlines is null)
+            {
+                return;
+            }
+
+            foreach (Inline inline in inlines)
+            {
+                switch (inline)
+                {
+                    case MathInline math:
+                        formulas.Add(math.Tex);
+                        break;
+                    case StyledInline styled:
+                        WalkInlines(styled.Children);
+                        break;
+                    case LinkInline link:
+                        WalkInlines(link.Children);
+                        break;
+                }
+            }
+        }
+
+        void WalkBlocks(IEnumerable<Block> blocks)
+        {
+            foreach (Block block in blocks)
+            {
+                switch (block)
+                {
+                    case MathBlock math:
+                        formulas.Add(math.Tex);
+                        break;
+                    case ParagraphBlock paragraph:
+                        WalkInlines(paragraph.Inlines);
+                        break;
+                    case HeadingBlock heading:
+                        WalkInlines(heading.Inlines);
+                        break;
+                    case QuoteBlock quote:
+                        WalkBlocks(quote.Children);
+                        break;
+                    case AlertBlock alert:
+                        WalkBlocks(alert.Children);
+                        break;
+                    case ListBlock list:
+                        foreach (ListItem item in list.Items)
+                        {
+                            WalkBlocks(item.Children);
+                        }
+
+                        break;
+                    case FootnoteSectionBlock footnotes:
+                        foreach (FootnoteNote note in footnotes.Notes)
+                        {
+                            WalkBlocks(note.Children);
+                        }
+
+                        break;
+                }
+            }
+        }
+
+        WalkBlocks(document.Blocks);
+        return EquationTags.Collect(formulas);
+    }
+
+    /// <summary>Keeps every column above <paramref name="floor"/> by taking width from the widest ones.</summary>
+    private static void ClampColumns(float[] widths, float available, float floor)
+    {
+        // Water-filling: raise the narrow columns to the floor, take the excess back
+        // from the others proportionally, and repeat in case another one fell below.
+        for (int pass = 0; pass < widths.Length; pass++)
+        {
+            bool raised = false;
+            float total = 0f;
+            for (int c = 0; c < widths.Length; c++)
+            {
+                if (widths[c] < floor)
+                {
+                    widths[c] = floor;
+                    raised = true;
+                }
+
+                total += widths[c];
+            }
+
+            if (!raised || total <= available)
+            {
+                return;
+            }
+
+            float excess = total - available;
+            float others = 0f;
+            for (int c = 0; c < widths.Length; c++)
+            {
+                if (widths[c] > floor)
+                {
+                    others += widths[c];
+                }
+            }
+
+            if (others <= 0)
+            {
+                return;
+            }
+
+            float scale = MathF.Max(0f, (others - excess) / others);
+            for (int c = 0; c < widths.Length; c++)
+            {
+                if (widths[c] > floor)
+                {
+                    widths[c] *= scale;
+                }
+            }
+        }
+    }
+
+    private float Px(float dip) => dip * _theme.Scale * _fonts.DpiScale;
+
+    // ------------------------------------------------------------- block flow
     private BlockLayout[] LayoutBlocks(Block[] blocks, float left, float width, ref float y, BlockLayout[]? previous = null)
     {
         var result = new List<BlockLayout>(blocks.Length);
@@ -198,12 +374,12 @@ public sealed class LayoutEngine
             case TableBlock table:
                 return LayoutTable(table, left, width, ref y);
             case ThematicBreakBlock:
-            {
-                float height = Px(26f);
-                var visual = new DividerVisual { Source = block, Ctx = _context, Top = y, Left = left, Width = width, Height = height };
-                y += height;
-                return visual;
-            }
+                {
+                    float height = Px(26f);
+                    var visual = new DividerVisual { Source = block, Ctx = _context, Top = y, Left = left, Width = width, Height = height };
+                    y += height;
+                    return visual;
+                }
 
             case ImageBlock image:
                 return LayoutImage(image, left, width, ref y);
@@ -220,16 +396,15 @@ public sealed class LayoutEngine
             case FootnoteSectionBlock footnotes:
                 return LayoutFootnotes(footnotes, left, width, ref y);
             default:
-            {
-                var visual = new DividerVisual { Source = block, Ctx = _context, Top = y, Left = left, Width = width, Height = Px(8f) };
-                y += Px(8f);
-                return visual;
-            }
+                {
+                    var visual = new DividerVisual { Source = block, Ctx = _context, Top = y, Left = left, Width = width, Height = Px(8f) };
+                    y += Px(8f);
+                    return visual;
+                }
         }
     }
 
     // --------------------------------------------------------------- headings
-
     private BlockLayout LayoutHeading(HeadingBlock heading, float left, float width, ref float y)
     {
         float size = Type.HeadingSizes[Math.Clamp(heading.Level - 1, 0, 5)] * _theme.Scale;
@@ -290,7 +465,6 @@ public sealed class LayoutEngine
     };
 
     // ------------------------------------------------------------------- code
-
     private BlockLayout LayoutCode(CodeBlock code, float left, float width, ref float y)
     {
         // Graphviz DOT, D2 and PlantUML subsets are translated to Mermaid and drawn natively.
@@ -328,7 +502,7 @@ public sealed class LayoutEngine
         float gutter = lineNumbers
             ? _fonts.Measure(new string('0', rawLines.Length.ToString(CultureInfo.InvariantCulture).Length), mono) + Px(18f)
             : 0f;
-        float available = MathF.Max(Px(40f), width - padding * 2f - gutter);
+        float available = MathF.Max(Px(40f), width - (padding * 2f) - gutter);
 
         var lines = new List<CodeLine>(Math.Min(rawLines.Length, visibleLogical) + 4);
         int offset = 0;
@@ -410,7 +584,7 @@ public sealed class LayoutEngine
 
         float contentHeight = lines.Sum(l => l.Height);
         float collapseBar = collapsed ? Px(30f) : 0f;
-        float height = header + padding + contentHeight + collapseBar + padding * 0.75f;
+        float height = header + padding + contentHeight + collapseBar + (padding * 0.75f);
 
         var visual = new CodeVisual
         {
@@ -452,36 +626,6 @@ public sealed class LayoutEngine
         Ascent = ascent,
     };
 
-    private const int CodeCollapseLines = 24;
-    private const int CodeCollapsePreview = 12;
-
-    private static CodeDiffKind DiffKindOf(bool diff, string line)
-    {
-        if (!diff || line.Length == 0)
-        {
-            return CodeDiffKind.None;
-        }
-
-        if (line.StartsWith("+++", StringComparison.Ordinal) || line.StartsWith("---", StringComparison.Ordinal)
-            || line.StartsWith("diff ", StringComparison.Ordinal) || line.StartsWith("index ", StringComparison.Ordinal)
-            || line.StartsWith("Index:", StringComparison.Ordinal) || line.StartsWith("===", StringComparison.Ordinal))
-        {
-            return CodeDiffKind.Header;
-        }
-
-        if (line.StartsWith("@@", StringComparison.Ordinal))
-        {
-            return CodeDiffKind.Hunk;
-        }
-
-        return line[0] switch
-        {
-            '+' => CodeDiffKind.Added,
-            '-' => CodeDiffKind.Removed,
-            _ => CodeDiffKind.None,
-        };
-    }
-
     private Color DiffColor(CodeDiffKind kind, TokenKind token) => kind switch
     {
         CodeDiffKind.Added => _theme.Colors.DiffAddText,
@@ -506,103 +650,6 @@ public sealed class LayoutEngine
         _ => _theme.Colors.CodeText,
     };
 
-    private static TokenKind TokenKindOf(List<Token> tokens, int index)
-    {
-        int lo = 0;
-        int hi = tokens.Count - 1;
-        while (lo <= hi)
-        {
-            int mid = (lo + hi) / 2;
-            Token token = tokens[mid];
-            if (index < token.Start)
-            {
-                hi = mid - 1;
-            }
-            else if (index >= token.Start + token.Length)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                return token.Kind;
-            }
-        }
-
-        return TokenKind.Plain;
-    }
-
-    // ------------------------------------------------------------------- math
-
-    private static Dictionary<string, string> CollectEquationTags(MarkdownDocument document)
-    {
-        var formulas = new List<string>();
-        void WalkInlines(Inline[]? inlines)
-        {
-            if (inlines is null)
-            {
-                return;
-            }
-
-            foreach (Inline inline in inlines)
-            {
-                switch (inline)
-                {
-                    case MathInline math:
-                        formulas.Add(math.Tex);
-                        break;
-                    case StyledInline styled:
-                        WalkInlines(styled.Children);
-                        break;
-                    case LinkInline link:
-                        WalkInlines(link.Children);
-                        break;
-                }
-            }
-        }
-
-        void WalkBlocks(IEnumerable<Block> blocks)
-        {
-            foreach (Block block in blocks)
-            {
-                switch (block)
-                {
-                    case MathBlock math:
-                        formulas.Add(math.Tex);
-                        break;
-                    case ParagraphBlock paragraph:
-                        WalkInlines(paragraph.Inlines);
-                        break;
-                    case HeadingBlock heading:
-                        WalkInlines(heading.Inlines);
-                        break;
-                    case QuoteBlock quote:
-                        WalkBlocks(quote.Children);
-                        break;
-                    case AlertBlock alert:
-                        WalkBlocks(alert.Children);
-                        break;
-                    case ListBlock list:
-                        foreach (ListItem item in list.Items)
-                        {
-                            WalkBlocks(item.Children);
-                        }
-
-                        break;
-                    case FootnoteSectionBlock footnotes:
-                        foreach (FootnoteNote note in footnotes.Notes)
-                        {
-                            WalkBlocks(note.Children);
-                        }
-
-                        break;
-                }
-            }
-        }
-
-        WalkBlocks(document.Blocks);
-        return EquationTags.Collect(formulas);
-    }
-
     private BlockLayout LayoutMath(MathBlock math, float left, float width, ref float y)
     {
         float pad = Px(18f);
@@ -612,14 +659,14 @@ public sealed class LayoutEngine
         MathBox box = new MathLayout(_fonts, _theme.Colors.Text).Build(lines, size, display: true);
 
         // A long display formula shrinks until it fits the page instead of overflowing.
-        float available = MathF.Max(120f, width - pad * 2f);
+        float available = MathF.Max(120f, width - (pad * 2f));
         for (int attempt = 0; attempt < 10 && box.Width > available && size > 9f; attempt++)
         {
             size *= 0.88f;
             box = new MathLayout(_fonts, _theme.Colors.Text).Build(lines, size, display: true);
         }
 
-        float height = box.Height + pad * 2f;
+        float height = box.Height + (pad * 2f);
         var visual = new MathBlockVisual
         {
             Source = math,
@@ -638,7 +685,6 @@ public sealed class LayoutEngine
     }
 
     // ---------------------------------------------------------------- quotes
-
     private BlockLayout LayoutQuote(QuoteBlock quote, float left, float width, ref float y)
     {
         float padX = Px(18f);
@@ -691,7 +737,6 @@ public sealed class LayoutEngine
     }
 
     // ------------------------------------------------------------------ lists
-
     private BlockLayout LayoutDetails(DetailsBlock details, float left, float width, ref float y)
     {
         float padX = Px(12f);
@@ -787,7 +832,6 @@ public sealed class LayoutEngine
     }
 
     // ----------------------------------------------------------------- tables
-
     private BlockLayout LayoutTable(TableBlock table, float left, float width, ref float y)
     {
         int columns = table.Headers.Length;
@@ -824,6 +868,7 @@ public sealed class LayoutEngine
             }
 
             preferred[c] = maxWidth + padX;
+
             // A long unbroken token (a URL inside a cell) must not dictate the column:
             // the shaper breaks it by characters, so the floor stays modest.
             minimum[c] = MathF.Max(MathF.Min(maxWord + padX, Px(132f)), Px(48f));
@@ -839,7 +884,7 @@ public sealed class LayoutEngine
             float weightSum = preferred.Sum();
             for (int c = 0; c < columns; c++)
             {
-                widths[c] = preferred[c] + extra * (weightSum <= 0 ? 1f / columns : preferred[c] / weightSum);
+                widths[c] = preferred[c] + (extra * (weightSum <= 0 ? 1f / columns : preferred[c] / weightSum));
             }
         }
         else
@@ -856,7 +901,7 @@ public sealed class LayoutEngine
                 for (int c = 0; c < columns; c++)
                 {
                     float share = preferredExtra <= 0 ? 1f / columns : (preferred[c] - minimum[c]) / preferredExtra;
-                    widths[c] = minimum[c] + flexible * share;
+                    widths[c] = minimum[c] + (flexible * share);
                 }
             }
             else
@@ -932,6 +977,7 @@ public sealed class LayoutEngine
             IsGlossary = table.IsGlossary,
             Top = y,
             Left = left,
+
             // The drawn border follows the columns, not the page: they are equal by
             // construction once the sum is pinned to the available width.
             Width = widths.Sum(),
@@ -940,57 +986,6 @@ public sealed class LayoutEngine
 
         y += height;
         return visual;
-    }
-
-    /// <summary>Keeps every column above <paramref name="floor"/> by taking width from the widest ones.</summary>
-    private static void ClampColumns(float[] widths, float available, float floor)
-    {
-        // Water-filling: raise the narrow columns to the floor, take the excess back
-        // from the others proportionally, and repeat in case another one fell below.
-        for (int pass = 0; pass < widths.Length; pass++)
-        {
-            bool raised = false;
-            float total = 0f;
-            for (int c = 0; c < widths.Length; c++)
-            {
-                if (widths[c] < floor)
-                {
-                    widths[c] = floor;
-                    raised = true;
-                }
-
-                total += widths[c];
-            }
-
-            if (!raised || total <= available)
-            {
-                return;
-            }
-
-            float excess = total - available;
-            float others = 0f;
-            for (int c = 0; c < widths.Length; c++)
-            {
-                if (widths[c] > floor)
-                {
-                    others += widths[c];
-                }
-            }
-
-            if (others <= 0)
-            {
-                return;
-            }
-
-            float scale = MathF.Max(0f, (others - excess) / others);
-            for (int c = 0; c < widths.Length; c++)
-            {
-                if (widths[c] > floor)
-                {
-                    widths[c] *= scale;
-                }
-            }
-        }
     }
 
     private Inline[] ParseCellInlines(string cell)
@@ -1011,7 +1006,6 @@ public sealed class LayoutEngine
     }
 
     // ----------------------------------------------------------------- images
-
     private BlockLayout LayoutImage(ImageBlock image, float left, float width, ref float y)
     {
         ImageAsset asset = _images.Resolve(image.Url);
@@ -1055,7 +1049,7 @@ public sealed class LayoutEngine
         }
 
         float totalHeight = imageHeight + captionHeight;
-        float imageLeft = left + (width - imageWidth) / 2f;
+        float imageLeft = left + ((width - imageWidth) / 2f);
 
         var visual = new ImageVisual
         {
@@ -1082,7 +1076,6 @@ public sealed class LayoutEngine
     }
 
     // ------------------------------------------------------------------- html
-
     private BlockLayout LayoutHtml(HtmlBlock html, float left, float width, ref float y)
     {
         Font mono = _fonts.MonoFont(Type.MonoSize * 0.94f * _theme.Scale);
@@ -1106,7 +1099,6 @@ public sealed class LayoutEngine
     }
 
     // ----------------------------------------------------------------- chains
-
     private BlockLayout LayoutChain(ChainBlock chain, float left, float width, ref float y)
     {
         Font font = _fonts.UiFont(Type.BaseSize * 0.86f * _theme.Scale);
@@ -1135,7 +1127,7 @@ public sealed class LayoutEngine
             }
 
             float textWidth = _fonts.Measure(part.Text, font);
-            float chipWidth = textWidth + padX * 2f;
+            float chipWidth = textWidth + (padX * 2f);
             if (x + chipWidth > left + width && x > left)
             {
                 x = left;
@@ -1163,7 +1155,6 @@ public sealed class LayoutEngine
     }
 
     // ------------------------------------------------------------ definitions
-
     private BlockLayout LayoutDefinitions(DefinitionListBlock block, float left, float width, ref float y)
     {
         float start = y;
@@ -1202,7 +1193,6 @@ public sealed class LayoutEngine
     }
 
     // -------------------------------------------------------------------- toc
-
     private BlockLayout LayoutToc(float left, float width, ref float y)
     {
         if (_document.Outline.Count == 0)
@@ -1251,7 +1241,6 @@ public sealed class LayoutEngine
     }
 
     // ---------------------------------------------------------------- mermaid
-
     private BlockLayout? TryCreateDiagramVisual(Block source, string sourceText, float left, float width, ref float y)
     {
         if (!MdViewer.Core.Diagrams.MermaidDiagrams.TryParseCached(sourceText, out MdViewer.Core.Diagrams.MermaidDiagram? model, out _) || model is null)
@@ -1311,7 +1300,7 @@ public sealed class LayoutEngine
         Font mono = _fonts.MonoFont(Type.MonoSize * 0.9f * _theme.Scale);
         float lineHeight = _fonts.Metrics(mono).LineSpacing;
         int lines = Math.Max(1, block.Source.Split('\n').Length);
-        float height = Px(30f) + lines * lineHeight + Px(18f);
+        float height = Px(30f) + (lines * lineHeight) + Px(18f);
 
         var visual = new MermaidVisual
         {
@@ -1330,7 +1319,6 @@ public sealed class LayoutEngine
     }
 
     // -------------------------------------------------------------- footnotes
-
     private BlockLayout LayoutFootnotes(FootnoteSectionBlock block, float left, float width, ref float y)
     {
         float start = y + Px(10f);
@@ -1375,11 +1363,3 @@ public sealed class LayoutEngine
         return visual;
     }
 }
-
-
-
-
-
-
-
-

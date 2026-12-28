@@ -17,9 +17,12 @@ namespace MdViewer.Render;
 /// </summary>
 public sealed class MarkdownRenderer : IDisposable
 {
+    private const int MaxBitmapSide = 32_000;
+
+    private const long MaxBitmapPixels = 64_000_000;
+    private readonly ImageCache _images = new();
     private Theme _theme;
     private FontBook _fonts;
-    private readonly ImageCache _images = new();
     private LayoutEngine? _engine;
     private DocumentLayout? _layout;
     private float _layoutWidth = -1f;
@@ -33,6 +36,8 @@ public sealed class MarkdownRenderer : IDisposable
         _theme = theme;
         _fonts = new FontBook(dpiScale);
     }
+
+    public event EventHandler? LayoutChanged;
 
     public Theme Theme => _theme;
 
@@ -48,8 +53,6 @@ public sealed class MarkdownRenderer : IDisposable
     public int LastPaintedBlocks { get; private set; }
 
     public RenderSettings Settings { get; set; } = new();
-
-    public event EventHandler? LayoutChanged;
 
     public void SetTheme(Theme theme)
     {
@@ -101,14 +104,6 @@ public sealed class MarkdownRenderer : IDisposable
         _layoutSignature = null;
         _engine = null;
     }
-
-    private static string Signature(RenderSettings settings) =>
-        $"{settings.NumberHeadings}|{settings.CodeLineNumbers}|{settings.WrapCode}|{settings.UnderlineLinks}|{settings.CollapseCode}|{ExpandedKey(settings)}";
-
-    private static string ExpandedKey(RenderSettings settings) =>
-        settings.ExpandedCode is { Count: > 0 } expanded
-            ? string.Join(",", expanded.OrderBy(id => id, StringComparer.Ordinal))
-            : string.Empty;
 
     /// <summary>Expands or collapses a code card; the next layout reflects the new state.</summary>
     public void ToggleCodeExpanded(string anchorId)
@@ -234,16 +229,13 @@ public sealed class MarkdownRenderer : IDisposable
         g.Restore(state);
     }
 
-    private const int MaxBitmapSide = 32_000;
-    private const long MaxBitmapPixels = 64_000_000;
-
     /// <summary>Renders the whole document to a bitmap (headless export / tests).</summary>
     public Bitmap RenderToBitmap(float width, int maxHeight = 0)
     {
         Typography type = _theme.Type;
         float dpi = _fonts.DpiScale;
         float padding = type.PagePaddingX * _theme.Scale * dpi;
-        float contentWidth = MathF.Max(120f, width - padding * 2f);
+        float contentWidth = MathF.Max(120f, width - (padding * 2f));
         DocumentLayout layout = EnsureLayout(contentWidth)!;
 
         int pixelWidth = (int)Math.Ceiling(width);
@@ -269,5 +261,12 @@ public sealed class MarkdownRenderer : IDisposable
         _fonts.Dispose();
         _images.Dispose();
     }
-}
 
+    private static string Signature(RenderSettings settings) =>
+        $"{settings.NumberHeadings}|{settings.CodeLineNumbers}|{settings.WrapCode}|{settings.UnderlineLinks}|{settings.CollapseCode}|{ExpandedKey(settings)}";
+
+    private static string ExpandedKey(RenderSettings settings) =>
+        settings.ExpandedCode is { Count: > 0 } expanded
+            ? string.Join(",", expanded.OrderBy(id => id, StringComparer.Ordinal))
+            : string.Empty;
+}

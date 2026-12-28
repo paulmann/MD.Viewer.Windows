@@ -17,6 +17,13 @@ public static class AstDump
         return sb.ToString().TrimEnd('\n');
     }
 
+    public static string Inline(Inline[] inlines)
+    {
+        var sb = new StringBuilder();
+        AppendInline(inlines, sb);
+        return sb.ToString();
+    }
+
     private static void Line(StringBuilder sb, string text)
     {
         sb.Append(text).Append('\n');
@@ -30,22 +37,22 @@ public static class AstDump
         switch (block)
         {
             case HeadingBlock h:
-            {
-                string head = $"h{h.Level} #{h.Id}" + (h.Number is null ? "" : $" [{h.Number}]") + ": " + Inline(h.Inlines);
-                Line(sb, head);
-                break;
-            }
+                {
+                    string head = $"h{h.Level} #{h.Id}" + (h.Number is null ? string.Empty : $" [{h.Number}]") + ": " + Inline(h.Inlines);
+                    Line(sb, head);
+                    break;
+                }
 
             case ParagraphBlock p:
                 Line(sb, "p: " + Inline(p.Inlines));
                 break;
 
             case CodeBlock c:
-            {
-                string head = $"code({c.Language ?? "-"})" + (c.Title is null ? "" : $" title='{c.Title}'") + ": ";
-                Line(sb, head + c.Text.Replace("\n", "\\n"));
-                break;
-            }
+                {
+                    string head = $"code({c.Language ?? "-"})" + (c.Title is null ? string.Empty : $" title='{c.Title}'") + ": ";
+                    Line(sb, head + c.Text.Replace("\n", "\\n"));
+                    break;
+                }
 
             case MermaidBlock m:
                 Line(sb, "mermaid: " + m.Source.Replace("\n", "\\n"));
@@ -101,17 +108,17 @@ public static class AstDump
                 break;
 
             case TableBlock t:
-            {
-                string head = $"table({string.Join('|', t.Aligns)}) " + string.Join('|', t.Headers) + (t.IsGlossary ? " glossary" : "");
-                Line(sb, head);
-                foreach (string[] row in t.Rows)
                 {
-                    Indent(sb, level + 1);
-                    Line(sb, "row: " + string.Join('|', row));
-                }
+                    string head = $"table({string.Join('|', t.Aligns)}) " + string.Join('|', t.Headers) + (t.IsGlossary ? " glossary" : string.Empty);
+                    Line(sb, head);
+                    foreach (string[] row in t.Rows)
+                    {
+                        Indent(sb, level + 1);
+                        Line(sb, "row: " + string.Join('|', row));
+                    }
 
-                break;
-            }
+                    break;
+                }
 
             case DefinitionListBlock d:
                 Line(sb, "deflist");
@@ -133,11 +140,11 @@ public static class AstDump
                 break;
 
             case ImageBlock img:
-            {
-                string head = $"image: {img.Url} alt='{img.Alt}'" + (img.Width is null ? "" : $" w={img.Width}");
-                Line(sb, head);
-                break;
-            }
+                {
+                    string head = $"image: {img.Url} alt='{img.Alt}'" + (img.Width is null ? string.Empty : $" w={img.Width}");
+                    Line(sb, head);
+                    break;
+                }
 
             case HtmlBlock html:
                 Line(sb, "html: " + html.Html.Replace("\n", "\\n"));
@@ -165,13 +172,6 @@ public static class AstDump
                 Line(sb, block.GetType().Name);
                 break;
         }
-    }
-
-    public static string Inline(Inline[] inlines)
-    {
-        var sb = new StringBuilder();
-        AppendInline(inlines, sb);
-        return sb.ToString();
     }
 
     private static void AppendInline(Inline[] inlines, StringBuilder sb)

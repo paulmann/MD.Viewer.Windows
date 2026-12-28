@@ -1,12 +1,5 @@
 namespace MdViewer.Core.Formulas;
 
-/// <summary>
-/// TeX math syntax tree. The parser is deliberately independent of the renderer:
-/// layout and GDI+ painting live in <c>MdViewer.Render.Math</c>, so exports and
-/// future formats can walk the same tree.
-/// </summary>
-public abstract class MathNode;
-
 /// <summary>Atoms inside a row (spacing depends on <see cref="MathAtomKind"/>).</summary>
 public enum MathAtomKind
 {
@@ -33,6 +26,37 @@ public enum MathTextStyle
     SansSerif,
 }
 
+/// <summary>Where the decoration of a <see cref="MathStack"/> sits.</summary>
+public enum MathStackMark
+{
+    None,
+    OverBrace,
+    UnderBrace,
+}
+
+public enum MathFrameKind
+{
+    /// <summary>\boxed — square frame, no padding.</summary>
+    Box,
+
+    /// <summary>\fbox — frame with a little padding.</summary>
+    Padded,
+}
+
+public enum MathCancelKind
+{
+    Forward,
+    Backward,
+    Both,
+}
+
+/// <summary>
+/// TeX math syntax tree. The parser is deliberately independent of the renderer:
+/// layout and GDI+ painting live in <c>MdViewer.Render.Math</c>, so exports and
+/// future formats can walk the same tree.
+/// </summary>
+public abstract class MathNode;
+
 /// <summary>One character (or a ligature such as "∑") with its spacing class.</summary>
 public sealed class MathAtom(string text, MathAtomKind kind, bool italic = false) : MathNode
 {
@@ -56,9 +80,9 @@ public sealed class MathText(string text, MathTextStyle style = MathTextStyle.Up
 
 public sealed class MathRow(IReadOnlyList<MathNode> children) : MathNode
 {
-    public IReadOnlyList<MathNode> Children { get; } = children;
-
     public static MathRow Empty { get; } = new([]);
+
+    public IReadOnlyList<MathNode> Children { get; } = children;
 }
 
 public sealed class MathFraction(MathNode numerator, MathNode denominator, bool barred) : MathNode
@@ -138,14 +162,6 @@ public sealed class MathStyle(bool display, MathNode body) : MathNode
     public MathNode Body { get; } = body;
 }
 
-/// <summary>Where the decoration of a <see cref="MathStack"/> sits.</summary>
-public enum MathStackMark
-{
-    None,
-    OverBrace,
-    UnderBrace,
-}
-
 /// <summary>
 /// Anything above and/or below a base: <c>\overset</c>, <c>\underset</c>, <c>\stackrel</c>,
 /// the braces, and the limits TeX attaches to an operator.
@@ -170,27 +186,11 @@ public sealed class MathStacked(IReadOnlyList<MathNode> lines, float scale) : Ma
     public float Scale { get; } = scale;
 }
 
-public enum MathFrameKind
-{
-    /// <summary>\boxed — square frame, no padding.</summary>
-    Box,
-
-    /// <summary>\fbox — frame with a little padding.</summary>
-    Padded,
-}
-
 public sealed class MathFramed(MathNode body, MathFrameKind kind) : MathNode
 {
     public MathNode Body { get; } = body;
 
     public MathFrameKind Kind { get; } = kind;
-}
-
-public enum MathCancelKind
-{
-    Forward,
-    Backward,
-    Both,
 }
 
 /// <summary>A struck-through fragment: \cancel, \bcancel, \xcancel.</summary>

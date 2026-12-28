@@ -156,4 +156,3 @@ public sealed class ShapedText
 
     public bool IsEmpty => Lines.Count == 0 || Lines.All(l => l.IsEmpty);
 }
-

@@ -80,10 +80,6 @@ public static class DocxImporter
 
             return blocks.Count == 0 ? string.Empty : string.Join("\n\n", blocks) + "\n";
         }
-        catch (FormatException)
-        {
-            throw;
-        }
         catch (InvalidDataException ex)
         {
             throw new FormatException("not a DOCX package: " + ex.Message, ex);

@@ -184,14 +184,6 @@ public static class ThemeCatalog
     /// <summary>Convenience: theme id/auto resolution plus palette JSON in one step.</summary>
     public static Theme Resolve(string? id, string? paletteJson) => ApplyPaletteJson(Resolve(id), paletteJson);
 
-    private static bool IsPaletteColor(string name)
-    {
-        System.Reflection.PropertyInfo? property = typeof(Palette).GetProperty(
-            name,
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
-        return property is { CanWrite: true } && property.PropertyType == typeof(Color);
-    }
-
     /// <summary>Reads the Windows "Choose your default app mode" setting (Personalize).</summary>
     public static bool SystemPrefersDark()
     {
@@ -220,12 +212,17 @@ public static class ThemeCatalog
         return false;
     }
 
+    private static bool IsPaletteColor(string name)
+    {
+        System.Reflection.PropertyInfo? property = typeof(Palette).GetProperty(
+            name,
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+        return property is { CanWrite: true } && property.PropertyType == typeof(Color);
+    }
+
     /// <summary>Resolves <c>auto</c> against the current system setting.</summary>
     public static Theme Resolve(string? id) =>
         string.Equals(id, "auto", StringComparison.OrdinalIgnoreCase) || string.Equals(id, "system", StringComparison.OrdinalIgnoreCase)
             ? SystemPrefersDark() ? Dark : Light
             : Get(id);
 }
-
-
-

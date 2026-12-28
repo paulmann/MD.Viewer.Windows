@@ -25,6 +25,8 @@ public sealed record TextFileContent(string Text, TextEncodingKind Encoding, str
 /// </summary>
 public static class TextFile
 {
+    public const long MaxReadBytes = WebFetch.MaxDocumentBytes;
+
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
     private static readonly UTF8Encoding Utf8NoBom = new(false);
     private static readonly UTF8Encoding Utf8WithBom = new(true);
@@ -34,8 +36,6 @@ public static class TextFile
         // Windows-1251 lives in the code-pages provider; registering it has no package cost.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
-
-    public const long MaxReadBytes = WebFetch.MaxDocumentBytes;
 
     /// <summary>
     /// Reads a file with the document size cap enforced on the stream itself (a file that grows
@@ -113,61 +113,6 @@ public static class TextFile
         }
     }
 
-    private static bool TryDecodeCharset(byte[] data, string? charset, out TextFileContent? content)
-    {
-        content = null;
-        if (string.IsNullOrWhiteSpace(charset))
-        {
-            return false;
-        }
-
-        string name = charset.Trim().Trim('"').ToLowerInvariant();
-        if (name.Length > 64 || name.Any(c => c < 0x20 || c > 0x7E))
-        {
-            return false;
-        }
-
-        switch (name)
-        {
-            case "utf-8" or "utf8" or "us-ascii" or "ascii":
-                // Strict UTF-8 with the Windows-1251 fallback below handles these best.
-                return false;
-
-            case "utf-16" or "utf16" or "utf-16le" or "unicode":
-            {
-                int offset = Utf16Offset(data, littleEndian: true);
-                content = new TextFileContent(Encoding.Unicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16LE);
-                return true;
-            }
-
-            case "utf-16be":
-            {
-                int offset = Utf16Offset(data, littleEndian: false);
-                content = new TextFileContent(Encoding.BigEndianUnicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16BE);
-                return true;
-            }
-
-            case "windows-1251" or "cp1251" or "1251":
-                content = new TextFileContent(DecodeWindows1251(data), TextEncodingKind.Windows1251);
-                return true;
-        }
-
-        try
-        {
-            Encoding encoding = Encoding.GetEncoding(name);
-            content = new TextFileContent(encoding.GetString(data), TextEncodingKind.Other, encoding.WebName);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (NotSupportedException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>Re-decodes the same bytes with a user-chosen encoding (File → Encoding → reload as…).</summary>
     public static TextFileContent DecodeAs(byte[] bytes, TextEncodingKind kind)
     {
@@ -212,25 +157,25 @@ public static class TextFile
         switch (kind)
         {
             case TextEncodingKind.Utf8Bom:
-            {
-                byte[] body = Utf8WithBom.GetBytes(value);
-                byte[] preamble = [0xEF, 0xBB, 0xBF];
-                return Concat(preamble, body);
-            }
+                {
+                    byte[] body = Utf8WithBom.GetBytes(value);
+                    byte[] preamble = [0xEF, 0xBB, 0xBF];
+                    return Concat(preamble, body);
+                }
 
             case TextEncodingKind.Utf16LE:
-            {
-                byte[] body = Encoding.Unicode.GetBytes(value);
-                byte[] preamble = [0xFF, 0xFE];
-                return Concat(preamble, body);
-            }
+                {
+                    byte[] body = Encoding.Unicode.GetBytes(value);
+                    byte[] preamble = [0xFF, 0xFE];
+                    return Concat(preamble, body);
+                }
 
             case TextEncodingKind.Utf16BE:
-            {
-                byte[] body = Encoding.BigEndianUnicode.GetBytes(value);
-                byte[] preamble = [0xFE, 0xFF];
-                return Concat(preamble, body);
-            }
+                {
+                    byte[] body = Encoding.BigEndianUnicode.GetBytes(value);
+                    byte[] preamble = [0xFE, 0xFF];
+                    return Concat(preamble, body);
+                }
 
             case TextEncodingKind.Windows1251:
                 return Windows1251().GetBytes(value);
@@ -296,6 +241,61 @@ public static class TextFile
             }
 
             throw;
+        }
+    }
+
+    private static bool TryDecodeCharset(byte[] data, string? charset, out TextFileContent? content)
+    {
+        content = null;
+        if (string.IsNullOrWhiteSpace(charset))
+        {
+            return false;
+        }
+
+        string name = charset.Trim().Trim('"').ToLowerInvariant();
+        if (name.Length > 64 || name.Any(c => c < 0x20 || c > 0x7E))
+        {
+            return false;
+        }
+
+        switch (name)
+        {
+            case "utf-8" or "utf8" or "us-ascii" or "ascii":
+                // Strict UTF-8 with the Windows-1251 fallback below handles these best.
+                return false;
+
+            case "utf-16" or "utf16" or "utf-16le" or "unicode":
+                {
+                    int offset = Utf16Offset(data, littleEndian: true);
+                    content = new TextFileContent(Encoding.Unicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16LE);
+                    return true;
+                }
+
+            case "utf-16be":
+                {
+                    int offset = Utf16Offset(data, littleEndian: false);
+                    content = new TextFileContent(Encoding.BigEndianUnicode.GetString(data, offset, data.Length - offset), TextEncodingKind.Utf16BE);
+                    return true;
+                }
+
+            case "windows-1251" or "cp1251" or "1251":
+                content = new TextFileContent(DecodeWindows1251(data), TextEncodingKind.Windows1251);
+                return true;
+        }
+
+        try
+        {
+            Encoding encoding = Encoding.GetEncoding(name);
+            content = new TextFileContent(encoding.GetString(data), TextEncodingKind.Other, encoding.WebName);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
         }
     }
 

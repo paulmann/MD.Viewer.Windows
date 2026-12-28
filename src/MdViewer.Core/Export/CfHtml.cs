@@ -60,30 +60,6 @@ public static class CfHtml
         return Build(payload, 0, payload.Length, StartMarker.Length, StartMarker.Length + content.Length);
     }
 
-    private static string Build(string payload, int startHtml, int endHtml, int startFragment, int endFragment)
-    {
-        string zeroHeader = string.Format(System.Globalization.CultureInfo.InvariantCulture, HeaderFormat, 0, 0, 0, 0);
-        int headerLength = Encoding.UTF8.GetByteCount(zeroHeader);
-        int byteStartHtml = headerLength + ByteOffset(payload, startHtml);
-        int byteEndHtml = headerLength + ByteOffset(payload, endHtml);
-        int byteStartFragment = headerLength + ByteOffset(payload, startFragment);
-        int byteEndFragment = headerLength + ByteOffset(payload, endFragment);
-        string header = string.Format(
-            System.Globalization.CultureInfo.InvariantCulture,
-            HeaderFormat,
-            byteStartHtml,
-            byteEndHtml,
-            byteStartFragment,
-            byteEndFragment);
-        return header + payload;
-    }
-
-    private static int ByteOffset(string text, int charIndex)
-    {
-        int index = Math.Clamp(charIndex, 0, text.Length);
-        return Encoding.UTF8.GetByteCount(text.AsSpan(0, index));
-    }
-
     /// <summary>
     /// Parses a CF_HTML payload back: validates the header and extracts the HTML
     /// context and the fragment. Used by the offset tests.
@@ -177,6 +153,30 @@ public static class CfHtml
         }
 
         return true;
+    }
+
+    private static string Build(string payload, int startHtml, int endHtml, int startFragment, int endFragment)
+    {
+        string zeroHeader = string.Format(System.Globalization.CultureInfo.InvariantCulture, HeaderFormat, 0, 0, 0, 0);
+        int headerLength = Encoding.UTF8.GetByteCount(zeroHeader);
+        int byteStartHtml = headerLength + ByteOffset(payload, startHtml);
+        int byteEndHtml = headerLength + ByteOffset(payload, endHtml);
+        int byteStartFragment = headerLength + ByteOffset(payload, startFragment);
+        int byteEndFragment = headerLength + ByteOffset(payload, endFragment);
+        string header = string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            HeaderFormat,
+            byteStartHtml,
+            byteEndHtml,
+            byteStartFragment,
+            byteEndFragment);
+        return header + payload;
+    }
+
+    private static int ByteOffset(string text, int charIndex)
+    {
+        int index = Math.Clamp(charIndex, 0, text.Length);
+        return Encoding.UTF8.GetByteCount(text.AsSpan(0, index));
     }
 
     private static bool ValidRange(byte[] bytes, int start, int end) =>

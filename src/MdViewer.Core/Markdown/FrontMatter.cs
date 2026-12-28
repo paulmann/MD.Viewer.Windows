@@ -34,42 +34,6 @@ public sealed class FrontMatter
 
     public IReadOnlyList<string> Tags => List("tags");
 
-    public string? String(string key) =>
-        Values.TryGetValue(key, out var value) && value is string s ? s : null;
-
-    public bool Flag(string key, bool fallback = false)
-    {
-        if (!Values.TryGetValue(key, out var value))
-        {
-            return fallback;
-        }
-
-        return value switch
-        {
-            bool b => b,
-            string s => s.Equals("true", StringComparison.OrdinalIgnoreCase) || s.Equals("yes", StringComparison.OrdinalIgnoreCase),
-            _ => fallback,
-        };
-    }
-
-    public bool? NullableFlag(string key) =>
-        Values.ContainsKey(key) ? Flag(key) : null;
-
-    public IReadOnlyList<string> List(string key)
-    {
-        if (!Values.TryGetValue(key, out var value))
-        {
-            return [];
-        }
-
-        return value switch
-        {
-            IReadOnlyList<string> list => list,
-            string s when s.Length > 0 => [s],
-            _ => [],
-        };
-    }
-
     /// <summary>Reads a leading <c>---</c> fenced YAML-lite block; returns the first body line.</summary>
     public static FrontMatter Parse(string[] lines, out int bodyStart)
     {
@@ -150,6 +114,42 @@ public sealed class FrontMatter
 
         FlushPending();
         return front;
+    }
+
+    public string? String(string key) =>
+        Values.TryGetValue(key, out var value) && value is string s ? s : null;
+
+    public bool Flag(string key, bool fallback = false)
+    {
+        if (!Values.TryGetValue(key, out var value))
+        {
+            return fallback;
+        }
+
+        return value switch
+        {
+            bool b => b,
+            string s => s.Equals("true", StringComparison.OrdinalIgnoreCase) || s.Equals("yes", StringComparison.OrdinalIgnoreCase),
+            _ => fallback,
+        };
+    }
+
+    public bool? NullableFlag(string key) =>
+        Values.ContainsKey(key) ? Flag(key) : null;
+
+    public IReadOnlyList<string> List(string key)
+    {
+        if (!Values.TryGetValue(key, out var value))
+        {
+            return [];
+        }
+
+        return value switch
+        {
+            IReadOnlyList<string> list => list,
+            string s when s.Length > 0 => [s],
+            _ => [],
+        };
     }
 
     private static bool IsFence(string line)

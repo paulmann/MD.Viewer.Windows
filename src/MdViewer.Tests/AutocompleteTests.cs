@@ -106,7 +106,10 @@ public static class AutocompleteTests
             finally
             {
                 AppSettings.DirectoryOverride = previousOverride;
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                if (Directory.Exists(temp))
+                {
+                    Directory.Delete(temp, true);
+                }
             }
         });
     }

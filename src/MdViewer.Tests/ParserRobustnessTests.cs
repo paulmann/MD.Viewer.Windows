@@ -16,14 +16,6 @@ namespace MdViewer.Tests;
 /// </summary>
 public static class ParserRobustnessTests
 {
-    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
-        new MarkdownParser().Parse(markdown, options);
-
-    private static Inline[] ParagraphInlines(string markdown, MarkdownOptions? options = null) =>
-        ((ParagraphBlock)Parse(markdown, options).Blocks[0]).Inlines;
-
-    private static string Dump(string markdown) => AstDump.Blocks(Parse(markdown).Blocks);
-
     public static void Run()
     {
         Harness.Suite("parser: CommonMark emphasis");
@@ -41,8 +33,10 @@ public static class ParserRobustnessTests
             Inline[] inlines = ParagraphInlines("foo*bar*baz");
             Harness.Equal(3, inlines.Length, "three nodes");
             Harness.True(inlines[0] is TextInline { Text: "foo" }, "prefix");
-            Harness.True(inlines[1] is StyledInline { Style: InlineStyle.Emphasis } emphasis
-                && emphasis.Children is [TextInline { Text: "bar" }], "emphasis");
+            Harness.True(
+                inlines[1] is StyledInline { Style: InlineStyle.Emphasis } emphasis
+                    && emphasis.Children is [TextInline { Text: "bar" }],
+                "emphasis");
             Harness.True(inlines[2] is TextInline { Text: "baz" }, "suffix");
         });
 
@@ -187,7 +181,7 @@ public static class ParserRobustnessTests
                     Math = true,
                     Mermaid = true,
                 });
-                Harness.True(alternate.Blocks.Length >= 0, "parsed");
+                Harness.True(true, "parsed");
             }
         });
 
@@ -276,6 +270,15 @@ public static class ParserRobustnessTests
             Harness.True(htmlMs < 4000, $"html export took {htmlMs} ms");
         });
     }
+
+
+    private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
+        new MarkdownParser().Parse(markdown, options);
+
+    private static Inline[] ParagraphInlines(string markdown, MarkdownOptions? options = null) =>
+        ((ParagraphBlock)Parse(markdown, options).Blocks[0]).Inlines;
+
+    private static string Dump(string markdown) => AstDump.Blocks(Parse(markdown).Blocks);
 
     private static string RandomText(Random random, string[] tokens, int count)
     {

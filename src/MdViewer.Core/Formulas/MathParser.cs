@@ -13,12 +13,36 @@ public sealed class MathParser
 {
     private static readonly Dictionary<string, string> Negations = new(StringComparer.Ordinal)
     {
-        ["="] = "≠", ["<"] = "≮", [">"] = "≯", ["∈"] = "∉", ["∋"] = "∌",
-        ["⊂"] = "⊄", ["⊃"] = "⊅", ["⊆"] = "⊈", ["⊇"] = "⊉", ["≡"] = "≢",
-        ["≈"] = "≉", ["≤"] = "≰", ["≥"] = "≱", ["∼"] = "≁", ["∣"] = "∤",
-        ["∥"] = "∦", ["→"] = "↛", ["⇒"] = "⇏", ["←"] = "↚", ["∃"] = "∄",
-        ["≅"] = "≇", ["≃"] = "≄", ["⊢"] = "⊬", ["⊨"] = "⊭", ["⇔"] = "⇎",
-        ["≺"] = "⊀", ["≻"] = "⊁", ["∝"] = "∦", ["≪"] = "≪", ["∼"] = "≁",
+        ["="] = "≠",
+        ["<"] = "≮",
+        [">"] = "≯",
+        ["∈"] = "∉",
+        ["∋"] = "∌",
+        ["⊂"] = "⊄",
+        ["⊃"] = "⊅",
+        ["⊆"] = "⊈",
+        ["⊇"] = "⊉",
+        ["≡"] = "≢",
+        ["≈"] = "≉",
+        ["≤"] = "≰",
+        ["≥"] = "≱",
+        ["∼"] = "≁",
+        ["∣"] = "∤",
+        ["∥"] = "∦",
+        ["→"] = "↛",
+        ["⇒"] = "⇏",
+        ["←"] = "↚",
+        ["∃"] = "∄",
+        ["≅"] = "≇",
+        ["≃"] = "≄",
+        ["⊢"] = "⊬",
+        ["⊨"] = "⊭",
+        ["⇔"] = "⇎",
+        ["≺"] = "⊀",
+        ["≻"] = "⊁",
+        ["∝"] = "∦",
+        ["≪"] = "≪",
+        ["∼"] = "≁",
     };
 
     private readonly string _tex;
@@ -35,6 +59,8 @@ public sealed class MathParser
         _display = display;
         _maxDepth = Math.Max(1, maxDepth);
     }
+
+    private bool AtEnd => _i >= _tex.Length;
 
     public static MathLines Parse(string tex, bool display, int maxDepth = 100) =>
         new MathParser(MathMacros.Expand(tex ?? string.Empty), display, maxDepth).ParseLines();
@@ -196,8 +222,96 @@ public sealed class MathParser
         }
     }
 
-    // ------------------------------------------------------------------ lines
+    private static bool IsLowerGreek(char c) => c is >= '\u03B1' and <= '\u03C9';
 
+    private static string DelimiterFromRaw(string raw)
+    {
+        raw = raw.Trim();
+        if (raw.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (raw[0] == '\\')
+        {
+            string name = raw[1..];
+            if (name is "." or "")
+            {
+                return string.Empty;
+            }
+
+            if (MathSymbols.TryGet(name, out string text, out _))
+            {
+                return text;
+            }
+
+            return name;
+        }
+
+        return raw == "." ? string.Empty : raw;
+    }
+
+    private static List<char>? ParsePreamble(string preamble)
+    {
+        var alignments = new List<char>();
+        foreach (char c in preamble)
+        {
+            switch (c)
+            {
+                case 'l' or 'c' or 'r':
+                    alignments.Add(c);
+                    break;
+
+                case '|' or ' ':
+                    break;
+
+                default:
+                    // p{…}, m{…}, b{…} and friends are left aligned here
+                    alignments.Add('l');
+                    break;
+            }
+        }
+
+        return alignments.Count == 0 ? null : alignments;
+    }
+
+    private static string TransformRaw(string raw, Func<char, string> map)
+    {
+        var sb = new StringBuilder(raw.Length);
+        foreach (char c in raw)
+        {
+            sb.Append(char.IsAsciiLetterOrDigit(c) ? map(c) : c.ToString());
+        }
+
+        return sb.ToString();
+    }
+
+    private static float ParseEm(string text)
+    {
+        text = text.Trim();
+        int digits = 0;
+        while (digits < text.Length && (char.IsAsciiDigit(text[digits]) || text[digits] == '.'))
+        {
+            digits++;
+        }
+
+        if (!float.TryParse(text[..digits], NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+        {
+            return 0.25f;
+        }
+
+        string unit = text[digits..].Trim();
+        return unit switch
+        {
+            "pt" => value / 10f,
+            "ex" => value * 0.45f,
+            "mu" => value / 18f,
+            "px" => value / 16f,
+            _ => value,
+        };
+    }
+
+    // ------------------------------------------------------------------ lines
     private MathLines ParseLines()
     {
         var rows = new List<MathRow>();
@@ -462,7 +576,6 @@ public sealed class MathParser
     }
 
     // --------------------------------------------------------------- commands
-
     private string PeekWord()
     {
         if (Peek() != '\\')
@@ -531,46 +644,44 @@ public sealed class MathParser
                 return new MathSpace(0.25f);
 
             case "{" or "}" or "%" or "$" or "&" or "#" or "_":
-            {
-                MathAtomKind atomKind = command == "{" ? MathAtomKind.Open
-                    : command == "}" ? MathAtomKind.Close
-                    : MathAtomKind.Ordinary;
-                return new MathAtom(command, atomKind);
-            }
+                {
+                    MathAtomKind atomKind = command == "{" ? MathAtomKind.Open : command == "}" ? MathAtomKind.Close : MathAtomKind.Ordinary;
+                    return new MathAtom(command, atomKind);
+                }
 
             case "|":
                 return new MathAtom("‖", MathAtomKind.Ordinary);
 
             case "frac" or "dfrac" or "tfrac" or "cfrac":
-            {
-                MathNode numerator = ParseArgument();
-                MathNode denominator = ParseArgument();
-                MathNode fraction = new MathFraction(numerator, denominator, barred: true);
-                return command == "dfrac" ? new MathStyle(true, fraction) : fraction;
-            }
-
-            case "binom" or "dbinom" or "tbinom":
-            {
-                MathNode top = ParseArgument();
-                MathNode bottom = ParseArgument();
-                var fraction = new MathFraction(top, bottom, barred: false);
-                return new MathLeftRight("(", ")", fraction);
-            }
-
-            case "sqrt":
-            {
-                MathNode? index = null;
-                SkipSpaces();
-                if (!AtEnd && Peek() == '[')
                 {
-                    _i++;
-                    index = ParseList(']');
-                    Expect(']');
+                    MathNode numerator = ParseArgument();
+                    MathNode denominator = ParseArgument();
+                    MathNode fraction = new MathFraction(numerator, denominator, barred: true);
+                    return command == "dfrac" ? new MathStyle(true, fraction) : fraction;
                 }
 
-                MathNode body = ParseArgument();
-                return new MathRadical(body, index);
-            }
+            case "binom" or "dbinom" or "tbinom":
+                {
+                    MathNode top = ParseArgument();
+                    MathNode bottom = ParseArgument();
+                    var fraction = new MathFraction(top, bottom, barred: false);
+                    return new MathLeftRight("(", ")", fraction);
+                }
+
+            case "sqrt":
+                {
+                    MathNode? index = null;
+                    SkipSpaces();
+                    if (!AtEnd && Peek() == '[')
+                    {
+                        _i++;
+                        index = ParseList(']');
+                        Expect(']');
+                    }
+
+                    MathNode body = ParseArgument();
+                    return new MathRadical(body, index);
+                }
 
             case "text" or "textrm" or "textnormal" or "mbox" or "textup":
                 return new MathText(ReadRawGroup(), MathTextStyle.Upright);
@@ -615,48 +726,48 @@ public sealed class MathParser
                 return new MathText(TransformRaw(ReadRawGroup(), MathSymbols.Fraktur), MathTextStyle.Normal);
 
             case "operatorname" or "operatorname*":
-            {
-                string name = ReadRawGroup().Trim();
-                bool limits = command.EndsWith('*') || MathSymbols.TakesLimits(name);
-                return new MathText(name, MathTextStyle.Upright)
                 {
-                    Kind = limits ? MathAtomKind.LargeOperator : MathAtomKind.Ordinary,
-                };
-            }
+                    string name = ReadRawGroup().Trim();
+                    bool limits = command.EndsWith('*') || MathSymbols.TakesLimits(name);
+                    return new MathText(name, MathTextStyle.Upright)
+                    {
+                        Kind = limits ? MathAtomKind.LargeOperator : MathAtomKind.Ordinary,
+                    };
+                }
 
             case "overline" or "bar" or "hat" or "widehat" or "vec" or "overrightarrow" or
                  "overleftarrow" or "overleftrightarrow" or "overparen" or "overgroup" or
                  "dot" or "ddot" or "dddot" or "ddddot" or "tilde" or "widetilde" or "widecheck" or
                  "check" or "breve" or "acute" or "grave" or "mathring":
-            {
-                MathNode body = ParseArgument();
-                string mark = MathSymbols.TryGetAccent(command, out string glyph, out _) ? glyph : "\u00AF";
-                return new MathAccent(body, mark, under: false);
-            }
+                {
+                    MathNode body = ParseArgument();
+                    string mark = MathSymbols.TryGetAccent(command, out string glyph, out _) ? glyph : "\u00AF";
+                    return new MathAccent(body, mark, under: false);
+                }
 
             case "underline":
-            {
-                MathNode body = ParseArgument();
-                return new MathAccent(body, "\u005F", under: true);
-            }
+                {
+                    MathNode body = ParseArgument();
+                    return new MathAccent(body, "\u005F", under: true);
+                }
 
             case "left":
-            {
-                string open = ReadDelimiter();
-                MathRow body = ParseList(null, stopAtRight: true);
-                string close = string.Empty;
-                if (!AtEnd && PeekWord() == "right")
                 {
-                    _ = ReadCommandName();
-                    close = ReadDelimiter();
-                }
-                else
-                {
-                    _errors = true;
-                }
+                    string open = ReadDelimiter();
+                    MathRow body = ParseList(null, stopAtRight: true);
+                    string close = string.Empty;
+                    if (!AtEnd && PeekWord() == "right")
+                    {
+                        _ = ReadCommandName();
+                        close = ReadDelimiter();
+                    }
+                    else
+                    {
+                        _errors = true;
+                    }
 
-                return new MathLeftRight(open, close, body);
-            }
+                    return new MathLeftRight(open, close, body);
+                }
 
             case "right":
                 _errors = true;
@@ -665,10 +776,10 @@ public sealed class MathParser
 
             case "big" or "Big" or "bigg" or "Bigg" or "bigl" or "bigr" or "Bigl" or "Bigr" or
                  "biggl" or "biggr" or "Biggl" or "Biggr":
-            {
-                string delimiter = ReadDelimiter();
-                return new MathAtom(delimiter, MathAtomKind.Ordinary);
-            }
+                {
+                    string delimiter = ReadDelimiter();
+                    return new MathAtom(delimiter, MathAtomKind.Ordinary);
+                }
 
             case "middle":
                 _ = ReadDelimiter();
@@ -702,17 +813,17 @@ public sealed class MathParser
                 return new MathSpace(-0.28f);
 
             case "hspace" or "hskip" or "mspace" or "mskip" or "kern" or "mkern":
-            {
-                // \hspace* disables the stretch (there is none here) — the star is meaningless.
-                SkipSpaces();
-                if (!AtEnd && Peek() == '*')
                 {
-                    _i++;
-                }
+                    // \hspace* disables the stretch (there is none here) — the star is meaningless.
+                    SkipSpaces();
+                    if (!AtEnd && Peek() == '*')
+                    {
+                        _i++;
+                    }
 
-                string size = ReadRawGroup();
-                return new MathSpace(ParseEm(size));
-            }
+                    string size = ReadRawGroup();
+                    return new MathSpace(ParseEm(size));
+                }
 
             case "displaystyle":
                 return new MathStyle(true, MathRow.Empty);
@@ -724,15 +835,15 @@ public sealed class MathParser
                 return null;
 
             case "not":
-            {
-                MathNode? next = ParseAtom();
-                if (next is MathAtom atom && Negations.TryGetValue(atom.Text, out string? negated))
                 {
-                    return new MathAtom(negated, atom.Kind);
-                }
+                    MathNode? next = ParseAtom();
+                    if (next is MathAtom atom && Negations.TryGetValue(atom.Text, out string? negated))
+                    {
+                        return new MathAtom(negated, atom.Kind);
+                    }
 
-                return next is null ? null : new MathRow([new MathAtom("\u0338", MathAtomKind.Ordinary), next]);
-            }
+                    return next is null ? null : new MathRow([new MathAtom("\u0338", MathAtomKind.Ordinary), next]);
+                }
 
             case "begin":
                 return ParseEnvironment();
@@ -743,9 +854,9 @@ public sealed class MathParser
                 return null;
 
             case "pmod" or "bmod" or "pod":
-            {
-                MathNode value = ParseArgument();
-                var parts = new List<MathNode>
+                {
+                    MathNode value = ParseArgument();
+                    var parts = new List<MathNode>
                 {
                     new MathSpace(0.4f),
                     new MathText("(", MathTextStyle.Upright),
@@ -754,74 +865,76 @@ public sealed class MathParser
                     value,
                     new MathText(")", MathTextStyle.Upright),
                 };
-                return new MathRow(parts);
-            }
+                    return new MathRow(parts);
+                }
 
             case "color" or "textcolor" or "colorbox":
-            {
-                string colorName = ReadRawGroup().Trim();
-                MathNode body = ParseArgument();
-                return new MathColor(body, colorName);
-            }
+                {
+                    string colorName = ReadRawGroup().Trim();
+                    MathNode body = ParseArgument();
+                    return new MathColor(body, colorName);
+                }
 
             case "phantom" or "hphantom" or "vphantom":
-            {
-                MathNode body = ParseArgument();
-                bool keepWidth = command != "vphantom";
-                bool keepHeight = command != "hphantom";
-                return new MathPhantom(body, keepWidth, keepHeight);
-            }
+                {
+                    MathNode body = ParseArgument();
+                    bool keepWidth = command != "vphantom";
+                    bool keepHeight = command != "hphantom";
+                    return new MathPhantom(body, keepWidth, keepHeight);
+                }
 
             case "genfrac":
-            {
-                string open = DelimiterFromRaw(ReadRawGroup());
-                string close = DelimiterFromRaw(ReadRawGroup());
-                float thickness = ParseEm(ReadRawGroup());
-                _ = ReadRawGroup(); // style: 0..3, display/text/script/scriptscript
-                MathNode numerator = ParseArgument();
-                MathNode denominator = ParseArgument();
-                var fraction = new MathFraction(numerator, denominator, barred: thickness != 0f);
-                return new MathLeftRight(open, close, fraction);
-            }
+                {
+                    string open = DelimiterFromRaw(ReadRawGroup());
+                    string close = DelimiterFromRaw(ReadRawGroup());
+                    float thickness = ParseEm(ReadRawGroup());
+                    _ = ReadRawGroup(); // style: 0..3, display/text/script/scriptscript
+                    MathNode numerator = ParseArgument();
+                    MathNode denominator = ParseArgument();
+                    var fraction = new MathFraction(numerator, denominator, barred: thickness != 0f);
+                    return new MathLeftRight(open, close, fraction);
+                }
 
             case "substack":
                 return ParseStacked(0.72f);
 
             case "subarray":
-            {
-                SkipSpaces();
-                if (!AtEnd && Peek() == '{')
                 {
-                    _ = ReadRawGroup();
+                    SkipSpaces();
+                    if (!AtEnd && Peek() == '{')
+                    {
+                        _ = ReadRawGroup();
+                    }
+
+                    return ParseStacked(0.72f);
                 }
 
-                return ParseStacked(0.72f);
-            }
-
             case "overset" or "stackrel":
-            {
-                MathNode above = ParseArgument();
-                MathNode body = ParseArgument();
-                return new MathStack(body, above, null);
-            }
+                {
+                    MathNode above = ParseArgument();
+                    MathNode body = ParseArgument();
+                    return new MathStack(body, above, null);
+                }
 
             case "underset":
-            {
-                MathNode below = ParseArgument();
-                MathNode body = ParseArgument();
-                return new MathStack(body, null, below);
-            }
+                {
+                    MathNode below = ParseArgument();
+                    MathNode body = ParseArgument();
+                    return new MathStack(body, null, below);
+                }
 
             case "overbrace" or "underbrace" or "overparen" or "underparen" or
                  "overgroup" or "undergroup" or "overbracket" or "underbracket":
-            {
-                MathNode body = ParseArgument();
-                bool under = command.StartsWith("under", StringComparison.Ordinal);
-                _ = MathSymbols.TryGetAccent(command, out string mark, out _);
-                return new MathStack(body, under ? null : new MathAtom(mark, MathAtomKind.Ordinary),
-                    under ? new MathAtom(mark, MathAtomKind.Ordinary) : null,
-                    under ? MathStackMark.UnderBrace : MathStackMark.OverBrace);
-            }
+                {
+                    MathNode body = ParseArgument();
+                    bool under = command.StartsWith("under", StringComparison.Ordinal);
+                    _ = MathSymbols.TryGetAccent(command, out string mark, out _);
+                    return new MathStack(
+                        body,
+                        under ? null : new MathAtom(mark, MathAtomKind.Ordinary),
+                        under ? new MathAtom(mark, MathAtomKind.Ordinary) : null,
+                        under ? MathStackMark.UnderBrace : MathStackMark.OverBrace);
+                }
 
             case "boxed":
                 return new MathFramed(ParseArgument(), MathFrameKind.Box);
@@ -849,51 +962,51 @@ public sealed class MathParser
 
             case "mathop" or "mathbin" or "mathrel" or "mathord" or "mathopen" or
                  "mathclose" or "mathpunct" or "mathinner":
-            {
-                MathNode body = ParseArgument();
-                MathAtomKind classKind = command switch
                 {
-                    "mathop" => MathAtomKind.LargeOperator,
-                    "mathbin" => MathAtomKind.Binary,
-                    "mathrel" => MathAtomKind.Relation,
-                    "mathopen" => MathAtomKind.Open,
-                    "mathclose" => MathAtomKind.Close,
-                    "mathpunct" => MathAtomKind.Punctuation,
-                    _ => MathAtomKind.Ordinary,
-                };
-                return new MathClass(body, classKind);
-            }
+                    MathNode body = ParseArgument();
+                    MathAtomKind classKind = command switch
+                    {
+                        "mathop" => MathAtomKind.LargeOperator,
+                        "mathbin" => MathAtomKind.Binary,
+                        "mathrel" => MathAtomKind.Relation,
+                        "mathopen" => MathAtomKind.Open,
+                        "mathclose" => MathAtomKind.Close,
+                        "mathpunct" => MathAtomKind.Punctuation,
+                        _ => MathAtomKind.Ordinary,
+                    };
+                    return new MathClass(body, classKind);
+                }
 
             case "hline" or "hdashline":
                 return new MathHLine(dashed: command == "hdashline");
 
             case "cline":
-            {
-                _ = ReadRawGroup();
-                return new MathHLine(dashed: false);
-            }
-
-            case "raisebox":
-            {
-                float dy = ParseEm(ReadRawGroup());
-                _ = ReadRawGroupIfAny(); // height
-                _ = ReadRawGroupIfAny(); // depth
-                return new MathShift(ParseArgument(), 0f, dy);
-            }
-
-            case "rule":
-            {
-                SkipSpaces();
-                float width = 0.5f;
-                float height = 0.4f;
-                if (!AtEnd)
                 {
-                    width = ParseEm(ReadDimension());
-                    height = ParseEm(ReadDimension());
+                    _ = ReadRawGroup();
+                    return new MathHLine(dashed: false);
                 }
 
-                return new MathRule(width, height);
-            }
+            case "raisebox":
+                {
+                    float dy = ParseEm(ReadRawGroup());
+                    _ = ReadRawGroupIfAny(); // height
+                    _ = ReadRawGroupIfAny(); // depth
+                    return new MathShift(ParseArgument(), 0f, dy);
+                }
+
+            case "rule":
+                {
+                    SkipSpaces();
+                    float width = 0.5f;
+                    float height = 0.4f;
+                    if (!AtEnd)
+                    {
+                        width = ParseEm(ReadDimension());
+                        height = ParseEm(ReadDimension());
+                    }
+
+                    return new MathRule(width, height);
+                }
 
             case "llap" or "rlap" or "clap" or "mathllap" or "mathrlap" or "mathclap":
                 return new MathShift(ParseArgument(), 0f, 0f, widthEm: 0f);
@@ -902,46 +1015,46 @@ public sealed class MathParser
                 return new MathShift(ParseArgument(), 0f, 0f);
 
             case "href":
-            {
-                _ = ReadRawGroup();
-                return ParseArgument();
-            }
+                {
+                    _ = ReadRawGroup();
+                    return ParseArgument();
+                }
 
             case "url":
                 return new MathText(ReadRawGroup(), MathTextStyle.Monospace);
 
             case "htmlClass" or "htmlId" or "htmlStyle" or "htmlData":
-            {
-                _ = ReadRawGroup();
-                return ParseArgument();
-            }
+                {
+                    _ = ReadRawGroup();
+                    return ParseArgument();
+                }
 
             case "mod":
-            {
-                var parts = new List<MathNode>
+                {
+                    var parts = new List<MathNode>
                 {
                     new MathSpace(0.3f),
                     new MathText("mod", MathTextStyle.Upright),
                     new MathSpace(0.3f),
                 };
-                return new MathRow(parts);
-            }
+                    return new MathRow(parts);
+                }
 
             case "strut" or "mathstrut" or "displaystyle*":
                 return null;
 
             case "tag":
-            {
-                SkipSpaces();
-                if (!AtEnd && Peek() == '*')
                 {
-                    _i++;
-                }
+                    SkipSpaces();
+                    if (!AtEnd && Peek() == '*')
+                    {
+                        _i++;
+                    }
 
-                SkipSpaces();
-                _tag = ReadRawGroupIfAny();
-                return null;
-            }
+                    SkipSpaces();
+                    _tag = ReadRawGroupIfAny();
+                    return null;
+                }
 
             case "label" or "nonumber" or "notag":
                 _ = ReadRawGroupIfAny();
@@ -957,11 +1070,11 @@ public sealed class MathParser
                 return MathExtensions.Units(ReadRawGroup());
 
             case "qty":
-            {
-                string value = ReadRawGroup();
-                string unit = ReadRawGroup();
-                return MathExtensions.Quantity(value, unit, _maxDepth);
-            }
+                {
+                    string value = ReadRawGroup();
+                    string unit = ReadRawGroup();
+                    return MathExtensions.Quantity(value, unit, _maxDepth);
+                }
 
             case "bra":
                 return new MathRow(
@@ -988,15 +1101,15 @@ public sealed class MathParser
                 ]);
 
             case "dv" or "pdv":
-            {
-                MathNode numerator = ParseArgument();
-                MathNode denominator = ParseArgument();
-                string symbol = command == "pdv" ? "∂" : "d";
-                return new MathFraction(
-                    new MathRow([new MathText(symbol, MathTextStyle.Upright), numerator]),
-                    new MathRow([new MathText(symbol, MathTextStyle.Upright), denominator]),
-                    barred: true);
-            }
+                {
+                    MathNode numerator = ParseArgument();
+                    MathNode denominator = ParseArgument();
+                    string symbol = command == "pdv" ? "∂" : "d";
+                    return new MathFraction(
+                        new MathRow([new MathText(symbol, MathTextStyle.Upright), numerator]),
+                        new MathRow([new MathText(symbol, MathTextStyle.Upright), denominator]),
+                        barred: true);
+                }
 
             case "slashed":
                 return new MathAccent(ParseArgument(), "\u0338", under: false);
@@ -1021,8 +1134,6 @@ public sealed class MathParser
         _errors = true;
         return new MathAtom("\\" + command, MathAtomKind.Ordinary);
     }
-
-    private static bool IsLowerGreek(char c) => c is >= '\u03B1' and <= '\u03C9';
 
     /// <summary>
     /// Infix fractions: <c>a \over b</c>, <c>a \atop b</c>, <c>n \choose k</c>,
@@ -1049,6 +1160,7 @@ public sealed class MathParser
         }
 
         MathRow tail = ParseList(stop, stopAtRight);
+
         // A snapshot: the caller reuses its list for the result row, and sharing it
         // here would make the formula contain itself.
         var numerator = new MathRow([.. soFar]);
@@ -1109,33 +1221,6 @@ public sealed class MathParser
         return new MathStacked(lines, scale);
     }
 
-    private static string DelimiterFromRaw(string raw)
-    {
-        raw = raw.Trim();
-        if (raw.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        if (raw[0] == '\\')
-        {
-            string name = raw[1..];
-            if (name is "." or "")
-            {
-                return string.Empty;
-            }
-
-            if (MathSymbols.TryGet(name, out string text, out _))
-            {
-                return text;
-            }
-
-            return name;
-        }
-
-        return raw == "." ? string.Empty : raw;
-    }
-
     /// <summary>One dimension token: a braced group ("1em") or a single character.</summary>
     private string ReadDimension()
     {
@@ -1146,30 +1231,6 @@ public sealed class MathParser
         }
 
         return Peek() == '{' ? ReadRawGroup() : _tex[_i++].ToString();
-    }
-
-    private static List<char>? ParsePreamble(string preamble)
-    {
-        var alignments = new List<char>();
-        foreach (char c in preamble)
-        {
-            switch (c)
-            {
-                case 'l' or 'c' or 'r':
-                    alignments.Add(c);
-                    break;
-
-                case '|' or ' ':
-                    break;
-
-                default:
-                    // p{…}, m{…}, b{…} and friends are left aligned here
-                    alignments.Add('l');
-                    break;
-            }
-        }
-
-        return alignments.Count == 0 ? null : alignments;
     }
 
     private MathNode ParseEnvironment()
@@ -1294,7 +1355,6 @@ public sealed class MathParser
     }
 
     // ------------------------------------------------------------------ utils
-
     private MathNode ParseArgument()
     {
         SkipSpaces();
@@ -1435,42 +1495,6 @@ public sealed class MathParser
         return string.Empty;
     }
 
-    private static string TransformRaw(string raw, Func<char, string> map)
-    {
-        var sb = new StringBuilder(raw.Length);
-        foreach (char c in raw)
-        {
-            sb.Append(char.IsAsciiLetterOrDigit(c) ? map(c) : c.ToString());
-        }
-
-        return sb.ToString();
-    }
-
-    private static float ParseEm(string text)
-    {
-        text = text.Trim();
-        int digits = 0;
-        while (digits < text.Length && (char.IsAsciiDigit(text[digits]) || text[digits] == '.'))
-        {
-            digits++;
-        }
-
-        if (!float.TryParse(text[..digits], NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
-        {
-            return 0.25f;
-        }
-
-        string unit = text[digits..].Trim();
-        return unit switch
-        {
-            "pt" => value / 10f,
-            "ex" => value * 0.45f,
-            "mu" => value / 18f,
-            "px" => value / 16f,
-            _ => value,
-        };
-    }
-
     private void SkipSpaces()
     {
         while (!AtEnd && Peek() is ' ' or '\t' or '\r' or '\n')
@@ -1490,8 +1514,6 @@ public sealed class MathParser
 
         _errors = true;
     }
-
-    private bool AtEnd => _i >= _tex.Length;
 
     private char Peek() => _tex[_i];
 

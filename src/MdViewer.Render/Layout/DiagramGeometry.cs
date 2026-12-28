@@ -6,7 +6,7 @@ namespace MdViewer.Render.Layout;
 internal static class DiagramGeometry
 {
     public static PointF Center(RectangleF box) =>
-        new(box.Left + box.Width / 2f, box.Top + box.Height / 2f);
+        new(box.Left + (box.Width / 2f), box.Top + (box.Height / 2f));
 
     public static PointF BorderPoint(RectangleF rect, PointF toward)
     {
@@ -21,6 +21,6 @@ internal static class DiagramGeometry
         float sx = dx == 0f ? float.MaxValue : (rect.Width / 2f) / MathF.Abs(dx);
         float sy = dy == 0f ? float.MaxValue : (rect.Height / 2f) / MathF.Abs(dy);
         float t = MathF.Min(sx, sy);
-        return new PointF(center.X + dx * t, center.Y + dy * t);
+        return new PointF(center.X + (dx * t), center.Y + (dy * t));
     }
 }
