@@ -84,7 +84,6 @@ public static class SafeHtmlTests
         });
     }
 
-
     private static Inline[] Inlines(string markdown)
     {
         MarkdownDocument document = new MarkdownParser().Parse(markdown);

@@ -86,6 +86,5 @@ public static class MathExtensionsTests
         });
     }
 
-
     private static string Plain(string tex, bool display = false) => MathParser.ToPlainText(tex, display);
 }

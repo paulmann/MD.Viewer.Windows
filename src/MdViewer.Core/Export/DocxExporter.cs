@@ -63,7 +63,7 @@ public static class DocxExporter
             return string.Empty;
         }
 
-        var sb = new StringBuilder(text!.Length + 16);
+        var sb = new StringBuilder(text.Length + 16);
         foreach (char c in text)
         {
             switch (c)

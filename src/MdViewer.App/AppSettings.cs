@@ -45,7 +45,6 @@ public sealed class AppSettings
         }
     }
 
-
     public string Theme { get; set; } = "auto";
 
     public string Mode { get; set; } = "render";

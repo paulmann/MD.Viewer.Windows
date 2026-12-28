@@ -14,7 +14,7 @@ public sealed class AutosaveStore
     public const int MaxSnapshots = 20;
     public const int MaxTextChars = 2_000_000;
 
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
 
     public AutosaveStore(string? directory = null)
     {
@@ -73,8 +73,6 @@ public sealed class AutosaveStore
             }
         }
     }
-
-    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
 
     public bool TryLoad(string path, out string text)
     {
@@ -139,6 +137,8 @@ public sealed class AutosaveStore
             }
         }
     }
+
+    private string DraftPath(string path) => Path.Combine(Directory, KeyFor(path) + ".json");
 
     public IReadOnlyList<string> Snapshots(string path)
     {

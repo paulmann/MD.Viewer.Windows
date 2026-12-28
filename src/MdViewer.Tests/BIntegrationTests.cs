@@ -194,11 +194,13 @@ internal static class BIntegrationTests
                 {
                     Directory.Delete(dir, recursive: true);
                 }
-                catch { }
+                catch (Exception)
+                {
+                    // Best-effort test cleanup: a locked temp directory must not fail the test.
+                }
             }
         });
     }
-
 
     [DllImport("user32.dll")]
     private static extern uint GetGuiResources(nint process, uint flags);

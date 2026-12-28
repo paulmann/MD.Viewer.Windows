@@ -472,7 +472,7 @@ public static class MathSymbols
     };
 
     /// <summary>W13: all known TeX command names for editor completion.</summary>
-    public static IReadOnlyCollection<string> CommandNames => [.. Table.Keys, .. Accents.Keys];
+    public static IReadOnlyCollection<string> CommandNames { get; } = [.. Table.Keys, .. Accents.Keys];
 
     /// <summary>Accents that draw a rule instead of a glyph (TeX's \overline, \underline).</summary>
     public static bool IsRuleAccent(string command) => command is "overline" or "underline" or "bar";

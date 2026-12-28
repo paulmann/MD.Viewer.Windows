@@ -63,78 +63,6 @@ public sealed class KeyMap
         return map;
     }
 
-    public void Reset()
-    {
-        _bindings.Clear();
-        foreach (KeyCommand command in Commands)
-        {
-            _bindings[command.Id] = command.DefaultChord;
-        }
-    }
-
-    public string ChordFor(string commandId) => _bindings.TryGetValue(commandId, out string? chord) ? chord : string.Empty;
-
-    public bool TryBind(string commandId, string? chord, out string error)
-    {
-        error = string.Empty;
-        if (!IsKnown(commandId))
-        {
-            error = "unknown command";
-            return false;
-        }
-
-        string normalized = NormalizeChord(chord);
-        if (normalized.Length == 0)
-        {
-            error = "bad chord";
-            return false;
-        }
-
-        foreach ((string id, string bound) in _bindings)
-        {
-            if (id != commandId && string.Equals(bound, normalized, StringComparison.Ordinal))
-            {
-                error = "conflict with " + id;
-                return false;
-            }
-        }
-
-        _bindings[commandId] = normalized;
-        return true;
-    }
-
-    public bool Resolve(System.Windows.Forms.Keys keyData, out string commandId)
-    {
-        commandId = string.Empty;
-        string normalized = NormalizeChord(keyData);
-        if (normalized.Length == 0)
-        {
-            return false;
-        }
-
-        foreach (KeyCommand command in Commands)
-        {
-            if (string.Equals(ChordFor(command.Id), normalized, StringComparison.Ordinal))
-            {
-                commandId = command.Id;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public string ToJson()
-    {
-        var ordered = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (KeyCommand command in Commands)
-        {
-            ordered[command.Id] = ChordFor(command.Id);
-        }
-
-        return JsonSerializer.Serialize(ordered);
-    }
-
     public static string NormalizeChord(System.Windows.Forms.Keys keyData)
     {
         int keyCode = (int)(keyData & System.Windows.Forms.Keys.KeyCode);
@@ -228,6 +156,78 @@ public sealed class KeyMap
 
         parts.Add(key);
         return string.Join('+', parts);
+    }
+
+    public void Reset()
+    {
+        _bindings.Clear();
+        foreach (KeyCommand command in Commands)
+        {
+            _bindings[command.Id] = command.DefaultChord;
+        }
+    }
+
+    public string ChordFor(string commandId) => _bindings.TryGetValue(commandId, out string? chord) ? chord : string.Empty;
+
+    public bool TryBind(string commandId, string? chord, out string error)
+    {
+        error = string.Empty;
+        if (!IsKnown(commandId))
+        {
+            error = "unknown command";
+            return false;
+        }
+
+        string normalized = NormalizeChord(chord);
+        if (normalized.Length == 0)
+        {
+            error = "bad chord";
+            return false;
+        }
+
+        foreach ((string id, string bound) in _bindings)
+        {
+            if (id != commandId && string.Equals(bound, normalized, StringComparison.Ordinal))
+            {
+                error = "conflict with " + id;
+                return false;
+            }
+        }
+
+        _bindings[commandId] = normalized;
+        return true;
+    }
+
+    public bool Resolve(System.Windows.Forms.Keys keyData, out string commandId)
+    {
+        commandId = string.Empty;
+        string normalized = NormalizeChord(keyData);
+        if (normalized.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (KeyCommand command in Commands)
+        {
+            if (string.Equals(ChordFor(command.Id), normalized, StringComparison.Ordinal))
+            {
+                commandId = command.Id;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public string ToJson()
+    {
+        var ordered = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (KeyCommand command in Commands)
+        {
+            ordered[command.Id] = ChordFor(command.Id);
+        }
+
+        return JsonSerializer.Serialize(ordered);
     }
 
     private static string KeyName(int keyCode)

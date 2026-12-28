@@ -212,6 +212,12 @@ public static class ThemeCatalog
         return false;
     }
 
+    /// <summary>Resolves <c>auto</c> against the current system setting.</summary>
+    public static Theme Resolve(string? id) =>
+        string.Equals(id, "auto", StringComparison.OrdinalIgnoreCase) || string.Equals(id, "system", StringComparison.OrdinalIgnoreCase)
+            ? SystemPrefersDark() ? Dark : Light
+            : Get(id);
+
     private static bool IsPaletteColor(string name)
     {
         System.Reflection.PropertyInfo? property = typeof(Palette).GetProperty(
@@ -219,10 +225,4 @@ public static class ThemeCatalog
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
         return property is { CanWrite: true } && property.PropertyType == typeof(Color);
     }
-
-    /// <summary>Resolves <c>auto</c> against the current system setting.</summary>
-    public static Theme Resolve(string? id) =>
-        string.Equals(id, "auto", StringComparison.OrdinalIgnoreCase) || string.Equals(id, "system", StringComparison.OrdinalIgnoreCase)
-            ? SystemPrefersDark() ? Dark : Light
-            : Get(id);
 }

@@ -184,6 +184,16 @@ public sealed class CommandPaletteForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _fonts.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
     private void RefreshList()
     {
         _filtered = _model.Filter(_input.Text);
@@ -276,15 +286,5 @@ public sealed class CommandPaletteForm : Form
         }
 
         e.DrawFocusRectangle();
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _fonts.Dispose();
-        }
-
-        base.Dispose(disposing);
     }
 }

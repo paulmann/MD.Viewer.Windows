@@ -127,9 +127,9 @@ public sealed record ZenUmlStep(string From, string To, string Text, bool Reply 
 
 public static class MermaidMore
 {
-    private static readonly Regex PacketRange = new(@"^\s*(\d+)\s*(?:-\s*(\d+))?\s*:\s*(.+)$", RegexOptions.Compiled);
-    private static readonly Regex ArrowCall = new(@"^\s*(\w+)\s*\(([^)]*)\)\s*$", RegexOptions.Compiled);
-    private static readonly Regex RequirementRelation = new(@"^\s*(\S+)\s*-\s*([\w ]+?)\s*->\s*(\S+)\s*$", RegexOptions.Compiled);
+    private static readonly Regex PacketRange = new(@"^\s*(\d+)\s*(?:-\s*(\d+))?\s*:\s*(.+)$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ArrowCall = new(@"^\s*(\w+)\s*\(([^)]*)\)\s*$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex RequirementRelation = new(@"^\s*(\S+)\s*-\s*([\w ]+?)\s*->\s*(\S+)\s*$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public static bool TryParse(string keyword, string source, out MermaidDiagram? diagram, out string? error)
     {

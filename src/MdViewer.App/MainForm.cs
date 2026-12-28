@@ -108,7 +108,6 @@ public sealed partial class MainForm : Form
     private ViewMode _mode;
     private bool _outlineVisible;
     private bool _previewVisible;
-    private int _toolbarLeftEnd;
     private float _toolbarTitleLeft;
     private float _toolbarTitleRight;
     private string? _toast;
@@ -858,7 +857,6 @@ public sealed partial class MainForm : Form
         }
 
         _modes.Location = new Point(modesLeft, (int)(9 * dpi));
-        _toolbarLeftEnd = leftEnd;
     }
 
     private Session? FindSession(string address) =>
@@ -1239,76 +1237,78 @@ public sealed partial class MainForm : Form
         bool allowRemote = session.AllowExternalImages;
         session.LiveStatistics = null;
 
-        Task.Run(() =>
-        {
-            try
+        Task.Run(
+            () =>
             {
-                if (cts.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                MarkdownDocument document = new MarkdownParser().Parse(text, options, path);
-                BackgroundLayoutResult result = BackgroundLayout.Compute(document, theme, settings, width, dpi, allowRemote, cts.Token);
-                if (cts.IsCancellationRequested)
-                {
-                    result.Dispose();
-                    return;
-                }
-
-                bool posted = false;
                 try
                 {
-                    BeginInvoke(() =>
+                    if (cts.IsCancellationRequested)
                     {
-                        if (IsDisposed || revision != _layoutRevision || _active is null || _active.Id != sessionId)
+                        return;
+                    }
+
+                    MarkdownDocument document = new MarkdownParser().Parse(text, options, path);
+                    BackgroundLayoutResult result = BackgroundLayout.Compute(document, theme, settings, width, dpi, allowRemote, cts.Token);
+                    if (cts.IsCancellationRequested)
+                    {
+                        result.Dispose();
+                        return;
+                    }
+
+                    bool posted = false;
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            if (IsDisposed || revision != _layoutRevision || _active is null || _active.Id != sessionId)
+                            {
+                                result.Dispose();
+                                return;
+                            }
+
+                            _active.Document = result.Document;
+                            UpdateStatistics(_active);
+                            _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
+                            _renderer.AdoptLayout(result.Document, result.Layout, width);
+                            MarkdownRenderer? previousBackground = _backgroundRenderer;
+                            _backgroundRenderer = result.Renderer;
+                            _view.RebindLayout();
+                            if (!ReferenceEquals(previousBackground, _backgroundRenderer))
+                            {
+                                previousBackground?.Dispose();
+                            }
+
+                            _outline.SetDocument(_active.Document);
+                            _outline.SetHeader(_active.Title, Stats(_active));
+                            SyncGlossary();
+                            UpdateStatus();
+                        });
+                        posted = true;
+                    }
+                    finally
+                    {
+                        if (!posted)
                         {
                             result.Dispose();
-                            return;
                         }
-
-                        _active.Document = result.Document;
-                        UpdateStatistics(_active);
-                        _renderer.Images.AllowRemoteImages = _active.AllowExternalImages;
-                        _renderer.AdoptLayout(result.Document, result.Layout, width);
-                        MarkdownRenderer? previousBackground = _backgroundRenderer;
-                        _backgroundRenderer = result.Renderer;
-                        _view.RebindLayout();
-                        if (!ReferenceEquals(previousBackground, _backgroundRenderer))
-                        {
-                            previousBackground?.Dispose();
-                        }
-
-                        _outline.SetDocument(_active.Document);
-                        _outline.SetHeader(_active.Title, Stats(_active));
-                        SyncGlossary();
-                        UpdateStatus();
-                    });
-                    posted = true;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    if (!IsDisposed)
+                    {
+                        BeginInvoke(() => Toast(ex.Message));
+                    }
                 }
                 finally
                 {
-                    if (!posted)
-                    {
-                        result.Dispose();
-                    }
+                    DisposeCts(cts, uiContext);
                 }
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception ex)
-            {
-                if (!IsDisposed)
-                {
-                    BeginInvoke(() => Toast(ex.Message));
-                }
-            }
-            finally
-            {
-                DisposeCts(cts, uiContext);
-            }
-        });
+            },
+            cts.Token);
     }
 
     private void RefreshPreview()
@@ -2726,81 +2726,83 @@ public sealed partial class MainForm : Form
         SynchronizationContext? uiContext = SynchronizationContext.Current;
         CancellationToken token = cts.Token;
         int revision = _navigationParseRevision;
-        Task.Run(() =>
-        {
-            try
+        Task.Run(
+            () =>
             {
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                MarkdownDocument parsed;
                 try
-                {
-                    parsed = new MarkdownParser().Parse(text, options, path);
-                }
-                catch (Exception ex)
                 {
                     if (token.IsCancellationRequested)
                     {
                         return;
                     }
 
+                    MarkdownDocument parsed;
                     try
                     {
-                        if (!IsDisposed)
+                        parsed = new MarkdownParser().Parse(text, options, path);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (token.IsCancellationRequested)
                         {
-                            BeginInvoke(() => Toast(ex.Message));
+                            return;
                         }
+
+                        try
+                        {
+                            if (!IsDisposed)
+                            {
+                                BeginInvoke(() => Toast(ex.Message));
+                            }
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The window closed while the error was being reported.
+                        }
+
+                        return;
+                    }
+
+                    if (token.IsCancellationRequested || IsDisposed || !IsHandleCreated)
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            if (revision != _navigationParseRevision || IsDisposed || _active is null
+                                || _active.Id != sessionId || _mode is not (ViewMode.Editor or ViewMode.Source)
+                                || _editor.CaretIndex != caretAtStart)
+                            {
+                                return;
+                            }
+
+                            string live = _editor.Text;
+                            if (!string.Equals(live, text, StringComparison.Ordinal))
+                            {
+                                return;
+                            }
+
+                            HeadingInfo? heading = parsed.Outline.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.Ordinal));
+                            if (heading is not null)
+                            {
+                                NavigateToHeading(heading, record, syncView: false);
+                            }
+                        });
                     }
                     catch (InvalidOperationException)
                     {
-                        // The window closed while the error was being reported.
+                        // The window closed while the background parse was running.
                     }
-
-                    return;
                 }
-
-                if (token.IsCancellationRequested || IsDisposed || !IsHandleCreated)
+                finally
                 {
-                    return;
+                    DisposeCts(cts, uiContext);
                 }
-
-                try
-                {
-                    BeginInvoke(() =>
-                    {
-                        if (revision != _navigationParseRevision || IsDisposed || _active is null
-                            || _active.Id != sessionId || _mode is not (ViewMode.Editor or ViewMode.Source)
-                            || _editor.CaretIndex != caretAtStart)
-                        {
-                            return;
-                        }
-
-                        string live = _editor.Text;
-                        if (!string.Equals(live, text, StringComparison.Ordinal))
-                        {
-                            return;
-                        }
-
-                        HeadingInfo? heading = parsed.Outline.FirstOrDefault(h => string.Equals(h.Id, id, StringComparison.Ordinal));
-                        if (heading is not null)
-                        {
-                            NavigateToHeading(heading, record, syncView: false);
-                        }
-                    });
-                }
-                catch (InvalidOperationException)
-                {
-                    // The window closed while the background parse was running.
-                }
-            }
-            finally
-            {
-                DisposeCts(cts, uiContext);
-            }
-        });
+            },
+            token);
     }
 
     private void CancelNavigationParse()
@@ -3078,7 +3080,8 @@ public sealed partial class MainForm : Form
     {
         try
         {
-            var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            var start = new ProcessStartInfo(explorer) { UseShellExecute = false };
             start.ArgumentList.Add("/select,");
             start.ArgumentList.Add(path);
             Process.Start(start);

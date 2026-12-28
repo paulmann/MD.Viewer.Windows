@@ -351,12 +351,12 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
             Inline wrapped = use == 2
                 ? new StyledInline(InlineStyle.Strong, [.. children])
                 : new StyledInline(InlineStyle.Emphasis, [.. children]);
-            list.AddAfter(open.Node!, wrapped);
+            list.AddAfter(open.Node, wrapped);
 
             if (open.Count == 0)
             {
                 open.Removed = true;
-                list.Remove(open.Node!);
+                list.Remove(open.Node);
                 open.Node = null;
             }
 
@@ -883,7 +883,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
                         if (Emoji.TryParseAt(s, ref probe, out string? emoji))
                         {
                             FlushBuffer();
-                            nodes.Add(new TextInline(emoji!));
+                            nodes.Add(new TextInline(emoji));
                             i = probe;
                             continue;
                         }
@@ -1381,7 +1381,7 @@ public sealed class InlineParser(MarkdownOptions options, IReadOnlyDictionary<st
             string inner = s[(after + 1)..close];
             if (inner.Contains('<') && inner.Contains('>') && name == "kbd")
             {
-                inner = Regex.Replace(inner, "<[^>]+>", string.Empty);
+                inner = Regex.Replace(inner, "<[^>]+>", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(1));
             }
 
             result = name switch

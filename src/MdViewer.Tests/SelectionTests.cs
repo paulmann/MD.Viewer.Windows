@@ -121,7 +121,6 @@ public static class SelectionTests
         });
     }
 
-
     private static (MarkdownRenderer Renderer, DocumentView View) MakeView(string markdown)
     {
         var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);

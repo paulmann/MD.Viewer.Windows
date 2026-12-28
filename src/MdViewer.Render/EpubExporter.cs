@@ -12,6 +12,8 @@ namespace MdViewer.Render;
 /// </summary>
 public static class EpubExporter
 {
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     public static byte[] ToEpub(MarkdownDocument document, bool allowRemoteImages = false)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -148,8 +150,8 @@ public static class EpubExporter
     /// <summary>Turns HTML5 void tags and checkbox inputs into well-formed XHTML.</summary>
     private static string ToXhtml(string html)
     {
-        string result = Regex.Replace(html, @"<(br|hr|img|input)(\b[^>]*?)(?<!/)>", "<$1$2 />");
-        result = Regex.Replace(result, @"<(input\b[^>]*?)(?<!/)>(?!\s*</)", "<$1 />");
+        string result = Regex.Replace(html, @"<(br|hr|img|input)(\b[^>]*?)(?<!/)>", "<$1$2 />", RegexOptions.None, RegexTimeout);
+        result = Regex.Replace(result, @"<(input\b[^>]*?)(?<!/)>(?!\s*</)", "<$1 />", RegexOptions.None, RegexTimeout);
         return result;
     }
 }

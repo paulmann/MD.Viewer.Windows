@@ -67,6 +67,7 @@ public static class DocxTests
             {
                 threw = true;
             }
+
             Harness.True(threw, "entry limit");
 
             byte[] huge = BuildZip([("word/document.xml", new string('a', (int)DocxImporter.MaxUncompressedBytes + 1024))]);
@@ -79,6 +80,7 @@ public static class DocxTests
             {
                 threw = true;
             }
+
             Harness.True(threw, "uncompressed size limit");
         });
 

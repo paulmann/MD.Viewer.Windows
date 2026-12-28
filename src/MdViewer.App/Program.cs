@@ -4,10 +4,11 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
-using MdViewer.App;
 using MdViewer.Core.Markdown;
 using MdViewer.Render;
 using MdViewer.Render.Theming;
+
+namespace MdViewer.App;
 
 internal static partial class Program
 {

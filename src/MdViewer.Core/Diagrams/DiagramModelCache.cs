@@ -7,7 +7,7 @@ namespace MdViewer.Core.Diagrams;
 /// </summary>
 public sealed class DiagramModelCache
 {
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly int _capacity;
     private readonly Dictionary<string, LinkedListNode<Entry>> _index = new(StringComparer.Ordinal);
     private readonly LinkedList<Entry> _order = new();

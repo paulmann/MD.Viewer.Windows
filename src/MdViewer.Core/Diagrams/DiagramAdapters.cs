@@ -10,6 +10,8 @@ namespace MdViewer.Core.Diagrams;
 /// </summary>
 public static class DiagramAdapters
 {
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     public static bool IsDiagramLanguage(string? language) =>
         language?.Trim().ToLowerInvariant() is "dot" or "graphviz" or "d2" or "plantuml" or "puml";
 
@@ -38,8 +40,8 @@ public static class DiagramAdapters
     {
         mermaid = string.Empty;
         error = null;
-        string text = Regex.Replace(source, @"//[^\n]*", string.Empty);
-        text = Regex.Replace(text, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+        string text = Regex.Replace(source, @"//[^\n]*", string.Empty, RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline, RegexTimeout);
         if (text.Trim().Length == 0)
         {
             return Fail("empty DOT source", out error);
@@ -47,27 +49,27 @@ public static class DiagramAdapters
 
         bool digraph = text.Contains("digraph", StringComparison.OrdinalIgnoreCase);
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match match in Regex.Matches(text, @"([A-Za-z_][A-Za-z0-9_]*)\s*\[([^\]]*)\]"))
+        foreach (Match match in Regex.Matches(text, @"([A-Za-z_][A-Za-z0-9_]*)\s*\[([^\]]*)\]", RegexOptions.None, RegexTimeout))
         {
-            Match label = Regex.Match(match.Groups[2].Value, "label\\s*=\\s*\"([^\"]*)\"");
+            Match label = Regex.Match(match.Groups[2].Value, "label\\s*=\\s*\"([^\"]*)\"", RegexOptions.None, RegexTimeout);
             if (label.Success)
             {
-                labels[match.Groups[1].Value] = true ? label.Groups[1].Value : string.Empty;
+                labels[match.Groups[1].Value] = label.Groups[1].Value;
             }
         }
 
-        string withoutAttributes = Regex.Replace(text, @"\[[^\]]*\]", string.Empty);
+        string withoutAttributes = Regex.Replace(text, @"\[[^\]]*\]", string.Empty, RegexOptions.None, RegexTimeout);
         string pattern = digraph
             ? @"([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)"
             : @"([A-Za-z_][A-Za-z0-9_]*)\s*--\s*([A-Za-z_][A-Za-z0-9_]*)";
 
         var sb = new StringBuilder("graph LR\n");
         int edges = 0;
-        foreach (Match match in Regex.Matches(withoutAttributes, pattern))
+        foreach (Match match in Regex.Matches(withoutAttributes, pattern, RegexOptions.None, RegexTimeout))
         {
             string from = match.Groups[1].Value;
             string to = match.Groups[2].Value;
-            sb.Append(NodeToken(from, labels)).Append(edges % 1 == 0 ? " --> " : " --> ").AppendLine(NodeToken(to, labels));
+            sb.Append(NodeToken(from, labels)).Append(" --> ").AppendLine(NodeToken(to, labels));
             edges++;
         }
 
@@ -202,7 +204,7 @@ public static class DiagramAdapters
         error = null;
         var sb = new StringBuilder("sequenceDiagram\n");
         int messages = 0;
-        var messageRegex = new Regex(@"^\s*(?<from>[A-Za-z0-9_][A-Za-z0-9_ ]*?)\s*(?<arrow>-->>|->>|-->|->|--x|-x)\s*(?<to>[A-Za-z0-9_][A-Za-z0-9_ ]*?)\s*(?::\s*(?<text>.*))?$");
+        var messageRegex = new Regex(@"^\s*(?<from>[A-Za-z0-9_][A-Za-z0-9_ ]*?)\s*(?<arrow>-->>|->>|-->|->|--x|-x)\s*(?<to>[A-Za-z0-9_][A-Za-z0-9_ ]*?)\s*(?::\s*(?<text>.*))?$", RegexOptions.None, RegexTimeout);
 
         foreach (string raw in lines)
         {
@@ -278,7 +280,7 @@ public static class DiagramAdapters
         var sb = new StringBuilder("classDiagram\n");
         int classes = 0;
         int depth = 0;
-        var relation = new Regex(@"(?<left>[A-Za-z_][A-Za-z0-9_]*)\s*(?<rel><\|--|\*--|o--|\.\.>|-->)\s*(?<right>[A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*(?<label>.*))?$");
+        var relation = new Regex(@"(?<left>[A-Za-z_][A-Za-z0-9_]*)\s*(?<rel><\|--|\*--|o--|\.\.>|-->)\s*(?<right>[A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*(?<label>.*))?$", RegexOptions.None, RegexTimeout);
 
         foreach (string raw in lines)
         {

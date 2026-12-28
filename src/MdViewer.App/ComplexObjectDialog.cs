@@ -138,6 +138,7 @@ public sealed class ComplexObjectDialog : Form
     private readonly Font _rawFont;
     private readonly MarkdownSnippetPreview _preview;
     private readonly Label _rawLabel;
+
     public ComplexObjectDialog(Theme theme, InlineObject obj, string? documentPath = null, MarkdownOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(obj);
@@ -264,7 +265,6 @@ public sealed class ComplexObjectDialog : Form
         UpdatePreview();
     }
 
-
     /// <summary>Edited object after pressing Apply (live model of the fields).</summary>
     public InlineObject Result => _model;
 
@@ -291,13 +291,11 @@ public sealed class ComplexObjectDialog : Form
         throw new KeyNotFoundException(labelKey);
     }
 
-
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
         WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
     }
-
 
     protected override void Dispose(bool disposing)
     {
@@ -314,7 +312,6 @@ public sealed class ComplexObjectDialog : Form
             _rawFont.Dispose();
         }
     }
-
 
     private static bool IsRemoteReference(string value) =>
         value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
@@ -394,14 +391,12 @@ public sealed class ComplexObjectDialog : Form
         return y + 34;
     }
 
-
     private void UpdatePreview()
     {
         string markdown = _model.ToMarkdown();
         _preview.SetMarkdown(markdown);
         _rawLabel.Text = markdown;
     }
-
 
     private void BrowseForFile(TextBox box, bool imagesOnly)
     {
@@ -473,7 +468,6 @@ public sealed class ComplexObjectDialog : Form
         box.Focus();
         box.SelectionStart = box.Text.Length;
     }
-
 
     private sealed class FieldRef
     {

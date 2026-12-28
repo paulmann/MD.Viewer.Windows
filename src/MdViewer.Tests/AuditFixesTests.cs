@@ -25,7 +25,6 @@ public static class AuditFixesTests
         TemplateTestsPlaceholder();
     }
 
-
     private static string WriteTemp(string text, string extension = ".md")
     {
         string path = Path.Combine(Path.GetTempPath(), "mdview-audit-" + Guid.NewGuid().ToString("N") + extension);

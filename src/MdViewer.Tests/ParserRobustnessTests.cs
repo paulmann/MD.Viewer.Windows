@@ -271,7 +271,6 @@ public static class ParserRobustnessTests
         });
     }
 
-
     private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
         new MarkdownParser().Parse(markdown, options);
 

@@ -11,6 +11,8 @@ namespace MdViewer.Core.Formats;
 /// </summary>
 public static class InputFormats
 {
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     private static readonly HashSet<string> ConvertedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".csv", ".tsv", ".ipynb", ".rst", ".adoc", ".asciidoc", ".tex", ".latex", ".rmd", ".qmd",
@@ -482,18 +484,19 @@ public static class InputFormats
             text,
             @"\\begin\{(equation\*?|align\*?|gather\*?|displaymath|eqnarray\*?|multline\*?)\}(.*?)\\end\{\1\}",
             match => "\n\n$$\n" + match.Groups[2].Value.Trim() + "\n$$\n\n",
-            RegexOptions.Singleline);
+            RegexOptions.Singleline,
+            RegexTimeout);
 
-        text = Regex.Replace(text, @"\\section\*?\{([^{}]*)\}", "\n\n## $1\n\n");
-        text = Regex.Replace(text, @"\\subsection\*?\{([^{}]*)\}", "\n\n### $1\n\n");
-        text = Regex.Replace(text, @"\\subsubsection\*?\{([^{}]*)\}", "\n\n#### $1\n\n");
-        text = Regex.Replace(text, @"\\(?:textbf|bf)\{([^{}]*)\}", "**$1**");
-        text = Regex.Replace(text, @"\\(?:emph|textit|it)\{([^{}]*)\}", "*$1*");
-        text = Regex.Replace(text, @"\\texttt\{([^{}]*)\}", "`$1`");
-        text = Regex.Replace(text, @"\\(?:label|ref|eqref|cite|bibliography|bibliographystyle)\{[^{}]*\}", string.Empty);
-        text = Regex.Replace(text, @"\\item\b\s*", "- ");
-        text = Regex.Replace(text, @"\\(?:begin|end)\{(itemize|enumerate|description)\}", "\n");
-        text = Regex.Replace(text, @"\\(?:noindent|newpage|clearpage|maketitle|tableofcontents|centering|small|large|Large)\b", string.Empty);
+        text = Regex.Replace(text, @"\\section\*?\{([^{}]*)\}", "\n\n## $1\n\n", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\subsection\*?\{([^{}]*)\}", "\n\n### $1\n\n", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\subsubsection\*?\{([^{}]*)\}", "\n\n#### $1\n\n", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\(?:textbf|bf)\{([^{}]*)\}", "**$1**", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\(?:emph|textit|it)\{([^{}]*)\}", "*$1*", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\texttt\{([^{}]*)\}", "`$1`", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\(?:label|ref|eqref|cite|bibliography|bibliographystyle)\{[^{}]*\}", string.Empty, RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\item\b\s*", "- ", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\(?:begin|end)\{(itemize|enumerate|description)\}", "\n", RegexOptions.None, RegexTimeout);
+        text = Regex.Replace(text, @"\\(?:noindent|newpage|clearpage|maketitle|tableofcontents|centering|small|large|Large)\b", string.Empty, RegexOptions.None, RegexTimeout);
         text = text.Replace("~", " ", StringComparison.Ordinal)
             .Replace("\\,", " ", StringComparison.Ordinal)
             .Replace("\\%", "%", StringComparison.Ordinal)
@@ -501,11 +504,11 @@ public static class InputFormats
             .Replace("\\&", "&", StringComparison.Ordinal)
             .Replace("\\#", "#", StringComparison.Ordinal)
             .Replace("${", "$", StringComparison.Ordinal);
-        text = Regex.Replace(text, @"\n{3,}", "\n\n");
+        text = Regex.Replace(text, @"\n{3,}", "\n\n", RegexOptions.None, RegexTimeout);
         return text.Trim() + "\n";
     }
 
     // ------------------------------------------------------------ R Markdown
     private static string RMarkdown(string text) =>
-        Regex.Replace(text, @"^```\{([A-Za-z0-9_]+)[^\n]*\}", match => "```" + match.Groups[1].Value, RegexOptions.Multiline);
+        Regex.Replace(text, @"^```\{([A-Za-z0-9_]+)[^\n]*\}", match => "```" + match.Groups[1].Value, RegexOptions.Multiline, RegexTimeout);
 }

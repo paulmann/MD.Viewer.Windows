@@ -131,7 +131,6 @@ public static class ThemeTests
         });
     }
 
-
     private static double Luminance(Color color)
     {
         static double Channel(int value)

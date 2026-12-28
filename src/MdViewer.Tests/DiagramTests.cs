@@ -191,7 +191,7 @@ public static class DiagramTests
             Harness.Equal("Plan", diagram!.Title ?? string.Empty, "title");
             Harness.Equal(2, diagram.Sections.Count, "sections");
             GanttTask parser = diagram.Sections[0].Tasks[0];
-            Harness.Equal(new DateTime(2026, 1, 1), parser.Start, "start");
+            Harness.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), parser.Start, "start");
             Harness.Equal(10, (int)(parser.End - parser.Start).TotalDays, "duration");
             GanttTask layout = diagram.Sections[0].Tasks[1];
             Harness.Equal(parser.End, layout.Start, "after dependency");

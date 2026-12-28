@@ -132,6 +132,114 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return count >= 3;
     }
 
+    private static bool TryReadMarker(string line, out bool ordered, out int number, out int markerWidth, out int contentOffset)
+    {
+        ordered = false;
+        number = 1;
+        markerWidth = 0;
+        contentOffset = 0;
+
+        int i = LeadingSpaces(line);
+        if (i > 3 || i >= line.Length)
+        {
+            return false;
+        }
+
+        char c = line[i];
+        if (c is '-' or '*' or '+')
+        {
+            markerWidth = i + 1;
+            if (markerWidth < line.Length && line[markerWidth] != ' ')
+            {
+                return false;
+            }
+
+            contentOffset = markerWidth;
+            while (contentOffset < line.Length && line[contentOffset] == ' ')
+            {
+                contentOffset++;
+            }
+
+            if (contentOffset - markerWidth > 4)
+            {
+                contentOffset = markerWidth + 1;
+            }
+
+            return true;
+        }
+
+        if (!char.IsAsciiDigit(c))
+        {
+            return false;
+        }
+
+        int digits = 0;
+        while (i + digits < line.Length && char.IsAsciiDigit(line[i + digits]))
+        {
+            digits++;
+        }
+
+        if (digits is 0 or > 9 || i + digits >= line.Length)
+        {
+            return false;
+        }
+
+        char separator = line[i + digits];
+        if (separator is not ('.' or ')'))
+        {
+            return false;
+        }
+
+        markerWidth = i + digits + 1;
+        if (markerWidth < line.Length && line[markerWidth] != ' ')
+        {
+            return false;
+        }
+
+        number = int.TryParse(line.AsSpan(i, digits), out int parsed) ? parsed : 1;
+        contentOffset = markerWidth;
+        while (contentOffset < line.Length && line[contentOffset] == ' ')
+        {
+            contentOffset++;
+        }
+
+        if (contentOffset - markerWidth > 4)
+        {
+            contentOffset = markerWidth + 1;
+        }
+
+        ordered = true;
+        return true;
+    }
+
+    private static bool IsDelimiterRow(string line)
+    {
+        string trimmed = line.Trim();
+        if (trimmed.Length == 0)
+        {
+            return false;
+        }
+
+        bool sawDash = false;
+        foreach (char c in trimmed)
+        {
+            if (c == '-')
+            {
+                sawDash = true;
+                continue;
+            }
+
+            if (c is '|' or ':' or ' ' or '\t')
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return (sawDash && trimmed.Contains('|')) || (sawDash && !trimmed.Contains(' '));
+    }
+
     private Block[] Parse(string[] lines, int start, int end, int depth, int lineOffset)
     {
         var blocks = new List<Block>();
@@ -330,112 +438,63 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return false;
     }
 
-    private static bool TryReadMarker(string line, out bool ordered, out int number, out int markerWidth, out int contentOffset)
-    {
-        ordered = false;
-        number = 1;
-        markerWidth = 0;
-        contentOffset = 0;
-
-        int i = LeadingSpaces(line);
-        if (i > 3 || i >= line.Length)
-        {
-            return false;
-        }
-
-        char c = line[i];
-        if (c is '-' or '*' or '+')
-        {
-            markerWidth = i + 1;
-            if (markerWidth < line.Length && line[markerWidth] != ' ')
-            {
-                return false;
-            }
-
-            contentOffset = markerWidth;
-            while (contentOffset < line.Length && line[contentOffset] == ' ')
-            {
-                contentOffset++;
-            }
-
-            if (contentOffset - markerWidth > 4)
-            {
-                contentOffset = markerWidth + 1;
-            }
-
-            return true;
-        }
-
-        if (!char.IsAsciiDigit(c))
-        {
-            return false;
-        }
-
-        int digits = 0;
-        while (i + digits < line.Length && char.IsAsciiDigit(line[i + digits]))
-        {
-            digits++;
-        }
-
-        if (digits is 0 or > 9 || i + digits >= line.Length)
-        {
-            return false;
-        }
-
-        char separator = line[i + digits];
-        if (separator is not ('.' or ')'))
-        {
-            return false;
-        }
-
-        markerWidth = i + digits + 1;
-        if (markerWidth < line.Length && line[markerWidth] != ' ')
-        {
-            return false;
-        }
-
-        number = int.TryParse(line.AsSpan(i, digits), out int parsed) ? parsed : 1;
-        contentOffset = markerWidth;
-        while (contentOffset < line.Length && line[contentOffset] == ' ')
-        {
-            contentOffset++;
-        }
-
-        if (contentOffset - markerWidth > 4)
-        {
-            contentOffset = markerWidth + 1;
-        }
-
-        ordered = true;
-        return true;
-    }
-
-    private static bool IsDelimiterRow(string line)
+    private static string[] SplitRow(string line)
     {
         string trimmed = line.Trim();
-        if (trimmed.Length == 0)
+        if (trimmed.StartsWith('|'))
         {
-            return false;
+            trimmed = trimmed[1..];
         }
 
-        bool sawDash = false;
-        foreach (char c in trimmed)
+        if (trimmed.EndsWith('|') && !trimmed.EndsWith("\\|", StringComparison.Ordinal))
         {
-            if (c == '-')
+            trimmed = trimmed[..^1];
+        }
+
+        var cells = new List<string>();
+        var sb = new StringBuilder();
+        for (int i = 0; i < trimmed.Length; i++)
+        {
+            char c = trimmed[i];
+            if (c == '\\' && i + 1 < trimmed.Length && trimmed[i + 1] == '|')
             {
-                sawDash = true;
+                sb.Append('|');
+                i++;
                 continue;
             }
 
-            if (c is '|' or ':' or ' ' or '\t')
+            if (c == '|')
             {
+                cells.Add(sb.ToString().Trim());
+                sb.Clear();
                 continue;
             }
 
-            return false;
+            sb.Append(c);
         }
 
-        return (sawDash && trimmed.Contains('|')) || (sawDash && !trimmed.Contains(' '));
+        cells.Add(sb.ToString().Trim());
+        return [.. cells];
+    }
+
+    // -------------------------------------------------------------- helpers
+    private static bool IsBlank(string line) => line.Length == 0 || line.All(c => c == ' ' || c == '\t');
+
+    private static int LeadingSpaces(string line)
+    {
+        int i = 0;
+        while (i < line.Length && line[i] == ' ')
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    private static string StripIndent(string line, int indent)
+    {
+        int strip = Math.Min(indent, LeadingSpaces(line));
+        return line[strip..];
     }
 
     private HeadingBlock BuildHeading(int level, string text, int lineNumber)
@@ -1047,45 +1106,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    private static string[] SplitRow(string line)
-    {
-        string trimmed = line.Trim();
-        if (trimmed.StartsWith('|'))
-        {
-            trimmed = trimmed[1..];
-        }
-
-        if (trimmed.EndsWith('|') && !trimmed.EndsWith("\\|", StringComparison.Ordinal))
-        {
-            trimmed = trimmed[..^1];
-        }
-
-        var cells = new List<string>();
-        var sb = new StringBuilder();
-        for (int i = 0; i < trimmed.Length; i++)
-        {
-            char c = trimmed[i];
-            if (c == '\\' && i + 1 < trimmed.Length && trimmed[i + 1] == '|')
-            {
-                sb.Append('|');
-                i++;
-                continue;
-            }
-
-            if (c == '|')
-            {
-                cells.Add(sb.ToString().Trim());
-                sb.Clear();
-                continue;
-            }
-
-            sb.Append(c);
-        }
-
-        cells.Add(sb.ToString().Trim());
-        return [.. cells];
-    }
-
     private bool TryHtmlBlock(string[] lines, ref int i, int end, out Block? block)
     {
         block = null;
@@ -1257,9 +1277,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         return true;
     }
 
-    // -------------------------------------------------------------- helpers
-    private static bool IsBlank(string line) => line.Length == 0 || line.All(c => c == ' ' || c == '\t');
-
     // ------------------------------------------------------------ paragraph
     private bool TryParagraph(string[] lines, ref int i, int end, int lineOffset, out Block? block)
     {
@@ -1369,7 +1386,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
             }
 
             definitions.Add([.. entry]);
-            continue;
         }
 
         if (definitions.Count == 0)
@@ -1386,23 +1402,6 @@ public sealed class BlockParser(MarkdownOptions options, InlineParser inline)
         block = new DefinitionListBlock { Items = [.. items] };
         nextLine = j;
         return true;
-    }
-
-    private static int LeadingSpaces(string line)
-    {
-        int i = 0;
-        while (i < line.Length && line[i] == ' ')
-        {
-            i++;
-        }
-
-        return i;
-    }
-
-    private static string StripIndent(string line, int indent)
-    {
-        int strip = Math.Min(indent, LeadingSpaces(line));
-        return line[strip..];
     }
 
     private static bool IsBlockStart(string line)

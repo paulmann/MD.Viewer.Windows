@@ -61,7 +61,7 @@ public static class MarkdownExtraTests
         {
             MarkdownDocument document = Parse("Term\n: first\n: second");
             var list = (DefinitionListBlock)document.Blocks[0];
-            Harness.Equal(2, list.Items[0].Definitions.Length, "definitions");
+            Harness.Equal(2, list.Items[0].Definitions.Count, "definitions");
         });
 
         Harness.Suite("typography");
@@ -146,7 +146,6 @@ public static class MarkdownExtraTests
             }
         });
     }
-
 
     private static MarkdownDocument Parse(string markdown, MarkdownOptions? options = null) =>
         new MarkdownParser().Parse(markdown, options);

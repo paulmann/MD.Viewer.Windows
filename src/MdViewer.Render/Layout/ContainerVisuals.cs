@@ -392,11 +392,11 @@ public sealed class DetailsVisual : BlockLayout
         float size = Ctx.Px(4.5f);
         ctx.G.FillPolygon(
             ctx.Brush(Ctx.Colors.TextMuted),
-        [
+            [
             new PointF(cx - size, cy - (size * 0.6f)),
             new PointF(cx + size, cy - (size * 0.6f)),
             new PointF(cx, cy + (size * 0.9f)),
-        ]);
+            ]);
 
         float y = Top + Ctx.Px(10f);
         float sx = Left + Ctx.Px(30f);

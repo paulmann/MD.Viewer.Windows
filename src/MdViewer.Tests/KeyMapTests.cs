@@ -38,7 +38,7 @@ public static class KeyMapTests
             Harness.False(map.TryBind("madeup", "Ctrl+Q", out error), "unknown command rejected");
             Harness.Contains(error, "unknown", "unknown reason");
             Harness.False(map.TryBind("find", "ctrl+", out _), "bad chord rejected");
-            Harness.True(map.TryBind("find", "Ctrl+Shift+F", out _) == false, "also used by findInFiles");
+            Harness.True(!map.TryBind("find", "Ctrl+Shift+F", out _), "also used by findInFiles");
             Harness.True(map.TryBind("find", "Alt+Shift+G", out _), "free chord accepted");
             Harness.Equal("Alt+Shift+G", map.ChordFor("find"), "rebound");
             Harness.True(map.Resolve(Keys.Alt | Keys.Shift | Keys.G, out command) && command == "find", "resolve new chord");

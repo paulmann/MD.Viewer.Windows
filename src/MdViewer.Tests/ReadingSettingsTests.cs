@@ -93,7 +93,7 @@ public static class ReadingSettingsTests
         Harness.Test("renderer keeps the reading font across theme changes", () =>
         {
             using var renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f);
-            renderer.SetReadingFont(ThemeCatalog.Light.Id.Length > 0 ? "Georgia" : "Georgia");
+            renderer.SetReadingFont("Georgia");
             renderer.SetDocument(new MarkdownParser().Parse("# Title\n\nText\n"));
             Harness.True(renderer.EnsureLayout(600f) is not null, "layout with custom font");
             renderer.SetTheme(ThemeCatalog.Dark);
@@ -163,7 +163,6 @@ public static class ReadingSettingsTests
             }
         });
     }
-
 
     private static float BlockHeight(Theme theme, string markdown, float width = 600f)
     {

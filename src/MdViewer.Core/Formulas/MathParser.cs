@@ -42,7 +42,6 @@ public sealed class MathParser
         ["≻"] = "⊁",
         ["∝"] = "∦",
         ["≪"] = "≪",
-        ["∼"] = "≁",
     };
 
     private readonly string _tex;

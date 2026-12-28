@@ -14,7 +14,6 @@ public static class StretchTests
         PaletteTests();
     }
 
-
     private static string WriteTemp(string text)
     {
         string path = Path.Combine(Path.GetTempPath(), "mdview-stretch-" + Guid.NewGuid().ToString("N") + ".md");

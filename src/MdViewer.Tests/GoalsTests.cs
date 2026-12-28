@@ -32,6 +32,8 @@ public static class GoalsTests
 
     private const string Clean = "# Report\n\nHello **world** and *emphasis*.\n\n- alpha\n- beta\n\n| H1 | H2 |\n|---|---|\n| a | b |\n\n```\ncode line\n```\n";
 
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     public static void Run()
     {
         Harness.Suite("goals §9: security corpus");
@@ -41,8 +43,8 @@ public static class GoalsTests
             MarkdownDocument doc = new MarkdownParser().Parse(Malicious);
             string html = RenderedHtmlExporter.ToHtml(doc);
             Harness.NotContains(html.ToLowerInvariant(), "<script", "no script tag");
-            Harness.False(Regex.IsMatch(html, "<[a-zA-Z][^>]*\\son[a-z]+\\s*=", RegexOptions.IgnoreCase), "no live event handler attribute");
-            Harness.False(Regex.IsMatch(html, "(href|src)\\s*=\\s*\"\\s*(javascript|data:text/html)", RegexOptions.IgnoreCase), "no unsafe URLs in href/src");
+            Harness.False(HasEventAttribute(html), "no live event handler attribute");
+            Harness.False(HasUnsafeUrl(html), "no unsafe URLs in href/src");
         });
 
         Harness.Test("plain text export carries no live markup", () =>
@@ -71,16 +73,16 @@ public static class GoalsTests
                     if (entry.FullName.EndsWith(".xhtml", StringComparison.OrdinalIgnoreCase))
                     {
                         Harness.NotContains(content, "<script", entry.FullName + ": no script");
-                        Harness.False(Regex.IsMatch(content, "<[a-zA-Z][^>]*\\son[a-z]+\\s*=", RegexOptions.IgnoreCase), entry.FullName + ": no live event handler");
-                        Harness.False(Regex.IsMatch(content, "(href|src)\\s*=\\s*\"\\s*(javascript|data:text/html)", RegexOptions.IgnoreCase), entry.FullName + ": no unsafe URL");
+                        Harness.False(HasEventAttribute(content), entry.FullName + ": no live event handler");
+                        Harness.False(HasUnsafeUrl(content), entry.FullName + ": no unsafe URL");
                     }
                 }
             }
 
             string svg = SvgExporter.ToSvg(doc).ToLowerInvariant();
             Harness.NotContains(svg, "<script", "svg no script");
-            Harness.False(Regex.IsMatch(svg, "<[a-zA-Z][^>]*\\son[a-z]+\\s*=", RegexOptions.IgnoreCase), "svg no live event handler");
-            Harness.False(Regex.IsMatch(svg, "(href|src)\\s*=\\s*\"\\s*(javascript|data:text/html)", RegexOptions.IgnoreCase), "svg no unsafe URL");
+            Harness.False(HasEventAttribute(svg), "svg no live event handler");
+            Harness.False(HasUnsafeUrl(svg), "svg no unsafe URL");
 
             byte[] docx = DocxExporter.ToDocx(doc);
             using (var zip = new ZipArchive(new MemoryStream(docx), ZipArchiveMode.Read))
@@ -180,6 +182,12 @@ public static class GoalsTests
             Harness.True(Contrast(dark.Colors.Accent, dark.Colors.Surface) >= 3.0, "dark accent");
         });
     }
+
+    private static bool HasEventAttribute(string html) =>
+        Regex.IsMatch(html, "<[a-zA-Z][^>]*\\son[a-z]+\\s*=", RegexOptions.IgnoreCase, RegexTimeout);
+
+    private static bool HasUnsafeUrl(string html) =>
+        Regex.IsMatch(html, "(href|src)\\s*=\\s*\"\\s*(javascript|data:text/html)", RegexOptions.IgnoreCase, RegexTimeout);
 
     private static double Contrast(System.Drawing.Color a, System.Drawing.Color b)
     {

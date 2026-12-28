@@ -76,12 +76,10 @@ public sealed class PrintPreviewWindow : Form
 
     private RectangleF _sidebarContentRect;
     private RectangleF _sidebarBottomRect;
-    private RectangleF _previewRect;
     private RectangleF _toolbarRect;
     private RectangleF _viewport;
     private RectangleF _fromRect;
     private RectangleF _toRect;
-    private RectangleF _copiesRect;
     private RectangleF _printRect;
     private RectangleF _closeRect;
     private RectangleF _prevRect;
@@ -89,6 +87,7 @@ public sealed class PrintPreviewWindow : Form
     private RectangleF _pageLabelRect;
     private RectangleF _fitPageRect;
     private RectangleF _fitWidthRect;
+
     public PrintPreviewWindow(string? title, MarkdownDocument document, Theme theme, bool allowRemoteImages = false)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -120,7 +119,6 @@ public sealed class PrintPreviewWindow : Form
         RefreshPrinterCapabilities(resetPageSettings: true);
         UpdateGeometry(resetPage: true);
     }
-
 
     private enum ZoomMode
     {
@@ -207,9 +205,6 @@ public sealed class PrintPreviewWindow : Form
     /// <summary>Number of paper sizes offered for the current printer.</summary>
     public int PaperSizeCount => _paperSizes.Count;
 
-    /// <summary>Names of the paper sizes offered for the current printer.</summary>
-    public IReadOnlyList<string> PaperSizeNames => [.. _paperSizes.Select(size => size.PaperName)];
-
     /// <summary>Number of resolutions offered for the current printer.</summary>
     public int ResolutionCount => _resolutions.Count;
 
@@ -251,6 +246,9 @@ public sealed class PrintPreviewWindow : Form
     private float SidebarWidth => MathF.Min(S(340f), MathF.Max(S(280f), ClientSize.Width * 0.32f));
 
     private float SidebarMargin => S(18f);
+
+    /// <summary>Names of the paper sizes offered for the current printer.</summary>
+    public IReadOnlyList<string> GetPaperSizeNames() => [.. _paperSizes.Select(size => size.PaperName)];
 
     /// <summary>Test hook: switches the orientation as the dialog's choice row does.</summary>
     public void SetLandscape(bool landscape)
@@ -1603,7 +1601,8 @@ public sealed class PrintPreviewWindow : Form
     {
         try
         {
-            Process.Start(new ProcessStartInfo("ms-settings:printers") { UseShellExecute = true });
+            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer, "ms-settings:printers") { UseShellExecute = false });
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or System.IO.FileNotFoundException)
         {
@@ -1908,7 +1907,7 @@ public sealed class PrintPreviewWindow : Form
             return;
         }
 
-        RectangleF list = ChoiceListBounds(row, out int rows);
+        _ = ChoiceListBounds(row, out int rows);
         int maxScroll = Math.Max(0, row.Options.Length - rows);
         if (index < _choiceScroll)
         {
@@ -2061,7 +2060,6 @@ public sealed class PrintPreviewWindow : Form
         float bottomH = S(128f);
         _sidebarBottomRect = new RectangleF(0f, ClientSize.Height - bottomH, sidebarW, bottomH);
         _sidebarContentRect = RectangleF.FromLTRB(margin, S(14f), sidebarW - margin, _sidebarBottomRect.Top - S(6f));
-        _previewRect = RectangleF.FromLTRB(sidebarW, 0f, ClientSize.Width, ClientSize.Height);
         float toolbarH = S(54f);
         _toolbarRect = new RectangleF(sidebarW, 0f, ClientSize.Width - sidebarW, toolbarH);
         _viewport = RectangleF.FromLTRB(sidebarW, toolbarH, ClientSize.Width, ClientSize.Height);
@@ -2096,7 +2094,6 @@ public sealed class PrintPreviewWindow : Form
         float innerW = _sidebarContentRect.Width;
         _fromRect = RectangleF.Empty;
         _toRect = RectangleF.Empty;
-        _copiesRect = RectangleF.Empty;
         float y = _sidebarContentRect.Top - _sidebarScroll;
         foreach (Row row in _rows)
         {
@@ -2129,11 +2126,6 @@ public sealed class PrintPreviewWindow : Form
                             fieldW,
                             fieldH);
                         row.Field = field;
-                        if (row.Id == "copies")
-                        {
-                            _copiesRect = field;
-                        }
-
                         break;
                     }
 
@@ -2404,11 +2396,11 @@ public sealed class PrintPreviewWindow : Form
                 float ty = item.Top + (item.Height / 2f);
                 g.DrawLines(
                     tick,
-                [
+                    [
                     new PointF(tx, ty),
                     new PointF(tx + S(4f), ty + S(4.5f)),
                     new PointF(tx + S(11f), ty - S(4.5f)),
-                ]);
+                    ]);
             }
         }
 
@@ -2588,11 +2580,11 @@ public sealed class PrintPreviewWindow : Form
             };
             g.DrawLines(
                 chevron,
-            [
+                [
                 new PointF(cx - S(4.5f), cy - S(2.2f)),
                 new PointF(cx, cy + S(2.5f)),
                 new PointF(cx + S(4.5f), cy - S(2.2f)),
-            ]);
+                ]);
         }
     }
 
@@ -2670,11 +2662,11 @@ public sealed class PrintPreviewWindow : Form
                 };
                 g.DrawLines(
                     tick,
-                [
+                    [
                     new PointF(box.Left + (box.Width * 0.24f), box.Top + (box.Height * 0.52f)),
                     new PointF(box.Left + (box.Width * 0.44f), box.Top + (box.Height * 0.72f)),
                     new PointF(box.Left + (box.Width * 0.78f), box.Top + (box.Height * 0.28f)),
-                ]);
+                    ]);
             }
 
             return;
@@ -2751,21 +2743,21 @@ public sealed class PrintPreviewWindow : Form
         {
             g.DrawLines(
                 chevron,
-            [
+                [
                 new PointF(cx + (d * 0.6f), cy - d),
                 new PointF(cx - (d * 0.6f), cy),
                 new PointF(cx + (d * 0.6f), cy + d),
-            ]);
+                ]);
         }
         else
         {
             g.DrawLines(
                 chevron,
-            [
+                [
                 new PointF(cx - (d * 0.6f), cy - d),
                 new PointF(cx + (d * 0.6f), cy),
                 new PointF(cx - (d * 0.6f), cy + d),
-            ]);
+                ]);
         }
     }
 

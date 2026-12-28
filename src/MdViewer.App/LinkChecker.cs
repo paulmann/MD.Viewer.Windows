@@ -252,19 +252,6 @@ public static class LinkChecker
     }
 }
 
-public sealed record LinkCheckItem(string Target, string Kind, bool Broken, int Line);
-
-public sealed class LinkCheckReport
-{
-    public List<LinkCheckItem> Items { get; } = [];
-
-    public int BrokenCount => Items.Count(i => i.Broken);
-
-    public bool HasBroken => BrokenCount > 0;
-
-    public int ExternalCount => Items.Count(i => i.Kind is "external" or "unc" or "device");
-}
-
 /// <summary>W12: the CLI entry point behind --check-links (0 ok, 1 broken links, 2 usage/read error).</summary>
 public static class LinkCheckCommand
 {
@@ -324,4 +311,17 @@ public static class LinkCheckCommand
         report = sb.ToString();
         return result.HasBroken ? 1 : 0;
     }
+}
+
+public sealed record LinkCheckItem(string Target, string Kind, bool Broken, int Line);
+
+public sealed class LinkCheckReport
+{
+    public List<LinkCheckItem> Items { get; } = [];
+
+    public int BrokenCount => Items.Count(i => i.Broken);
+
+    public bool HasBroken => BrokenCount > 0;
+
+    public int ExternalCount => Items.Count(i => i.Kind is "external" or "unc" or "device");
 }

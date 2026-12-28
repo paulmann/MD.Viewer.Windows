@@ -191,7 +191,6 @@ public static class RenderTests
         });
     }
 
-
     private static MarkdownDocument Doc(string markdown) => new MarkdownParser().Parse(markdown);
 
     private static (MarkdownRenderer Renderer, DocumentLayout Layout) LayoutDocument(string markdown, float width = 900f, Theme? theme = null)

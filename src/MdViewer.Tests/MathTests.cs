@@ -141,7 +141,6 @@ public static class MathTests
         });
     }
 
-
     private static MathLines Parse(string tex, bool display = false) => MathParser.Parse(tex, display);
 
     private static MathBox Build(string tex, float size = 22f, bool display = true)

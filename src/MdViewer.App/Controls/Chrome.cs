@@ -32,9 +32,9 @@ public abstract class ChromeControl : Control
         Invalidate();
     }
 
-    protected float S(float value) => value * Theme.Scale * Dpi;
-
     protected static GraphicsPath RoundRect(RectangleF rect, float radius) => PaintContext.RoundedPath(rect, radius);
+
+    protected float S(float value) => value * Theme.Scale * Dpi;
 
     protected Font UiFont(float size, FontStyle style = FontStyle.Regular) => Fonts.UiFont(size * Theme.Scale, style);
 
@@ -520,19 +520,19 @@ public sealed class TabStrip : ChromeControl
     }
 
     // Dragging a tab onto another window makes it a tab there.
-    protected override void OnDragEnter(DragEventArgs e) => PreviewDrop(e);
+    protected override void OnDragEnter(DragEventArgs drgevent) => PreviewDrop(drgevent);
 
-    protected override void OnDragOver(DragEventArgs e) => PreviewDrop(e);
+    protected override void OnDragOver(DragEventArgs drgevent) => PreviewDrop(drgevent);
 
-    protected override void OnDragDrop(DragEventArgs e)
+    protected override void OnDragDrop(DragEventArgs drgevent)
     {
-        if (TabDrag.TryRead(e.Data, out string path, out long source))
+        if (TabDrag.TryRead(drgevent.Data, out string path, out long source))
         {
-            e.Effect = TabDropReceived?.Invoke(path, source) ?? DragDropEffects.None;
+            drgevent.Effect = TabDropReceived?.Invoke(path, source) ?? DragDropEffects.None;
             return;
         }
 
-        base.OnDragDrop(e);
+        base.OnDragDrop(drgevent);
     }
 
     private static void PreviewDrop(DragEventArgs e)

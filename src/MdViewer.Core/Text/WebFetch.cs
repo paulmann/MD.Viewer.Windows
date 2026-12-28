@@ -198,7 +198,7 @@ public static class WebFetch
                     throw new InvalidOperationException("response is too large");
                 }
 
-                buffer.Write(chunk, 0, read);
+                await buffer.WriteAsync(chunk.AsMemory(0, read), token).ConfigureAwait(false);
             }
 
             return new WebFetchResult(buffer.ToArray(), current, charset);

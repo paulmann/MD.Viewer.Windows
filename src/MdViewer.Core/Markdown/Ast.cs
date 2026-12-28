@@ -230,11 +230,11 @@ public sealed class DefinitionListBlock : Block
     public required DefinitionItem[] Items { get; init; }
 }
 
-public sealed class DefinitionItem(string term, string[][] definitions)
+public sealed class DefinitionItem(string term, IReadOnlyList<string[]> definitions)
 {
     public string Term { get; } = term;
 
-    public string[][] Definitions { get; } = definitions;
+    public IReadOnlyList<string[]> Definitions { get; } = definitions;
 }
 
 /// <summary>

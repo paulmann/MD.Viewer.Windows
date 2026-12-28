@@ -85,28 +85,30 @@ public sealed class FindInFilesDialog : Form
         _results.Items.Clear();
         _status.Text = L.T("findInFiles.working");
 
-        Task.Run(() => FindInFiles.Search(options, token), token).ContinueWith(task =>
-        {
-            if (IsDisposed)
+        Task.Run(() => FindInFiles.Search(options, token), token).ContinueWith(
+            task =>
             {
-                return;
-            }
-
-            try
-            {
-                BeginInvoke(() =>
+                if (IsDisposed)
                 {
-                    var result = task.IsFaulted || task.IsCanceled
-                        ? new FindInFilesResult { Canceled = task.IsCanceled }
-                        : task.Result;
-                    ShowResult(result);
-                });
-            }
-            catch (InvalidOperationException)
-            {
-                // the dialog closed while the search was running
-            }
-        });
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        var result = task.IsFaulted || task.IsCanceled
+                            ? new FindInFilesResult { Canceled = task.IsCanceled }
+                            : task.Result;
+                        ShowResult(result);
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // the dialog closed while the search was running
+                }
+            },
+            CancellationToken.None);
     }
 
     private void ShowResult(FindInFilesResult result)

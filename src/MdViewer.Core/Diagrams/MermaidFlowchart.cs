@@ -242,7 +242,7 @@ public static class MermaidFlowchart
             {
                 case '[':
                     closeToken = statement.AsSpan(cursor).StartsWith("[[", StringComparison.Ordinal) ? "]]" : "]";
-                    shapeCandidate = closeToken == "]]" ? NodeShape.Rectangle : NodeShape.Rectangle;
+                    shapeCandidate = NodeShape.Rectangle;
                     break;
                 case '(':
                     closeToken = statement.AsSpan(cursor).StartsWith("((", StringComparison.Ordinal) ? "))" : ")";

@@ -32,7 +32,6 @@ public static class AuditRound2Tests
         });
     }
 
-
     private static string ReadClipboardText(string expected)
     {
         string value = string.Empty;

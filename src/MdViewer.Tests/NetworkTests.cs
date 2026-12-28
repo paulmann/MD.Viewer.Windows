@@ -550,7 +550,7 @@ public static class NetworkTests
             _listener = new TcpListener(IPAddress.Loopback, 0);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-            _ = Task.Run(AcceptLoop);
+            _ = Task.Run(AcceptLoop, _stop.Token);
         }
 
         public int Port { get; }
@@ -576,7 +576,7 @@ public static class NetworkTests
                     break;
                 }
 
-                collected.Write(buffer, 0, read);
+                await collected.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
                 string text = Encoding.ASCII.GetString(collected.ToArray());
                 int end = text.IndexOf("\r\n", StringComparison.Ordinal);
                 if (end > 0)
@@ -630,9 +630,9 @@ public static class NetworkTests
 
                         headers.Append("\r\n");
                         byte[] head = Encoding.ASCII.GetBytes(headers.ToString());
-                        await stream.WriteAsync(head).ConfigureAwait(false);
-                        await stream.WriteAsync(body).ConfigureAwait(false);
-                        await stream.FlushAsync().ConfigureAwait(false);
+                        await stream.WriteAsync(head, _stop.Token).ConfigureAwait(false);
+                        await stream.WriteAsync(body, _stop.Token).ConfigureAwait(false);
+                        await stream.FlushAsync(_stop.Token).ConfigureAwait(false);
                     }
                 }
                 catch

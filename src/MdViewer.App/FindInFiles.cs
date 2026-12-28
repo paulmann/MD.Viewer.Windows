@@ -10,6 +10,8 @@ namespace MdViewer.App;
 /// </summary>
 public static class FindInFiles
 {
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
     public static FindInFilesResult Search(FindInFilesOptions options, CancellationToken cancel = default)
     {
         var result = new FindInFilesResult();
@@ -137,7 +139,7 @@ public static class FindInFiles
         if (pattern.Contains('*') || pattern.Contains('?'))
         {
             string regex = "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$";
-            return Regex.IsMatch(fileName, regex, RegexOptions.IgnoreCase);
+            return Regex.IsMatch(fileName, regex, RegexOptions.IgnoreCase, RegexTimeout);
         }
 
         return fileName.EndsWith(pattern, StringComparison.OrdinalIgnoreCase)

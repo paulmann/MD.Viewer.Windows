@@ -26,7 +26,6 @@ public sealed class MarkdownRenderer : IDisposable
     private LayoutEngine? _engine;
     private DocumentLayout? _layout;
     private float _layoutWidth = -1f;
-    private RenderSettings? _layoutSettings;
     private string? _layoutSignature;
     private DocumentLayout? _reuseLayout;
     private string? _readingFamily;
@@ -100,7 +99,6 @@ public sealed class MarkdownRenderer : IDisposable
     {
         _layout = null;
         _layoutWidth = -1f;
-        _layoutSettings = null;
         _layoutSignature = null;
         _engine = null;
     }
@@ -139,7 +137,6 @@ public sealed class MarkdownRenderer : IDisposable
         Document = document;
         _layout = layout;
         _layoutWidth = contentWidth;
-        _layoutSettings = Settings;
         _layoutSignature = Signature(Settings);
         _engine = null;
         _reuseLayout = layout;
@@ -164,7 +161,6 @@ public sealed class MarkdownRenderer : IDisposable
 
         _engine = new LayoutEngine(_theme, _fonts, _images, Settings);
         _layoutWidth = contentWidth;
-        _layoutSettings = Settings;
         _layoutSignature = signature;
         _layout = _engine.Layout(Document, contentWidth, _reuseLayout);
         _reuseLayout = _layout;

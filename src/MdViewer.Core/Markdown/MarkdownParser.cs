@@ -483,6 +483,88 @@ public sealed class MarkdownParser
         return glossary;
     }
 
+    // ------------------------------------------------------------- metrics
+    private static string PlainText(Block[] blocks)
+    {
+        var sb = new StringBuilder();
+        foreach (Block block in blocks)
+        {
+            AppendText(block, sb);
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendText(Block block, StringBuilder sb)
+    {
+        switch (block)
+        {
+            case HeadingBlock h:
+                sb.AppendLine(InlineParser.PlainText(h.Inlines));
+                break;
+            case ParagraphBlock p:
+                sb.AppendLine(InlineParser.PlainText(p.Inlines));
+                break;
+            case CodeBlock c:
+                sb.AppendLine(c.Text);
+                break;
+            case MermaidBlock m:
+                sb.AppendLine(m.Source);
+                break;
+            case QuoteBlock q:
+                foreach (Block child in q.Children)
+                {
+                    AppendText(child, sb);
+                }
+
+                break;
+            case AlertBlock a:
+                foreach (Block child in a.Children)
+                {
+                    AppendText(child, sb);
+                }
+
+                break;
+            case DetailsBlock details:
+                sb.AppendLine(InlineParser.PlainText(details.Summary));
+                foreach (Block child in details.Children)
+                {
+                    AppendText(child, sb);
+                }
+
+                break;
+            case ListBlock l:
+                foreach (ListItem item in l.Items)
+                {
+                    foreach (Block child in item.Children)
+                    {
+                        AppendText(child, sb);
+                    }
+                }
+
+                break;
+            case TableBlock t:
+                sb.AppendLine(string.Join(' ', t.Headers));
+                foreach (string[] row in t.Rows)
+                {
+                    sb.AppendLine(string.Join(' ', row));
+                }
+
+                break;
+            case DefinitionListBlock d:
+                foreach (DefinitionItem item in d.Items)
+                {
+                    sb.AppendLine(item.Term);
+                    foreach (string[] def in item.Definitions)
+                    {
+                        sb.AppendLine(string.Join(' ', def));
+                    }
+                }
+
+                break;
+        }
+    }
+
     // ---------------------------------------------------------- post-pass
     private Block[] PostProcess(
         Block[] blocks,
@@ -588,88 +670,6 @@ public sealed class MarkdownParser
         }
 
         return [.. output];
-    }
-
-    // ------------------------------------------------------------- metrics
-    private static string PlainText(Block[] blocks)
-    {
-        var sb = new StringBuilder();
-        foreach (Block block in blocks)
-        {
-            AppendText(block, sb);
-        }
-
-        return sb.ToString();
-    }
-
-    private static void AppendText(Block block, StringBuilder sb)
-    {
-        switch (block)
-        {
-            case HeadingBlock h:
-                sb.AppendLine(InlineParser.PlainText(h.Inlines));
-                break;
-            case ParagraphBlock p:
-                sb.AppendLine(InlineParser.PlainText(p.Inlines));
-                break;
-            case CodeBlock c:
-                sb.AppendLine(c.Text);
-                break;
-            case MermaidBlock m:
-                sb.AppendLine(m.Source);
-                break;
-            case QuoteBlock q:
-                foreach (Block child in q.Children)
-                {
-                    AppendText(child, sb);
-                }
-
-                break;
-            case AlertBlock a:
-                foreach (Block child in a.Children)
-                {
-                    AppendText(child, sb);
-                }
-
-                break;
-            case DetailsBlock details:
-                sb.AppendLine(InlineParser.PlainText(details.Summary));
-                foreach (Block child in details.Children)
-                {
-                    AppendText(child, sb);
-                }
-
-                break;
-            case ListBlock l:
-                foreach (ListItem item in l.Items)
-                {
-                    foreach (Block child in item.Children)
-                    {
-                        AppendText(child, sb);
-                    }
-                }
-
-                break;
-            case TableBlock t:
-                sb.AppendLine(string.Join(' ', t.Headers));
-                foreach (string[] row in t.Rows)
-                {
-                    sb.AppendLine(string.Join(' ', row));
-                }
-
-                break;
-            case DefinitionListBlock d:
-                foreach (DefinitionItem item in d.Items)
-                {
-                    sb.AppendLine(item.Term);
-                    foreach (string[] def in item.Definitions)
-                    {
-                        sb.AppendLine(string.Join(' ', def));
-                    }
-                }
-
-                break;
-        }
     }
 
     private static int CountWords(string text)

@@ -351,7 +351,6 @@ public static class ParserTests
         });
     }
 
-
     private static string Dump(string markdown, MarkdownOptions? options = null) =>
         AstDump.Blocks(new MarkdownParser().Parse(markdown, options).Blocks);
 

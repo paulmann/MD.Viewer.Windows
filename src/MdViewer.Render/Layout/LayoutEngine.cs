@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Globalization;
+using System.Text;
 using MdViewer.Core.Formulas;
 using MdViewer.Core.Highlighting;
 using MdViewer.Core.Markdown;
@@ -24,7 +25,6 @@ public sealed class LayoutEngine
     private readonly LayoutContext _context;
     private readonly InlineShaper _shaper;
     private MarkdownDocument _document = null!;
-    private int _listDepth;
     private Dictionary<string, string> _equationTags = new(StringComparer.Ordinal);
 
     public LayoutEngine(Theme theme, FontBook fonts, ImageCache images, RenderSettings settings)
@@ -538,22 +538,24 @@ public sealed class LayoutEngine
                 if (_settings.WrapCode && column > 0 && column + widthPx > available)
                 {
                     // simple character wrap: split this run at the boundary
-                    string head = string.Empty;
+                    var headBuilder = new StringBuilder();
                     float headWidth = 0f;
                     foreach (char ch in text)
                     {
-                        float candidate = _fonts.Measure(head + ch, mono);
-                        if (column + candidate > available && head.Length > 0)
+                        headBuilder.Append(ch);
+                        float candidate = _fonts.Measure(headBuilder.ToString(), mono);
+                        if (column + candidate > available)
                         {
+                            headBuilder.Length--;
                             break;
                         }
 
-                        head += ch;
                         headWidth = candidate;
                     }
 
-                    if (head.Length > 0)
+                    if (headBuilder.Length > 0)
                     {
+                        string head = headBuilder.ToString();
                         line.Runs.Add(MakeCodeRun(head, kind, column + gutter, headWidth, mono, ascent, metrics, color));
                         line.Width = column + headWidth + gutter;
                         lines.Add(line);
@@ -791,9 +793,7 @@ public sealed class LayoutEngine
             float contentLeft = left + indent;
             float innerY = itemTop;
 
-            _listDepth = level + 1;
             BlockLayout[] children = LayoutBlocks(item.Children, contentLeft, width - indent, ref innerY);
-            _listDepth = level;
 
             // nested lists are laid out by LayoutBlocks; the marker tracks the first line
             float markerHeight = Px(20f);
@@ -1169,7 +1169,7 @@ public sealed class LayoutEngine
         float indent = Px(20f);
         float innerY = start + termHeight + Px(6f);
 
-        for (int i = 0; i < block.Items[0].Definitions.Length; i++)
+        for (int i = 0; i < block.Items[0].Definitions.Count; i++)
         {
             var lines = new List<Block> { new ParagraphBlock { Inlines = [new TextInline(string.Join('\n', block.Items[0].Definitions[i]))] } };
             definitionVisuals.Add(LayoutBlocks([.. lines], left + indent, width - indent, ref innerY));
@@ -1295,7 +1295,11 @@ public sealed class LayoutEngine
             return diagram;
         }
 
-        MdViewer.Core.Diagrams.MermaidDiagrams.TryParseCached(block.Source, out _, out string? error);
+        string? error = null;
+        if (!MdViewer.Core.Diagrams.MermaidDiagrams.TryParseCached(block.Source, out _, out error) && error is null)
+        {
+            error = "unsupported diagram";
+        }
 
         Font mono = _fonts.MonoFont(Type.MonoSize * 0.9f * _theme.Scale);
         float lineHeight = _fonts.Metrics(mono).LineSpacing;

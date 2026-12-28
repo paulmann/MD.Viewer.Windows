@@ -6,9 +6,9 @@ namespace MdViewer.Core.Formulas;
 /// <summary>Resolves \eqref references against \label/\tag pairs collected from a document.</summary>
 public static class EquationTags
 {
-    private static readonly Regex LabelRegex = new(@"\\label\s*\{([^{}]*)\}", RegexOptions.Compiled);
-    private static readonly Regex TagRegex = new(@"\\tag\*?\s*\{([^{}]*)\}", RegexOptions.Compiled);
-    private static readonly Regex EqRefRegex = new(@"\\eqref\s*\{([^{}]*)\}", RegexOptions.Compiled);
+    private static readonly Regex LabelRegex = new(@"\\label\s*\{([^{}]*)\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex TagRegex = new(@"\\tag\*?\s*\{([^{}]*)\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex EqRefRegex = new(@"\\eqref\s*\{([^{}]*)\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public static Dictionary<string, string> Collect(IEnumerable<string> formulas)
     {
@@ -647,11 +647,6 @@ public static class MathExtensions
         return nodes.Count == 0 ? MathRow.Empty : nodes.Count == 1 ? nodes[0] : new MathRow(nodes);
     }
 
-    private static MathNode ScriptMark(MathNode script, bool superscript) =>
-        superscript
-            ? new MathScripts(null, null, script)
-            : new MathScripts(null, script, null);
-
     /// <summary>\qty{5}{\milli\volt}: a value, a thin space and its unit.</summary>
     public static MathNode Quantity(string valueTex, string unitRaw, int maxDepth)
     {
@@ -685,4 +680,9 @@ public static class MathExtensions
 
         return Units(trimmed);
     }
+
+    private static MathNode ScriptMark(MathNode script, bool superscript) =>
+        superscript
+            ? new MathScripts(null, null, script)
+            : new MathScripts(null, script, null);
 }

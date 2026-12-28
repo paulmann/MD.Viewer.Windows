@@ -106,7 +106,6 @@ public static partial class MermaidGantt
         return true;
     }
 
-
     /// <summary>Translates the Mermaid date format to a .NET pattern and parses.</summary>
     public static bool TryParseDate(string text, string format, out DateTime value)
     {
@@ -125,7 +124,6 @@ public static partial class MermaidGantt
 
         return DateTime.TryParse(text.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
     }
-
 
     [GeneratedRegex(@"^(\d+)\s*(d|w|h|m|y)?$", RegexOptions.IgnoreCase)]
     private static partial Regex DurationPattern();
@@ -212,7 +210,7 @@ public static partial class MermaidGantt
                 continue;
             }
 
-            if (Regex.IsMatch(token, @"^[\w.-]+$"))
+            if (Regex.IsMatch(token, @"^[\w.-]+$", RegexOptions.None, TimeSpan.FromSeconds(1)))
             {
                 id = token;
             }

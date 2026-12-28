@@ -51,7 +51,6 @@ public sealed partial class MainForm
         }
     }
 
-
     /// <summary>Development: opens the File menu and reports each submenu's rectangle and monitor.</summary>
     public List<(string Name, Rectangle Bounds, bool SameScreen)> DescribeSubmenus()
     {
@@ -74,7 +73,6 @@ public sealed partial class MainForm
         menu.Close();
         return result;
     }
-
 
     /// <summary>Ctrl+K contents: commands, the open document's headings and recent files.</summary>
     public List<PaletteItem> BuildPaletteItems()
@@ -147,7 +145,6 @@ public sealed partial class MainForm
         return items;
     }
 
-
     /// <summary>Shift+F5: reloads every clean tab from disk; unsaved edits stay untouched.</summary>
     public int ReloadAllTabs()
     {
@@ -185,7 +182,6 @@ public sealed partial class MainForm
         return reloaded;
     }
 
-
     /// <summary>F1: the open document's Markdown source, unchanged, as UnicodeText.</summary>
     public bool CopyAsMarkdown()
     {
@@ -207,6 +203,123 @@ public sealed partial class MainForm
         }
     }
 
+    /// <summary>F1/F2: the standalone HTML export as CF_HTML (+ UnicodeText).</summary>
+    public bool CopyHtml()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        MarkdownDocument document = _active!.Document!;
+        if (document.Source.Text.Length > 200_000)
+        {
+            MarkdownDocument snapshot = document;
+            _ = Task.Run(() => RenderedHtmlExporter.ToHtml(snapshot), CancellationToken.None).ContinueWith(
+                task =>
+                {
+                    if (IsDisposed)
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            try
+                            {
+                                if (task.IsFaulted)
+                                {
+                                    Toast(task.Exception?.GetBaseException().Message ?? L.T("toast.noDocument"));
+                                    return;
+                                }
+
+                                ClipboardSupport.SetDocumentHtml(task.Result);
+                                Toast(L.T("toast.copiedHtml"));
+                            }
+                            catch (Exception ex)
+                            {
+                                Toast(ex.Message);
+                            }
+                        });
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // the window closed while the export was running
+                    }
+                },
+                CancellationToken.None);
+            return true;
+        }
+
+        try
+        {
+            ClipboardSupport.SetDocumentHtml(RenderedHtmlExporter.ToHtml(document));
+            Toast(L.T("toast.copiedHtml"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>F5: body-only HTML fragment for pasting into an existing page or e-mail.</summary>
+    public bool CopyHtmlFragment()
+    {
+        if (!RequireDocument())
+        {
+            return false;
+        }
+
+        try
+        {
+            ClipboardSupport.SetFragmentHtml(RenderedHtmlExporter.ToHtmlFragment(_active!.Document!));
+            Toast(L.T("toast.copiedHtml"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+            return false;
+        }
+    }
+
+    private static void AddViewItem(ToolStripMenuItem parent, string text, bool isChecked, Action action)
+    {
+        var item = new ToolStripMenuItem(text) { Checked = isChecked, CheckOnClick = false };
+        item.Click += (_, _) => action();
+        parent.DropDownItems.Add(item);
+    }
+
+    private static string ShortcutText(Keys keys)
+    {
+        if (keys == Keys.None)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        if (keys.HasFlag(Keys.Control))
+        {
+            sb.Append("Ctrl+");
+        }
+
+        if (keys.HasFlag(Keys.Shift))
+        {
+            sb.Append("Shift+");
+        }
+
+        if (keys.HasFlag(Keys.Alt))
+        {
+            sb.Append("Alt+");
+        }
+
+        sb.Append(keys & Keys.KeyCode);
+        return sb.ToString();
+    }
 
     private void UpdateCompletionContext()
     {
@@ -271,13 +384,6 @@ public sealed partial class MainForm
         dialog.ShowDialog(this);
     }
 
-    private static void AddViewItem(ToolStripMenuItem parent, string text, bool isChecked, Action action)
-    {
-        var item = new ToolStripMenuItem(text) { Checked = isChecked, CheckOnClick = false };
-        item.Click += (_, _) => action();
-        parent.DropDownItems.Add(item);
-    }
-
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer() };
@@ -295,7 +401,7 @@ public sealed partial class MainForm
             menu.Items.Add(item);
         }
 
-        void AddTo(ToolStripMenuItem parent, string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
+        static void AddTo(ToolStripMenuItem parent, string text, Action action, Keys shortcut = Keys.None, bool enabled = true)
         {
             var item = new ToolStripMenuItem(text)
             {
@@ -608,33 +714,6 @@ public sealed partial class MainForm
         return menu;
     }
 
-    private static string ShortcutText(Keys keys)
-    {
-        if (keys == Keys.None)
-        {
-            return string.Empty;
-        }
-
-        var sb = new StringBuilder();
-        if (keys.HasFlag(Keys.Control))
-        {
-            sb.Append("Ctrl+");
-        }
-
-        if (keys.HasFlag(Keys.Shift))
-        {
-            sb.Append("Shift+");
-        }
-
-        if (keys.HasFlag(Keys.Alt))
-        {
-            sb.Append("Alt+");
-        }
-
-        sb.Append(keys & Keys.KeyCode);
-        return sb.ToString();
-    }
-
     private void ShowShortcuts()
     {
         using var dialog = new InfoDialog(L.T("shortcuts.title"), L.T("shortcuts.text"), _theme);
@@ -827,88 +906,6 @@ public sealed partial class MainForm
         return false;
     }
 
-    /// <summary>F1/F2: the standalone HTML export as CF_HTML (+ UnicodeText).</summary>
-    public bool CopyHtml()
-    {
-        if (!RequireDocument())
-        {
-            return false;
-        }
-
-        MarkdownDocument document = _active!.Document!;
-        if (document.Source.Text.Length > 200_000)
-        {
-            MarkdownDocument snapshot = document;
-            _ = Task.Run(() => RenderedHtmlExporter.ToHtml(snapshot)).ContinueWith(task =>
-            {
-                if (IsDisposed)
-                {
-                    return;
-                }
-
-                try
-                {
-                    BeginInvoke(() =>
-                    {
-                        try
-                        {
-                            if (task.IsFaulted)
-                            {
-                                Toast(task.Exception?.GetBaseException().Message ?? L.T("toast.noDocument"));
-                                return;
-                            }
-
-                            ClipboardSupport.SetDocumentHtml(task.Result);
-                            Toast(L.T("toast.copiedHtml"));
-                        }
-                        catch (Exception ex)
-                        {
-                            Toast(ex.Message);
-                        }
-                    });
-                }
-                catch (InvalidOperationException)
-                {
-                    // the window closed while the export was running
-                }
-            });
-            return true;
-        }
-
-        try
-        {
-            ClipboardSupport.SetDocumentHtml(RenderedHtmlExporter.ToHtml(document));
-            Toast(L.T("toast.copiedHtml"));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
-            return false;
-        }
-    }
-
-    /// <summary>F5: body-only HTML fragment for pasting into an existing page or e-mail.</summary>
-    public bool CopyHtmlFragment()
-    {
-        if (!RequireDocument())
-        {
-            return false;
-        }
-
-        try
-        {
-            ClipboardSupport.SetFragmentHtml(RenderedHtmlExporter.ToHtmlFragment(_active!.Document!));
-            Toast(L.T("toast.copiedHtml"));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
-            return false;
-        }
-    }
-
     public bool CopyFilePath()
     {
         if (_active?.Path is not { Length: > 0 } path)
@@ -927,24 +924,6 @@ public sealed partial class MainForm
         {
             Toast(ex.Message);
             return false;
-        }
-    }
-
-    private void CopyAllText()
-    {
-        if (!RequireDocument())
-        {
-            return;
-        }
-
-        try
-        {
-            ClipboardSupport.SetTextWithRetry(PlainTextExporter.ToText(_active!.Document!));
-            Toast(L.T("toast.copied"));
-        }
-        catch (Exception ex)
-        {
-            Toast(ex.Message);
         }
     }
 
@@ -988,6 +967,24 @@ public sealed partial class MainForm
         try
         {
             Process.Start(ExternalEditor.StartInfo(path, _settings.ExternalEditor));
+        }
+        catch (Exception ex)
+        {
+            Toast(ex.Message);
+        }
+    }
+
+    private void CopyAllText()
+    {
+        if (!RequireDocument())
+        {
+            return;
+        }
+
+        try
+        {
+            ClipboardSupport.SetTextWithRetry(PlainTextExporter.ToText(_active!.Document!));
+            Toast(L.T("toast.copied"));
         }
         catch (Exception ex)
         {

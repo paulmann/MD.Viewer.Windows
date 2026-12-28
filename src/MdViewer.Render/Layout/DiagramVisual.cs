@@ -13,6 +13,7 @@ public sealed class DiagramVisual : BlockLayout
 
     private readonly List<PlacedEdge> _edges = [];
     private float _fontSize;
+
     public required LayoutContext Ctx { get; init; }
 
     public required Flowchart Chart { get; init; }
@@ -29,7 +30,6 @@ public sealed class DiagramVisual : BlockLayout
 
         return visual;
     }
-
 
     public override void Paint(PaintContext ctx)
     {
@@ -71,7 +71,6 @@ public sealed class DiagramVisual : BlockLayout
         }
     }
 
-
     /// <summary>Point where the segment towards <paramref name="target"/> leaves the box.</summary>
     private static PointF ExitPoint(RectangleF box, PointF target)
     {
@@ -90,7 +89,6 @@ public sealed class DiagramVisual : BlockLayout
         float scale = MathF.Min(scaleX, scaleY);
         return new PointF(center.X + (dx * scale), center.Y + (dy * scale));
     }
-
 
     private bool Build(float left, float top, float width)
     {
@@ -306,7 +304,6 @@ public sealed class DiagramVisual : BlockLayout
         return true;
     }
 
-
     private void PaintNode(PaintContext ctx, PlacedNode node, float scale)
     {
         RectangleF box = node.Box;
@@ -323,7 +320,7 @@ public sealed class DiagramVisual : BlockLayout
                     new PointF(box.Right, box.Top + (box.Height / 2f)),
                     new PointF(box.Left + (box.Width / 2f), box.Bottom),
                     new PointF(box.Left, box.Top + (box.Height / 2f)),
-                };
+                    };
                     ctx.G.FillPolygon(ctx.Brush(fill), points);
                     ctx.G.DrawPolygon(ctx.Pen(border, MathF.Max(1f, 1.2f * scale)), points);
                     break;
@@ -350,7 +347,6 @@ public sealed class DiagramVisual : BlockLayout
         }
     }
 
-
     private void DrawArrow(PaintContext ctx, PointF from, PointF to, Color color, float scale)
     {
         float dx = to.X - from.X;
@@ -370,7 +366,6 @@ public sealed class DiagramVisual : BlockLayout
 
         ctx.G.FillPolygon(ctx.Brush(color), [tip, left, right]);
     }
-
 
     private sealed class PlacedNode
     {

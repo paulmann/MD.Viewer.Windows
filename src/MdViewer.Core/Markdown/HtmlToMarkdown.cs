@@ -23,7 +23,7 @@ public static class HtmlToMarkdown
             return string.Empty;
         }
 
-        string input = html!.Length > MaxInputChars ? html[..MaxInputChars] : html;
+        string input = html.Length > MaxInputChars ? html[..MaxInputChars] : html;
         input = StripDroppedElements(input);
         var output = new StringBuilder();
         var links = new Stack<(int Start, string Href)>();

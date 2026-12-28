@@ -10,6 +10,7 @@ public static class ClipboardSupport
     private const int Retries = 8;
 
     private const int RetryDelayMs = 40;
+
     public static DataObject DocumentHtmlDataObject(string fullHtml)
     {
         var data = new DataObject();

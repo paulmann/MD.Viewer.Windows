@@ -106,18 +106,6 @@ public sealed class MarkdownTableModel
         return row;
     }
 
-    private void AppendRow(StringBuilder sb, IReadOnlyList<string> cells)
-    {
-        sb.Append('|');
-        for (int c = 0; c < ColumnCount; c++)
-        {
-            string cell = c < cells.Count ? cells[c] : string.Empty;
-            sb.Append(' ').Append(EscapeCell(cell)).Append(" |");
-        }
-
-        sb.AppendLine();
-    }
-
     public void AddColumn(string header = "Column")
     {
         Headers.Add(header);
@@ -137,6 +125,18 @@ public sealed class MarkdownTableModel
 
         Rows.RemoveAt(index);
         return true;
+    }
+
+    private void AppendRow(StringBuilder sb, IReadOnlyList<string> cells)
+    {
+        sb.Append('|');
+        for (int c = 0; c < ColumnCount; c++)
+        {
+            string cell = c < cells.Count ? cells[c] : string.Empty;
+            sb.Append(' ').Append(EscapeCell(cell)).Append(" |");
+        }
+
+        sb.AppendLine();
     }
 
     public bool RemoveColumn(int index)

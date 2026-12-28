@@ -283,6 +283,21 @@ public sealed class ImageVisual : BlockLayout
         }
     }
 
+    public override void CollectLinks(List<LinkRegion> regions)
+    {
+        if (Asset.ResolvedPath is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        regions.Add(new LinkRegion
+        {
+            Bounds = ImageRect,
+            Target = "file:" + path,
+            Title = Alt,
+        });
+    }
+
     private void PaintCaption(PaintContext ctx)
     {
         if (CaptionText is null)
@@ -300,20 +315,5 @@ public sealed class ImageVisual : BlockLayout
 
             y += line.Height;
         }
-    }
-
-    public override void CollectLinks(List<LinkRegion> regions)
-    {
-        if (Asset.ResolvedPath is not { Length: > 0 } path)
-        {
-            return;
-        }
-
-        regions.Add(new LinkRegion
-        {
-            Bounds = ImageRect,
-            Target = "file:" + path,
-            Title = Alt,
-        });
     }
 }

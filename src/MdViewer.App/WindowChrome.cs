@@ -26,19 +26,19 @@ internal static partial class WindowChrome
         try
         {
             int darkMode = dark ? 1 : 0;
-            DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref darkMode, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref darkMode, sizeof(int));
 
             int corners = DwmwcpRound;
-            DwmSetWindowAttribute(handle, DwmwaWindowCornerPreference, ref corners, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, DwmwaWindowCornerPreference, ref corners, sizeof(int));
 
             int border = ToColorRef(caption);
-            DwmSetWindowAttribute(handle, DwmwaBorderColor, ref border, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, DwmwaBorderColor, ref border, sizeof(int));
 
             int captionColor = ToColorRef(caption);
-            DwmSetWindowAttribute(handle, DwmwaCaptionColor, ref captionColor, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, DwmwaCaptionColor, ref captionColor, sizeof(int));
 
             int textColor = ToColorRef(text);
-            DwmSetWindowAttribute(handle, DwmwaTextColor, ref textColor, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, DwmwaTextColor, ref textColor, sizeof(int));
         }
         catch (DllNotFoundException)
         {

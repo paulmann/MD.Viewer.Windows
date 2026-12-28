@@ -30,7 +30,6 @@ public static partial class WindowCapture
         bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
     }
 
-
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PrintWindow(nint hwnd, nint hdc, uint flags);

@@ -23,7 +23,7 @@ internal static class AuditBugsTests
 
             const string normal = "gantt\n dateFormat YYYY-MM-DD\n section S\n task t :a1, 2020-01-01, 3d";
             Harness.True(MermaidDiagrams.TryParse(normal, out MermaidDiagram? model, out string? ok), $"normal parsed ({ok})");
-            Harness.True(((GanttDiagram)model!).Sections[0].Tasks[0].End > ((GanttDiagram)model!).Sections[0].Tasks[0].Start, "duration applied");
+            Harness.True(((GanttDiagram)model!).Sections[0].Tasks[0].End > ((GanttDiagram)model).Sections[0].Tasks[0].Start, "duration applied");
         });
 
         Harness.Test("B02 pie refuses NaN and infinity", () =>

@@ -107,7 +107,6 @@ public static class MoreDiagramTests
         });
     }
 
-
     private static void Parses<T>(string source, Action<T> check)
         where T : MermaidDiagram
     {

@@ -122,37 +122,6 @@ public static class InlineObjectParser
         return FindAt(FindAll(text), offset);
     }
 
-    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
-    {
-        InlineObject result = logical.Clone();
-        int start = flow.RawPosition(logical.Start);
-        int end = flow.RawPosition(logical.Start + logical.Length);
-        result.Start = start;
-        result.Length = end - start;
-        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
-        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
-        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
-        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
-        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
-        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
-        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
-        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
-        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
-        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
-        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
-        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
-        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
-        return result;
-    }
-
-    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
-        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
-
-    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
-        logicalStart < 0 || logicalLength <= 0
-            ? 0
-            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
-
     /// <summary>Returns the outermost object covering <paramref name="offset"/> in an already parsed list.</summary>
     public static InlineObject? FindAt(IReadOnlyList<InlineObject> objects, int offset)
     {
@@ -192,6 +161,37 @@ public static class InlineObjectParser
 
         return false;
     }
+
+    private static InlineObject MapToRaw(InlineObject logical, MarkdownInlineFlow flow)
+    {
+        InlineObject result = logical.Clone();
+        int start = flow.RawPosition(logical.Start);
+        int end = flow.RawPosition(logical.Start + logical.Length);
+        result.Start = start;
+        result.Length = end - start;
+        result.LinkTextStart = MapSpanStart(flow, logical.LinkTextStart);
+        result.LinkTextLength = MapSpanLength(flow, logical.LinkTextStart, logical.LinkTextLength);
+        result.LinkUrlStart = MapSpanStart(flow, logical.LinkUrlStart);
+        result.LinkUrlLength = MapSpanLength(flow, logical.LinkUrlStart, logical.LinkUrlLength);
+        result.LinkTitleStart = MapSpanStart(flow, logical.LinkTitleStart);
+        result.LinkTitleLength = MapSpanLength(flow, logical.LinkTitleStart, logical.LinkTitleLength);
+        result.ImageAltStart = MapSpanStart(flow, logical.ImageAltStart);
+        result.ImageAltLength = MapSpanLength(flow, logical.ImageAltStart, logical.ImageAltLength);
+        result.ImageUrlStart = MapSpanStart(flow, logical.ImageUrlStart);
+        result.ImageUrlLength = MapSpanLength(flow, logical.ImageUrlStart, logical.ImageUrlLength);
+        result.ImageTitleStart = MapSpanStart(flow, logical.ImageTitleStart);
+        result.ImageTitleLength = MapSpanLength(flow, logical.ImageTitleStart, logical.ImageTitleLength);
+        result.ContinuationPrefixes = flow.ContinuationPrefixes(logical.Start, logical.Length);
+        return result;
+    }
+
+    private static int MapSpanStart(MarkdownInlineFlow flow, int logicalStart) =>
+        logicalStart < 0 ? -1 : flow.RawPosition(logicalStart);
+
+    private static int MapSpanLength(MarkdownInlineFlow flow, int logicalStart, int logicalLength) =>
+        logicalStart < 0 || logicalLength <= 0
+            ? 0
+            : flow.RawPosition(logicalStart + logicalLength) - flow.RawPosition(logicalStart);
 
     internal static string UnescapeLabel(string value)
     {
@@ -280,6 +280,35 @@ public static class InlineObjectParser
         }
 
         return starts;
+    }
+
+    /// <summary>Finds a closing backtick run of exactly <paramref name="run"/> characters.</summary>
+    internal static int FindBacktickRun(string text, int from, int limit, int run)
+    {
+        int i = from;
+        while (i < limit)
+        {
+            if (text[i] != '`')
+            {
+                i++;
+                continue;
+            }
+
+            int count = 1;
+            while (i + count < limit && text[i + count] == '`')
+            {
+                count++;
+            }
+
+            if (count == run)
+            {
+                return i;
+            }
+
+            i += count;
+        }
+
+        return -1;
     }
 
     private static bool TryParseImage(string text, int start, int limit, out InlineObject? result)
@@ -474,7 +503,7 @@ public static class InlineObjectParser
 
             urlStart = start;
             urlLength = p - start;
-            url = UnescapeDestination(text[start..p]);
+            url = Unescape(text[start..p]);
             angleBrackets = true;
             p++;
         }
@@ -529,7 +558,7 @@ public static class InlineObjectParser
             {
                 urlStart = start;
                 urlLength = p - start;
-                url = UnescapeDestination(text[start..p]);
+                url = Unescape(text[start..p]);
             }
         }
 
@@ -649,28 +678,6 @@ public static class InlineObjectParser
         return sb.ToString();
     }
 
-    private static string UnescapeDestination(string value)
-    {
-        if (!value.Contains('\\'))
-        {
-            return value;
-        }
-
-        var sb = new StringBuilder(value.Length);
-        for (int i = 0; i < value.Length; i++)
-        {
-            if (value[i] == '\\' && i + 1 < value.Length && IsEscapable(value[i + 1]))
-            {
-                sb.Append(value[++i]);
-                continue;
-            }
-
-            sb.Append(value[i]);
-        }
-
-        return sb.ToString();
-    }
-
     private static void SkipWhitespace(string text, ref int index, int limit)
     {
         while (index < limit && (text[index] == ' ' || text[index] == '\t'))
@@ -716,35 +723,6 @@ public static class InlineObjectParser
                     return i;
                 }
             }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Finds a closing backtick run of exactly <paramref name="run"/> characters.</summary>
-    internal static int FindBacktickRun(string text, int from, int limit, int run)
-    {
-        int i = from;
-        while (i < limit)
-        {
-            if (text[i] != '`')
-            {
-                i++;
-                continue;
-            }
-
-            int count = 1;
-            while (i + count < limit && text[i + count] == '`')
-            {
-                count++;
-            }
-
-            if (count == run)
-            {
-                return i;
-            }
-
-            i += count;
         }
 
         return -1;
@@ -1182,28 +1160,6 @@ internal sealed class MarkdownInlineFlow
         return _rawStarts[index] + (logical - lineStart);
     }
 
-    private int FindLineIndex(int logical)
-    {
-        int low = 0;
-        int high = _logicalStarts.Count - 1;
-        int result = 0;
-        while (low <= high)
-        {
-            int mid = low + ((high - low) / 2);
-            if (_logicalStarts[mid] <= logical)
-            {
-                result = mid;
-                low = mid + 1;
-            }
-            else
-            {
-                high = mid - 1;
-            }
-        }
-
-        return result;
-    }
-
     /// <summary>Source segments of a logical span, one per line, excluding container prefixes.</summary>
     public IEnumerable<(int Start, int Length)> RawSegments(int logicalStart, int logicalLength)
     {
@@ -1259,6 +1215,28 @@ internal sealed class MarkdownInlineFlow
         }
 
         return [.. prefixes];
+    }
+
+    private int FindLineIndex(int logical)
+    {
+        int low = 0;
+        int high = _logicalStarts.Count - 1;
+        int result = 0;
+        while (low <= high)
+        {
+            int mid = low + ((high - low) / 2);
+            if (_logicalStarts[mid] <= logical)
+            {
+                result = mid;
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return result;
     }
 }
 

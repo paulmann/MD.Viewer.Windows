@@ -116,7 +116,6 @@ public static class PaginationTests
         });
     }
 
-
     private static string LongMarkdown(int sections = 60) =>
         string.Join("\n\n", Enumerable.Range(0, sections).Select(i => $"## Section {i}\n\nParagraph {i} with enough words to wrap over two lines of the printed page and keep some rhythm."));
 }

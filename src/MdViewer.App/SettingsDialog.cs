@@ -28,6 +28,7 @@ public sealed class SettingsDialog : Form
     private int _hover = -1;
     private bool _languageOpen;
     private int _languageHover = -1;
+
     public SettingsDialog(AppSettings settings, string widthMode, Theme theme)
     {
         _theme = theme;
@@ -56,7 +57,6 @@ public sealed class SettingsDialog : Form
 
         BuildRows();
     }
-
 
     private enum RowKind
     {
@@ -398,11 +398,11 @@ public sealed class SettingsDialog : Form
         };
         g.DrawLines(
             chevron,
-        [
+            [
             new PointF(cx - S(4.5f), cy - S(2.2f)),
             new PointF(cx, cy + S(2.5f)),
             new PointF(cx + S(4.5f), cy - S(2.2f)),
-        ]);
+            ]);
     }
 
     private RectangleF LanguageListBounds()
@@ -482,11 +482,11 @@ public sealed class SettingsDialog : Form
                 float ty = item.Top + (item.Height / 2f);
                 g.DrawLines(
                     tick,
-                [
+                    [
                     new PointF(tx, ty),
                     new PointF(tx + S(4f), ty + S(4.5f)),
                     new PointF(tx + S(11f), ty - S(4.5f)),
-                ]);
+                    ]);
             }
         }
     }
@@ -596,11 +596,11 @@ public sealed class SettingsDialog : Form
                 using var tick = new Pen(Colors.Surface, MathF.Max(1.4f, S(1.8f))) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                 g.DrawLines(
                     tick,
-                [
+                    [
                     new PointF(box.Left + (size * 0.24f), box.Top + (size * 0.52f)),
                     new PointF(box.Left + (size * 0.44f), box.Top + (size * 0.72f)),
                     new PointF(box.Left + (size * 0.78f), box.Top + (size * 0.28f)),
-                ]);
+                    ]);
             }
 
             return;

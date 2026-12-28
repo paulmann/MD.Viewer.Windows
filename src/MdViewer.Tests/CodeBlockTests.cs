@@ -126,7 +126,6 @@ public static class CodeBlockTests
         });
     }
 
-
     private static DocumentLayout Layout(string markdown, RenderSettings? settings, out MarkdownRenderer renderer, float width = 760f)
     {
         renderer = new MarkdownRenderer(ThemeCatalog.Light, 1f) { Settings = settings ?? new RenderSettings() };

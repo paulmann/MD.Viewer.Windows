@@ -15,6 +15,7 @@ public sealed class ClassVisual : BlockLayout
     private Font _nameFont = null!;
     private Font _memberFont = null!;
     private Font _smallFont = null!;
+
     public required LayoutContext Ctx { get; init; }
 
     public required ClassDiagram Diagram { get; init; }
@@ -24,7 +25,6 @@ public sealed class ClassVisual : BlockLayout
         var visual = new ClassVisual { Source = source, Ctx = ctx, Diagram = diagram };
         return visual.Build(left, top, width) ? visual : null;
     }
-
 
     public override void Paint(PaintContext ctx)
     {
@@ -106,7 +106,6 @@ public sealed class ClassVisual : BlockLayout
         }
     }
 
-
     private static PointF Exit(RectangleF box, PointF target)
     {
         PointF center = DiagramGeometry.Center(box);
@@ -122,7 +121,6 @@ public sealed class ClassVisual : BlockLayout
         float scale = MathF.Min(sx, sy);
         return new PointF(center.X + (dx * scale), center.Y + (dy * scale));
     }
-
 
     private static void DrawTriangle(PaintContext ctx, PointF from, PointF to, Color color, float scale, bool filled)
     {
@@ -150,7 +148,6 @@ public sealed class ClassVisual : BlockLayout
         ctx.G.FillPolygon(ctx.Brush(ctx.Colors.Surface), [tip, left, right]);
         ctx.G.DrawPolygon(ctx.Pen(color, MathF.Max(1f, 1.1f * scale)), [tip, left, right]);
     }
-
 
     private static void DrawDiamond(PaintContext ctx, PointF from, PointF to, Color color, float scale, bool filled)
     {
@@ -181,7 +178,6 @@ public sealed class ClassVisual : BlockLayout
         ctx.G.FillPolygon(ctx.Brush(ctx.Colors.Surface), points);
         ctx.G.DrawPolygon(ctx.Pen(color, MathF.Max(1f, 1.1f * scale)), points);
     }
-
 
     private bool Build(float left, float top, float width)
     {
@@ -358,7 +354,6 @@ public sealed class ClassVisual : BlockLayout
         Height = offsetY - top + (along * fit) + (10f * scale);
         return true;
     }
-
 
     private sealed class PlacedClass
     {

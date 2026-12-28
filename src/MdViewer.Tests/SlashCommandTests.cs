@@ -138,6 +138,5 @@ public static class SlashCommandTests
         });
     }
 
-
     private static SlashCommand Find(string id) => SlashCommands.All.First(c => c.Id == id);
 }

@@ -153,6 +153,240 @@ public static class MermaidEr
     }
 }
 
+/// <summary>gitGraph: branches, commits, merges and tags.</summary>
+public static class MermaidGitGraph
+{
+    public static bool TryParse(string source, out GitGraphDiagram? diagram, out string? error)
+    {
+        diagram = null;
+        error = null;
+        var result = new GitGraphDiagram();
+        bool sawHeader = false;
+        string current = "main";
+        var lastInLane = new Dictionary<string, int>(StringComparer.Ordinal) { ["main"] = -1 };
+
+        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!sawHeader)
+            {
+                if (!line.StartsWith("gitGraph", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "not a gitGraph";
+                    return false;
+                }
+
+                sawHeader = true;
+                continue;
+            }
+
+            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Title = MermaidDiagrams.Clean(line[6..]);
+                continue;
+            }
+
+            if (line.StartsWith("branch ", StringComparison.OrdinalIgnoreCase))
+            {
+                string branch = LineArgument(line, 7);
+                if (branch.Length > 0 && !result.Branches.Contains(branch))
+                {
+                    result.Branches.Add(branch);
+                }
+
+                lastInLane.TryAdd(branch, -1);
+                current = branch;
+                continue;
+            }
+
+            if (line.StartsWith("checkout ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("switch ", StringComparison.OrdinalIgnoreCase))
+            {
+                string branch = LineArgument(line, line.IndexOf(' ') + 1);
+                if (result.Branches.Contains(branch))
+                {
+                    current = branch;
+                }
+
+                continue;
+            }
+
+            if (line.StartsWith("merge ", StringComparison.OrdinalIgnoreCase))
+            {
+                string sourceBranch = LineArgument(line, 6);
+                string label = ExtractLabel(line);
+                int lane = result.Branches.IndexOf(current);
+                int sourceLane = result.Branches.IndexOf(sourceBranch);
+                var commit = new GitCommit(Math.Max(0, lane), Math.Max(0, sourceLane), current, label.Length > 0 ? label : "merge " + sourceBranch, isMerge: true, tag: null)
+                {
+                    Order = result.Commits.Count,
+                };
+                result.Commits.Add(commit);
+                lastInLane[current] = commit.Order;
+                continue;
+            }
+
+            if (line.StartsWith("commit", StringComparison.OrdinalIgnoreCase))
+            {
+                string label = ExtractLabel(line);
+                string? tag = ExtractValue(line, "tag");
+                int lane = Math.Max(0, result.Branches.IndexOf(current));
+                string display = label.Length > 0 ? label : ExtractValue(line, "id") ?? string.Empty;
+                var commit = new GitCommit(lane, lane, current, display, isMerge: false, tag) { Order = result.Commits.Count };
+                result.Commits.Add(commit);
+                lastInLane[current] = commit.Order;
+            }
+        }
+
+        if (!sawHeader || result.Commits.Count == 0)
+        {
+            error = sawHeader ? "no commits" : "not a gitGraph";
+            return false;
+        }
+
+        diagram = result;
+        return true;
+    }
+
+    private static string LineArgument(string line, int start)
+    {
+        return start < line.Length ? line[start..].Trim().Split(' ', 2)[0] : string.Empty;
+    }
+
+    private static string ExtractLabel(string line)
+    {
+        return ExtractValue(line, "id") ?? ExtractValue(line, "msg") ?? ExtractValue(line, "message") ?? string.Empty;
+    }
+
+    private static string? ExtractValue(string line, string key)
+    {
+        int index = line.IndexOf(key + ":", StringComparison.OrdinalIgnoreCase);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        string rest = line[(index + key.Length + 1)..].TrimStart();
+        if (rest.StartsWith('"'))
+        {
+            int close = rest.IndexOf('"', 1);
+            return close > 0 ? rest[1..close] : rest[1..];
+        }
+
+        int space = rest.IndexOf(' ');
+        return space < 0 ? rest : rest[..space];
+    }
+}
+
+/// <summary>mindmap: an indentation-defined tree.</summary>
+public static class MermaidMindmap
+{
+    public static bool TryParse(string source, out MindmapDiagram? diagram, out string? error)
+    {
+        diagram = null;
+        error = null;
+        bool sawHeader = false;
+        MindNode? root = null;
+        var stack = new List<(int Indent, MindNode Node)>();
+
+        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (raw.Trim().Length == 0 || raw.Trim().StartsWith("%%", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!sawHeader)
+            {
+                if (!raw.Trim().StartsWith("mindmap", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "not a mindmap";
+                    return false;
+                }
+
+                sawHeader = true;
+                continue;
+            }
+
+            int indent = raw.Length - raw.TrimStart().Length;
+            string text = CleanNodeText(raw.Trim());
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            var node = new MindNode(text);
+            if (root is null)
+            {
+                root = node;
+                stack.Add((indent, node));
+                continue;
+            }
+
+            while (stack.Count > 0 && indent <= stack[^1].Indent)
+            {
+                stack.RemoveAt(stack.Count - 1);
+            }
+
+            MindNode parent = stack.Count > 0 ? stack[^1].Node : root;
+            parent.Children.Add(node);
+            stack.Add((indent, node));
+        }
+
+        if (!sawHeader || root is null)
+        {
+            error = sawHeader ? "empty mindmap" : "not a mindmap";
+            return false;
+        }
+
+        diagram = new MindmapDiagram { Root = root };
+        return true;
+    }
+
+    private static string CleanNodeText(string text)
+    {
+        // id((label)), id[label], id(label), id{{label}}, id))label((, id)label(
+        int open = text.IndexOfAny(['(', '[', '{']);
+        if (open >= 0)
+        {
+            char first = text[open];
+            char close = first switch
+            {
+                '(' => ')',
+                '[' => ']',
+                _ => '}',
+            };
+
+            int start = open;
+            while (start < text.Length && text[start] == first)
+            {
+                start++;
+            }
+
+            int end = text.LastIndexOf(close);
+            while (end > start && text[end - 1] == close)
+            {
+                end--;
+            }
+
+            if (end > start)
+            {
+                string inner = text[start..end].Trim();
+                if (inner.Length > 0)
+                {
+                    return inner;
+                }
+            }
+        }
+
+        return MermaidDiagrams.Clean(text);
+    }
+}
+
 // ------------------------------------------------------------------ models
 public sealed class ErDiagram : MermaidDiagram
 {
@@ -323,241 +557,6 @@ public sealed class BlockItem(string id, string label, int span)
     public string Label { get; } = label;
 
     public int Span { get; } = Math.Clamp(span, 1, 12);
-}
-
-/// <summary>gitGraph: branches, commits, merges and tags.</summary>
-public static class MermaidGitGraph
-{
-    public static bool TryParse(string source, out GitGraphDiagram? diagram, out string? error)
-    {
-        diagram = null;
-        error = null;
-        var result = new GitGraphDiagram();
-        bool sawHeader = false;
-        string current = "main";
-        var lastInLane = new Dictionary<string, int>(StringComparer.Ordinal) { ["main"] = -1 };
-
-        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
-        {
-            string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("%%", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!sawHeader)
-            {
-                if (!line.StartsWith("gitGraph", StringComparison.OrdinalIgnoreCase))
-                {
-                    error = "not a gitGraph";
-                    return false;
-                }
-
-                sawHeader = true;
-                continue;
-            }
-
-            if (line.StartsWith("title ", StringComparison.OrdinalIgnoreCase))
-            {
-                result.Title = MermaidDiagrams.Clean(line[6..]);
-                continue;
-            }
-
-            if (line.StartsWith("branch ", StringComparison.OrdinalIgnoreCase))
-            {
-                string branch = LineArgument(line, 7);
-                if (branch.Length > 0 && !result.Branches.Contains(branch))
-                {
-                    result.Branches.Add(branch);
-                }
-
-                lastInLane.TryAdd(branch, -1);
-                current = branch;
-                continue;
-            }
-
-            if (line.StartsWith("checkout ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("switch ", StringComparison.OrdinalIgnoreCase))
-            {
-                string branch = LineArgument(line, line.IndexOf(' ') + 1);
-                if (result.Branches.Contains(branch))
-                {
-                    current = branch;
-                }
-
-                continue;
-            }
-
-            if (line.StartsWith("merge ", StringComparison.OrdinalIgnoreCase))
-            {
-                string sourceBranch = LineArgument(line, 6);
-                string label = ExtractLabel(line);
-                int lane = result.Branches.IndexOf(current);
-                int sourceLane = result.Branches.IndexOf(sourceBranch);
-                var commit = new GitCommit(Math.Max(0, lane), Math.Max(0, sourceLane), current, label.Length > 0 ? label : "merge " + sourceBranch, isMerge: true, tag: null)
-                {
-                    Order = result.Commits.Count,
-                };
-                result.Commits.Add(commit);
-                lastInLane[current] = commit.Order;
-                continue;
-            }
-
-            if (line.StartsWith("commit", StringComparison.OrdinalIgnoreCase))
-            {
-                string label = ExtractLabel(line);
-                string? tag = ExtractValue(line, "tag");
-                int lane = Math.Max(0, result.Branches.IndexOf(current));
-                string display = label.Length > 0 ? label : ExtractValue(line, "id") ?? string.Empty;
-                var commit = new GitCommit(lane, lane, current, display, isMerge: false, tag) { Order = result.Commits.Count };
-                result.Commits.Add(commit);
-                lastInLane[current] = commit.Order;
-                continue;
-            }
-        }
-
-        if (!sawHeader || result.Commits.Count == 0)
-        {
-            error = sawHeader ? "no commits" : "not a gitGraph";
-            return false;
-        }
-
-        diagram = result;
-        return true;
-    }
-
-    private static string LineArgument(string line, int start)
-    {
-        return start < line.Length ? line[start..].Trim().Split(' ', 2)[0] : string.Empty;
-    }
-
-    private static string ExtractLabel(string line)
-    {
-        return ExtractValue(line, "id") ?? ExtractValue(line, "msg") ?? ExtractValue(line, "message") ?? string.Empty;
-    }
-
-    private static string? ExtractValue(string line, string key)
-    {
-        int index = line.IndexOf(key + ":", StringComparison.OrdinalIgnoreCase);
-        if (index < 0)
-        {
-            return null;
-        }
-
-        string rest = line[(index + key.Length + 1)..].TrimStart();
-        if (rest.StartsWith('"'))
-        {
-            int close = rest.IndexOf('"', 1);
-            return close > 0 ? rest[1..close] : rest[1..];
-        }
-
-        int space = rest.IndexOf(' ');
-        return space < 0 ? rest : rest[..space];
-    }
-}
-
-/// <summary>mindmap: an indentation-defined tree.</summary>
-public static class MermaidMindmap
-{
-    public static bool TryParse(string source, out MindmapDiagram? diagram, out string? error)
-    {
-        diagram = null;
-        error = null;
-        bool sawHeader = false;
-        MindNode? root = null;
-        var stack = new List<(int Indent, MindNode Node)>();
-
-        foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
-        {
-            if (raw.Trim().Length == 0 || raw.Trim().StartsWith("%%", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!sawHeader)
-            {
-                if (!raw.Trim().StartsWith("mindmap", StringComparison.OrdinalIgnoreCase))
-                {
-                    error = "not a mindmap";
-                    return false;
-                }
-
-                sawHeader = true;
-                continue;
-            }
-
-            int indent = raw.Length - raw.TrimStart().Length;
-            string text = CleanNodeText(raw.Trim());
-            if (text.Length == 0)
-            {
-                continue;
-            }
-
-            var node = new MindNode(text);
-            if (root is null)
-            {
-                root = node;
-                stack.Add((indent, node));
-                continue;
-            }
-
-            while (stack.Count > 0 && indent <= stack[^1].Indent)
-            {
-                stack.RemoveAt(stack.Count - 1);
-            }
-
-            MindNode parent = stack.Count > 0 ? stack[^1].Node : root;
-            parent.Children.Add(node);
-            stack.Add((indent, node));
-        }
-
-        if (!sawHeader || root is null)
-        {
-            error = sawHeader ? "empty mindmap" : "not a mindmap";
-            return false;
-        }
-
-        diagram = new MindmapDiagram { Root = root };
-        return true;
-    }
-
-    private static string CleanNodeText(string text)
-    {
-        // id((label)), id[label], id(label), id{{label}}, id))label((, id)label(
-        int open = text.IndexOfAny(['(', '[', '{']);
-        if (open >= 0)
-        {
-            char first = text[open];
-            char close = first switch
-            {
-                '(' => ')',
-                '[' => ']',
-                _ => '}',
-            };
-
-            int start = open;
-            while (start < text.Length && text[start] == first)
-            {
-                start++;
-            }
-
-            int end = text.LastIndexOf(close);
-            while (end > start && text[end - 1] == close)
-            {
-                end--;
-            }
-
-            if (end > start)
-            {
-                string inner = text[start..end].Trim();
-                if (inner.Length > 0)
-                {
-                    return inner;
-                }
-            }
-        }
-
-        return MermaidDiagrams.Clean(text);
-    }
 }
 
 /// <summary>timeline: periods with one or more events each.</summary>

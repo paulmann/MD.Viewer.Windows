@@ -26,7 +26,6 @@ public sealed class InlineShaper(FontBook fonts, ImageCache images, Theme theme)
         Math,
     }
 
-
     public int MaxMathDepth { get; set; } = 100;
 
     public string? BaseDirectory { get; set; }

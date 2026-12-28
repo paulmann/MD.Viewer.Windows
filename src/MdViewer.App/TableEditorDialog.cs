@@ -66,7 +66,7 @@ public sealed class TableEditorDialog : Form
 
         int buttonY = ClientSize.Height - 54;
         int x = 16;
-        Button Make(string text, Action onClick, int width = 118)
+        void Make(string text, Action onClick, int width = 118)
         {
             var button = new Button
             {
@@ -78,7 +78,6 @@ public sealed class TableEditorDialog : Form
             button.Click += (_, _) => onClick();
             Controls.Add(button);
             x += width + 8;
-            return button;
         }
 
         Make(L.T("table.addRow"), () => Mutate(() => _model.AddRow(), _grid.Rows.Count + 1, 0));

@@ -18,6 +18,7 @@ public sealed class DocumentView : Control
 {
     private readonly ScrollState _scroll = new();
     private readonly System.Windows.Forms.Timer _scrollTimer;
+    private readonly ContextMenuStrip? _contextMenu;
     private string? _hoverLink;
     private string? _hoverControl;
     private LinkRegion? _pressedLink;
@@ -35,8 +36,6 @@ public sealed class DocumentView : Control
     private int _selAnchor = -1;
     private int _selCaret = -1;
     private bool _mouseSelecting;
-    private Point _selectDownPoint;
-    private readonly ContextMenuStrip? _contextMenu;
     private int _focusedLinkIndex = -1;
 
     public DocumentView()
@@ -769,7 +768,6 @@ public sealed class DocumentView : Control
 
         _selAnchor = offset;
         _selCaret = offset;
-        _selectDownPoint = e.Location;
         _mouseSelecting = true;
         Capture = true;
         Invalidate();

@@ -53,10 +53,11 @@ public sealed class MarkdownEditor : Control
 
     private readonly List<UndoEntry> _redo = [];
     private readonly System.Windows.Forms.Timer _blink;
-    private readonly VScroll _scroll = new();
     private readonly List<(string Text, float X, Brush Brush)> _runPool = [];
 
     private readonly Dictionary<TokenKind, SolidBrush> _brushes = [];
+    private readonly List<(int Start, int Length)> _hits = [];
+    private readonly ContextMenuStrip? _contextMenu;
 
     private string _text = string.Empty;
 
@@ -76,11 +77,9 @@ public sealed class MarkdownEditor : Control
     private Point _lastClickPoint;
     private float _scrollY;
     private List<Token> _tokens = [];
-    private readonly List<(int Start, int Length)> _hits = [];
     private int _currentHit = -1;
     private Theme _theme = ThemeCatalog.Light;
     private FontBook _fonts = new(1f);
-    private readonly ContextMenuStrip? _contextMenu;
     private bool _slashOpen;
     private int _slashStart;
     private int _slashIndex;
@@ -89,6 +88,7 @@ public sealed class MarkdownEditor : Control
     private int _completionStart;
     private int _completionIndex;
     private List<CompletionItem> _completionItems = [];
+
     public MarkdownEditor()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
@@ -111,7 +111,6 @@ public sealed class MarkdownEditor : Control
         _contextMenu.Opening += OnContextMenuOpening;
         ContextMenuStrip = _contextMenu;
     }
-
 
     public event EventHandler? TextChangedByUser;
 
@@ -171,7 +170,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     public bool IsReadOnly { get; set; }
 
     public bool Dirty { get; set; }
@@ -198,7 +196,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     public (int Line, int Column) CaretPosition
     {
         get
@@ -211,7 +208,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     public int CaretLine => CaretPosition.Line;
 
     public string SelectedText
@@ -222,7 +218,6 @@ public sealed class MarkdownEditor : Control
             return start == end ? string.Empty : _text[start..end];
         }
     }
-
 
     public bool HasSelection => _caret != _anchor;
 
@@ -236,7 +231,6 @@ public sealed class MarkdownEditor : Control
             return LogicalLineNumber(visual);
         }
     }
-
 
     public int HitCount => _hits.Count;
 
@@ -266,7 +260,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     private float TextLeft => GutterWidth + (12f * _theme.Scale * DpiScale);
 
     private float WrapWidth => MathF.Max(120f, ClientSize.Width - TextLeft - 18f);
@@ -285,7 +278,6 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     public void CompletionCancel()
     {
         if (!_completionOpen)
@@ -298,7 +290,6 @@ public sealed class MarkdownEditor : Control
         _completionIndex = 0;
         Invalidate();
     }
-
 
     public bool CompletionAccept()
     {
@@ -317,7 +308,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     public void SlashMove(int delta)
     {
         if (!_slashOpen || _slashItems.Count == 0)
@@ -328,7 +318,6 @@ public sealed class MarkdownEditor : Control
         _slashIndex = (((_slashIndex + delta) % _slashItems.Count) + _slashItems.Count) % _slashItems.Count;
         Invalidate();
     }
-
 
     public void SlashCancel()
     {
@@ -342,7 +331,6 @@ public sealed class MarkdownEditor : Control
         _slashIndex = 0;
         Invalidate();
     }
-
 
     public bool SlashAccept(int rows = 2, int cols = 2)
     {
@@ -362,7 +350,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     /// <summary>Logical (1-based) source line that contains a character offset.</summary>
     public int LineForOffset(int offset)
     {
@@ -370,7 +357,6 @@ public sealed class MarkdownEditor : Control
         int clamped = Math.Clamp(offset, 0, _text.Length);
         return LogicalLineNumber(LineOf(clamped));
     }
-
 
     public void ApplyTheme(Theme theme, FontBook fonts)
     {
@@ -380,14 +366,12 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     public void ScrollToLine(int oneBasedLine)
     {
         int index = VisualLineIndexForLogicalLine(oneBasedLine);
         int offset = _lines[index].Start;
         SetCaret(offset, select: false);
     }
-
 
     /// <summary>Scrolls the editor viewport (without moving the caret) to bring a line into view.</summary>
     public void ScrollViewportToLine(int oneBasedLine)
@@ -405,12 +389,10 @@ public sealed class MarkdownEditor : Control
         ViewportChanged?.Invoke(this, EventArgs.Empty);
     }
 
-
     public void GoToOffset(int offset, bool select = false)
     {
         SetCaret(Math.Clamp(offset, 0, _text.Length), select);
     }
-
 
     /// <summary>Selects a range of characters (used by formatting, menus and tests).</summary>
     public void SetSelection(int start, int end)
@@ -421,7 +403,6 @@ public sealed class MarkdownEditor : Control
         Invalidate();
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
-
 
     /// <summary>Types one character with auto-pairing; returns true when handled.</summary>
     public bool TypeCharacter(char c)
@@ -444,7 +425,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     public void InsertText(string value)
     {
         if (IsReadOnly)
@@ -466,7 +446,6 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
-
 
     public void InsertNewline()
     {
@@ -555,7 +534,6 @@ public sealed class MarkdownEditor : Control
         InsertText("\n" + indent);
     }
 
-
     /// <summary>Applies one formatting action to the selection or the current line.</summary>
     public void ApplyFormat(FormatKind kind)
     {
@@ -625,7 +603,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     /// <summary>Moves the current line or selected block one line up or down.</summary>
     public void MoveLines(int direction)
     {
@@ -667,7 +644,6 @@ public sealed class MarkdownEditor : Control
         int delta = nextLine.Length + 1;
         ApplyEdit(firstLine, nextEnd - firstLine, moved, _caret + delta, _anchor + delta);
     }
-
 
     /// <summary>Finds the pipe table around the caret, if there is one.</summary>
     public (int Start, int Length, MarkdownTableModel Model)? TableAtCaret()
@@ -721,7 +697,6 @@ public sealed class MarkdownEditor : Control
         return (first, last - first, model);
     }
 
-
     /// <summary>Replaces a character range with new text (used by the table editor).</summary>
     public void ReplaceRange(int start, int length, string replacement)
     {
@@ -734,7 +709,6 @@ public sealed class MarkdownEditor : Control
         length = Math.Clamp(length, 0, _text.Length - start);
         ApplyEdit(start, length, replacement, start + replacement.Length, start + replacement.Length);
     }
-
 
     /// <summary>Duplicates the current line below it.</summary>
     public void DuplicateLine()
@@ -749,7 +723,6 @@ public sealed class MarkdownEditor : Control
         string line = _text[start..end];
         ApplyEdit(end, 0, "\n" + line, _caret + line.Length + 1, _anchor + line.Length + 1);
     }
-
 
     /// <summary>W04: converts a CF_HTML clipboard payload (or plain HTML) to Markdown and inserts it.</summary>
     public bool PasteHtml(string? cfHtml)
@@ -773,7 +746,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     // --------------------------------------------------------------- search
     public void SetSearch(string query, bool selectFirst = false, SearchOptions? options = null)
     {
@@ -792,7 +764,6 @@ public sealed class MarkdownEditor : Control
 
         Invalidate();
     }
-
 
     /// <summary>Selects the next (or previous) match relative to the current selection.</summary>
     public bool FindNext(string query, SearchOptions? options = null, bool forward = true)
@@ -830,7 +801,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     /// <summary>True when the current selection equals a search match under the given options.</summary>
     public bool SelectionMatches(string query, SearchOptions? options = null) =>
         HasSelection && SearchMatcher.Matches(SelectedText, query, options);
@@ -846,7 +816,6 @@ public sealed class MarkdownEditor : Control
         (int start, int end) = Selection;
         ApplyEdit(start, end - start, replacement, start + replacement.Length, start + replacement.Length);
     }
-
 
     /// <summary>Replaces every match; returns how many replacements were made.</summary>
     public int ReplaceAll(string query, string replacement, SearchOptions? options = null)
@@ -885,7 +854,6 @@ public sealed class MarkdownEditor : Control
         return matches.Count;
     }
 
-
     public bool SelectHit(int index)
     {
         if (_hits.Count == 0)
@@ -903,14 +871,12 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     public void ClearSearch()
     {
         _hits.Clear();
         _currentHit = -1;
         Invalidate();
     }
-
 
     /// <summary>Returns the link, image or badge covering a character offset, if any.</summary>
     public InlineObject? ObjectAtOffset(int offset)
@@ -923,7 +889,6 @@ public sealed class MarkdownEditor : Control
 
         return InlineObjectParser.FindAt(_objects!, offset);
     }
-
 
     /// <summary>
     /// Selects the complex inline object at <paramref name="offset"/> and asks the host
@@ -947,7 +912,6 @@ public sealed class MarkdownEditor : Control
         return true;
     }
 
-
     /// <summary>
     /// Replaces a range from the complex-object editor. Works in Source mode too:
     /// the dialog is an explicit edit even though ordinary typing stays read-only.
@@ -958,7 +922,6 @@ public sealed class MarkdownEditor : Control
         length = Math.Clamp(length, 0, _text.Length - start);
         ApplyEdit(start, length, replacement ?? string.Empty, start + (replacement ?? string.Empty).Length, start + (replacement ?? string.Empty).Length);
     }
-
 
     // ----------------------------------------------------------------- paint
     protected override void OnPaint(PaintEventArgs e)
@@ -1076,7 +1039,6 @@ public sealed class MarkdownEditor : Control
         PaintScrollbar(g);
     }
 
-
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
         if (IsReadOnly || (e.KeyChar < ' ' && e.KeyChar != '\t'))
@@ -1095,7 +1057,6 @@ public sealed class MarkdownEditor : Control
         TypeCharacter(e.KeyChar);
         e.Handled = true;
     }
-
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -1319,7 +1280,6 @@ public sealed class MarkdownEditor : Control
         base.OnKeyDown(e);
     }
 
-
     protected override void OnDragEnter(DragEventArgs drgevent)
     {
         base.OnDragEnter(drgevent);
@@ -1328,7 +1288,6 @@ public sealed class MarkdownEditor : Control
             drgevent.Effect = DragDropEffects.Copy;
         }
     }
-
 
     protected override void OnDragDrop(DragEventArgs drgevent)
     {
@@ -1344,7 +1303,6 @@ public sealed class MarkdownEditor : Control
             FilesDropped?.Invoke(this, files);
         }
     }
-
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -1409,7 +1367,6 @@ public sealed class MarkdownEditor : Control
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
@@ -1424,13 +1381,11 @@ public sealed class MarkdownEditor : Control
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
         _dragging = false;
     }
-
 
     protected override void OnMouseWheel(MouseEventArgs e)
     {
@@ -1445,7 +1400,6 @@ public sealed class MarkdownEditor : Control
         ViewportChanged?.Invoke(this, EventArgs.Empty);
     }
 
-
     protected override void OnGotFocus(EventArgs e)
     {
         base.OnGotFocus(e);
@@ -1454,7 +1408,6 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     protected override void OnLostFocus(EventArgs e)
     {
         base.OnLostFocus(e);
@@ -1462,14 +1415,12 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         InvalidateWrap();
         Invalidate();
     }
-
 
     protected override bool IsInputKey(Keys keyData) => true;
 
@@ -1488,7 +1439,6 @@ public sealed class MarkdownEditor : Control
 
         base.Dispose(disposing);
     }
-
 
     private static bool TryTaskMarker(string trimmed, out string marker)
     {
@@ -1520,7 +1470,6 @@ public sealed class MarkdownEditor : Control
         return false;
     }
 
-
     private static int ListMarkerLength(string trimmed)
     {
         if (trimmed.Length >= 2 && (trimmed[0] is '-' or '*' or '+') && trimmed[1] == ' ')
@@ -1542,7 +1491,6 @@ public sealed class MarkdownEditor : Control
         return 0;
     }
 
-
     private static string LeadingWhitespace(string line)
     {
         int n = 0;
@@ -1553,7 +1501,6 @@ public sealed class MarkdownEditor : Control
 
         return line[..n];
     }
-
 
     private static string RemoveTaskPrefix(string body)
     {
@@ -1578,7 +1525,6 @@ public sealed class MarkdownEditor : Control
         return body;
     }
 
-
     private static string RemoveBulletPrefix(string body)
     {
         foreach (string marker in new[] { "- ", "* ", "+ " })
@@ -1591,7 +1537,6 @@ public sealed class MarkdownEditor : Control
 
         return body;
     }
-
 
     private static string RemoveOrderedPrefix(string body)
     {
@@ -1609,7 +1554,6 @@ public sealed class MarkdownEditor : Control
         return body;
     }
 
-
     private static string RemoveQuotePrefix(string body)
     {
         if (body.StartsWith("> ", StringComparison.Ordinal))
@@ -1619,7 +1563,6 @@ public sealed class MarkdownEditor : Control
 
         return body == ">" ? string.Empty : body;
     }
-
 
     private static char? ClosingPair(char c) => c switch
     {
@@ -1648,7 +1591,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     private void UpdateCompletion()
     {
         if (IsReadOnly || _slashOpen)
@@ -1675,7 +1617,6 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     private void UpdateSlashMenu()
     {
         if (IsReadOnly)
@@ -1701,14 +1642,12 @@ public sealed class MarkdownEditor : Control
         Invalidate();
     }
 
-
     // ------------------------------------------------------------- wrapping
     private void InvalidateWrap()
     {
         _wrapText = "\u0000";
         _tokens.Clear();
     }
-
 
     private void EnsureWrap()
     {
@@ -1724,9 +1663,7 @@ public sealed class MarkdownEditor : Control
         _tokens = HighlightMarkdown
             ? SyntaxHighlighter.Tokenize(_text, LanguageMode.Markdown, new HighlightState())
             : [];
-        _scroll.Max = MathF.Max(0f, (_lines.Count * LineHeight) - ClientSize.Height + 8f);
     }
-
 
     private List<VisualLine> BuildLines(string text, Font font, float width)
     {
@@ -1823,7 +1760,6 @@ public sealed class MarkdownEditor : Control
         return lines;
     }
 
-
     private int LineOf(int offset)
     {
         EnsureWrap();
@@ -1845,7 +1781,6 @@ public sealed class MarkdownEditor : Control
         return lo;
     }
 
-
     private float LineTop(int index) => (index * LineHeight) - _scrollY;
 
     private float XInLine(int lineIndex, int offset)
@@ -1855,7 +1790,6 @@ public sealed class MarkdownEditor : Control
         int length = Math.Clamp(offset - from, 0, line.Length);
         return TextLeft + _fonts.Measure(_text.Substring(from, length), MonoFont);
     }
-
 
     // -------------------------------------------------------------- scrolling
     private void BuildLogicalLineIndex()
@@ -1871,7 +1805,6 @@ public sealed class MarkdownEditor : Control
 
         _logicalLineStarts = [.. starts];
     }
-
 
     private int LogicalLineNumber(int visualIndex)
     {
@@ -1893,14 +1826,12 @@ public sealed class MarkdownEditor : Control
         return lo + 1;
     }
 
-
     private int VisualLineIndexForLogicalLine(int oneBasedLine)
     {
         EnsureWrap();
         int target = Math.Clamp(oneBasedLine, 1, _logicalLineStarts.Length);
         return _logicalLineStarts[target - 1];
     }
-
 
     private void EnsureCaretVisible()
     {
@@ -1925,13 +1856,11 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     private void ClampScroll()
     {
         float max = MathF.Max(0f, (_lines.Count * LineHeight) - ClientSize.Height + 10f);
         _scrollY = Math.Clamp(_scrollY, 0f, max);
     }
-
 
     private void PaintCompletion(Graphics g)
     {
@@ -1948,7 +1877,6 @@ public sealed class MarkdownEditor : Control
 
         PaintPopup(g, labels, _completionIndex);
     }
-
 
     private void PaintPopup(Graphics g, IReadOnlyList<string> labels, int selected)
     {
@@ -1994,7 +1922,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     private void PaintSlashMenu(Graphics g)
     {
         if (!_slashOpen || _slashItems.Count == 0)
@@ -2010,7 +1937,6 @@ public sealed class MarkdownEditor : Control
 
         PaintPopup(g, labels, _slashIndex);
     }
-
 
     private List<(string Text, float X, Brush Brush)> BuildLineRuns(VisualLine line, string content, float y, float lineHeight)
     {
@@ -2038,7 +1964,6 @@ public sealed class MarkdownEditor : Control
         return _runPool;
     }
 
-
     private Brush GetBrush(TokenKind kind)
     {
         if (_brushes.TryGetValue(kind, out SolidBrush? cached) && cached.Color.ToArgb() == ColorFor(kind).ToArgb())
@@ -2055,7 +1980,6 @@ public sealed class MarkdownEditor : Control
         _brushes[kind] = brush;
         return brush;
     }
-
 
     private Color ColorFor(TokenKind kind) => kind switch
     {
@@ -2108,7 +2032,6 @@ public sealed class MarkdownEditor : Control
         return TokenKind.Plain;
     }
 
-
     private void PaintScrollbar(Graphics g)
     {
         float content = _lines.Count * LineHeight;
@@ -2129,13 +2052,11 @@ public sealed class MarkdownEditor : Control
         g.FillPath(brush, path);
     }
 
-
     private void InvalidateCaret()
     {
         int line = LineOf(_caret);
         Invalidate(new Rectangle(0, (int)LineTop(line) - 2, ClientSize.Width, (int)LineHeight + 4));
     }
-
 
     private void SetCaret(int offset, bool select)
     {
@@ -2154,12 +2075,10 @@ public sealed class MarkdownEditor : Control
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-
     private void MoveCaret(int offset, bool select)
     {
         SetCaret(offset, select);
     }
-
 
     private int PreviousWord(int from)
     {
@@ -2177,7 +2096,6 @@ public sealed class MarkdownEditor : Control
         return i;
     }
 
-
     private int NextWord(int from)
     {
         int i = Math.Min(_text.Length, from);
@@ -2194,20 +2112,17 @@ public sealed class MarkdownEditor : Control
         return i;
     }
 
-
     private int LineStart(int offset)
     {
         int index = _text.LastIndexOf('\n', Math.Max(0, offset - 1));
         return index < 0 ? 0 : index + 1;
     }
 
-
     private int LineEnd(int offset)
     {
         int index = _text.IndexOf('\n', Math.Min(offset, _text.Length));
         return index < 0 ? _text.Length : index;
     }
-
 
     private int LineUp(int offset)
     {
@@ -2222,7 +2137,6 @@ public sealed class MarkdownEditor : Control
         return Math.Min(previousStart + column, start - 1);
     }
 
-
     private int LineDown(int offset)
     {
         int end = LineEnd(offset);
@@ -2236,7 +2150,6 @@ public sealed class MarkdownEditor : Control
         int column = offset - LineStart(offset);
         return Math.Min(nextStart + column, nextEnd);
     }
-
 
     // --------------------------------------------------------------- editing
     private void RecordUndo(bool typing)
@@ -2257,7 +2170,6 @@ public sealed class MarkdownEditor : Control
         _redo.Clear();
     }
 
-
     private void DeleteSelectionCore()
     {
         (int start, int end) = Selection;
@@ -2271,7 +2183,6 @@ public sealed class MarkdownEditor : Control
         _anchor = start;
         InvalidateWrap();
     }
-
 
     private void DeleteSelection()
     {
@@ -2287,7 +2198,6 @@ public sealed class MarkdownEditor : Control
         TextChanged?.Invoke(this, EventArgs.Empty);
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
-
 
     private void Backspace()
     {
@@ -2325,7 +2235,6 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
 
-
     private void DeleteForward()
     {
         if (HasSelection)
@@ -2348,14 +2257,12 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
 
-
     private void RemoveLineContent(int lineStart, int indentLength, int lineLength)
     {
         // Removes the marker from the current line, keeping indentation.
         int remove = Math.Min(lineLength, indentLength);
         ApplyEdit(lineStart + remove, lineLength - remove, string.Empty, lineStart + remove, lineStart + remove);
     }
-
 
     private void IndentSelection(bool indent)
     {
@@ -2393,7 +2300,6 @@ public sealed class MarkdownEditor : Control
         TextChanged?.Invoke(this, EventArgs.Empty);
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
-
 
     private void WrapSelection(string prefix, string? suffix = null)
     {
@@ -2444,7 +2350,6 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
 
-
     // ------------------------------------------------------------ formatting
     private void ApplyEdit(int start, int length, string replacement, int caret, int anchor)
     {
@@ -2461,14 +2366,12 @@ public sealed class MarkdownEditor : Control
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-
     private void ToggleHeading(int level)
     {
         int lineStart = LineStart(_caret);
         int lineEnd = LineEnd(_caret);
         string line = _text[lineStart..lineEnd];
         int indentLength = line.Length - line.TrimStart().Length;
-        string indent = line[..indentLength];
         string body = line[indentLength..];
 
         int existing = 0;
@@ -2493,7 +2396,6 @@ public sealed class MarkdownEditor : Control
         int newCaret = lineStart + indentLength + prefix.Length + Math.Max(0, _caret - lineStart - indentLength - strip);
         ApplyEdit(lineStart + indentLength, body.Length, replacement, newCaret, lineStart + indentLength + prefix.Length);
     }
-
 
     private void ToggleBlockPrefix(string kind)
     {
@@ -2562,7 +2464,6 @@ public sealed class MarkdownEditor : Control
         ApplyEdit(firstLine, block.Length, replacement, firstLine + replacement.Length, firstLine + replacement.Length);
     }
 
-
     private void WrapBlock(string open, string close)
     {
         (int start, int end) = Selection;
@@ -2578,7 +2479,6 @@ public sealed class MarkdownEditor : Control
         ApplyEdit(start, end - start, replacement, start + replacement.Length, start + replacement.Length);
     }
 
-
     private void InsertHorizontalRule()
     {
         int at = LineEnd(_caret);
@@ -2586,7 +2486,6 @@ public sealed class MarkdownEditor : Control
         string insertion = (emptyLine ? string.Empty : "\n") + "---\n";
         ApplyEdit(at, 0, insertion, at + insertion.Length, at + insertion.Length);
     }
-
 
     private void InsertTable()
     {
@@ -2596,7 +2495,6 @@ public sealed class MarkdownEditor : Control
         string insertion = (emptyLine ? string.Empty : "\n") + template;
         ApplyEdit(lineStart, 0, insertion, lineStart + insertion.Length, lineStart + insertion.Length);
     }
-
 
     private void ToggleTaskCheckbox()
     {
@@ -2628,7 +2526,6 @@ public sealed class MarkdownEditor : Control
         string replacement = indent + "- [ ] " + bare;
         ApplyEdit(start, line.Length, replacement, start + replacement.Length, start + replacement.Length);
     }
-
 
     private bool TryAutoPair(char c)
     {
@@ -2670,7 +2567,6 @@ public sealed class MarkdownEditor : Control
         ApplyEdit(_caret, 0, pair, _caret + 1, _caret + 1);
         return true;
     }
-
 
     private void OnContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
@@ -2755,7 +2651,6 @@ public sealed class MarkdownEditor : Control
         Add("fmt.symbols", () => SymbolPaletteRequested?.Invoke(this, EventArgs.Empty), !IsReadOnly);
     }
 
-
     private void CopySelection()
     {
         string text = SelectedText;
@@ -2764,7 +2659,6 @@ public sealed class MarkdownEditor : Control
             Clipboard.SetText(text);
         }
     }
-
 
     private void Paste()
     {
@@ -2801,7 +2695,6 @@ public sealed class MarkdownEditor : Control
         }
     }
 
-
     private void Undo(bool redo)
     {
         if (redo)
@@ -2829,7 +2722,6 @@ public sealed class MarkdownEditor : Control
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
 
-
     private void Redo()
     {
         if (_redo.Count == 0)
@@ -2850,7 +2742,6 @@ public sealed class MarkdownEditor : Control
         TextChanged?.Invoke(this, EventArgs.Empty);
         TextChangedByUser?.Invoke(this, EventArgs.Empty);
     }
-
 
     // ---------------------------------------------------------------- mouse
     private int OffsetAt(Point point)
@@ -2887,7 +2778,6 @@ public sealed class MarkdownEditor : Control
         return line.Start + best;
     }
 
-
     private sealed class VisualLine
     {
         public int Start;
@@ -2916,10 +2806,5 @@ public sealed class MarkdownEditor : Control
 
         public override AccessibleStates State =>
             AccessibleStates.Focusable | (owner.IsReadOnly ? AccessibleStates.ReadOnly : AccessibleStates.None);
-    }
-
-    private sealed class VScroll
-    {
-        public float Max;
     }
 }

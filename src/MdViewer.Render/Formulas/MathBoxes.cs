@@ -465,7 +465,6 @@ public sealed class MathOffsetBox(MathBox child, float dy) : MathBox
         Depth = depth;
     }
 
-
     public MathBox Child { get; } = child;
 
     public float DY { get; } = dy;
@@ -499,14 +498,12 @@ public sealed class MathFallbackBox : MathBox
 public sealed class MathFramedBox : MathBox
 {
     private readonly MathBox _body;
-    private readonly float _padding;
     private readonly float _rule;
     private readonly float _radius;
 
     public MathFramedBox(MathBox body, float padding, float rule, float radius, float horizontalPadding)
     {
         _body = body;
-        _padding = padding;
         _rule = rule;
         _radius = radius;
         Width = body.Width + (2f * horizontalPadding);

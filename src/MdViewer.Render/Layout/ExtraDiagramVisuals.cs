@@ -276,9 +276,9 @@ public sealed class MindmapVisual : BlockLayout
             float mid = (x1 + x2) / 2f;
             ctx.G.DrawLines(
                 ctx.Pen(Ctx.Colors.BorderStrong, MathF.Max(1.1f, scale * 1.2f)),
-            [
+                [
                 new PointF(x1, y1), new PointF(mid, y1), new PointF(mid, y2), new PointF(x2, y2),
-            ]);
+                ]);
         }
 
         Font font = ctx.Fonts.UiFont(Ctx.Theme.Type.BaseSize * 0.9f * Ctx.Theme.Scale);

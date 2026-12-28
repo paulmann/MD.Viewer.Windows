@@ -82,6 +82,7 @@ public sealed class SymbolPaletteDialog : Form
 
     private readonly ListBox _categories;
     private readonly ListBox _items;
+
     public SymbolPaletteDialog(Theme theme)
     {
         _theme = theme;
@@ -147,7 +148,6 @@ public sealed class SymbolPaletteDialog : Form
         _categories.SelectedIndex = 0;
     }
 
-
     public string? InsertedText { get; private set; }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -155,7 +155,6 @@ public sealed class SymbolPaletteDialog : Form
         base.OnHandleCreated(e);
         WindowChrome.Apply(Handle, _theme.IsDark, _theme.Colors.Surface, _theme.Colors.Text);
     }
-
 
     private void FillItems()
     {
@@ -183,7 +182,6 @@ public sealed class SymbolPaletteDialog : Form
         }
     }
 
-
     private void Accept()
     {
         int category = _categories.SelectedIndex;
@@ -197,7 +195,6 @@ public sealed class SymbolPaletteDialog : Form
         DialogResult = DialogResult.OK;
         Close();
     }
-
 
     private sealed record Entry(string Name, string Insert);
 }

@@ -156,7 +156,6 @@ internal static class DiagramMoreValidationTests
         });
     }
 
-
     private static DocumentLayout Layout(string mermaid)
     {
         MarkdownDocument document = new MarkdownParser().Parse("```mermaid\n" + mermaid + "\n```");

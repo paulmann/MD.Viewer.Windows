@@ -81,7 +81,6 @@ public static class SearchReplaceTests
         });
     }
 
-
     private static MarkdownEditor MakeEditor(string text)
     {
         var editor = new MarkdownEditor { Size = new Size(700, 400) };

@@ -166,15 +166,6 @@ public static class SyntaxHighlighter
         "add", "column", "grant", "revoke", "with", "recursive", "over", "partition", "returning", "using",
     };
 
-    private static readonly HashSet<string> ShellKeywords = new(StringComparer.Ordinal)
-    {
-        "if", "then", "else", "elif", "fi", "for", "while", "do", "done", "case", "esac", "function",
-        "return", "in", "local", "export", "readonly", "declare", "set", "unset", "shift", "exit", "trap",
-        "source", "alias", "echo", "cd", "ls", "grep", "sed", "awk", "cat", "sudo", "apt", "systemctl",
-        "curl", "wget", "chmod", "chown", "mkdir", "rm", "cp", "mv", "tar", "ssh", "scp", "docker", "git",
-        "python", "python3", "pip", "node", "npm", "pwsh", "bash", "true", "false", "test",
-    };
-
     private static readonly HashSet<string> PowerShellKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "if", "else", "elseif", "switch", "foreach", "for", "while", "do", "until", "function", "param",

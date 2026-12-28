@@ -23,7 +23,6 @@ public static class FeatureTests
         PortableTests();
     }
 
-
     private static MainForm CreateForm(Action<AppSettings>? configure = null)
     {
         var settings = new AppSettings { Theme = "auto", Mode = "rendered", Zoom = 1f, ReadingWidth = 720f, Outline = true };

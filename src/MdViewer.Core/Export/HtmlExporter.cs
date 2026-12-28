@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MdViewer.Core.Highlighting;
 
@@ -120,7 +121,7 @@ public static class HtmlExporter
         sb.Append("<title>").Append(Escape(title)).AppendLine("</title>");
         if (!string.IsNullOrWhiteSpace(document.FrontMatter.Description))
         {
-            sb.Append("<meta name=\"description\" content=\"").Append(Escape(document.FrontMatter.Description!)).AppendLine("\">");
+            sb.Append("<meta name=\"description\" content=\"").Append(Escape(document.FrontMatter.Description)).AppendLine("\">");
         }
 
         sb.AppendLine("<style>");
@@ -658,26 +659,6 @@ public static class HtmlExporter
     }
 }
 
-/// <summary>A pre-rendered image for HTML export (data URI plus its CSS size).</summary>
-public sealed class HtmlExportImage(string dataUri, float width, float height)
-{
-    public string DataUri { get; } = dataUri;
-
-    public float Width { get; } = width;
-
-    public float Height { get; } = height;
-
-    public string SizeAttribute => FormattableString.Invariant($" style=\"width:{MathF.Round(Width, 1)}px;height:{MathF.Round(Height, 1)}px\"");
-}
-
-/// <summary>Rendered images of formulas and diagrams keyed by their AST nodes.</summary>
-public sealed class HtmlExportImages
-{
-    public Dictionary<Block, HtmlExportImage> Blocks { get; } = new(ReferenceEqualityComparer.Instance);
-
-    public Dictionary<Inline, HtmlExportImage> Inlines { get; } = new(ReferenceEqualityComparer.Instance);
-}
-
 /// <summary>Plain-text export (Markdown stripped, structure preserved).</summary>
 public static class PlainTextExporter
 {
@@ -817,4 +798,24 @@ public static class PlainTextExporter
                 break;
         }
     }
+}
+
+/// <summary>A pre-rendered image for HTML export (data URI plus its CSS size).</summary>
+public sealed class HtmlExportImage(string dataUri, float width, float height)
+{
+    public string DataUri { get; } = dataUri;
+
+    public float Width { get; } = width;
+
+    public float Height { get; } = height;
+
+    public string SizeAttribute => string.Create(CultureInfo.InvariantCulture, $" style=\"width:{MathF.Round(Width, 1)}px;height:{MathF.Round(Height, 1)}px\"");
+}
+
+/// <summary>Rendered images of formulas and diagrams keyed by their AST nodes.</summary>
+public sealed class HtmlExportImages
+{
+    public Dictionary<Block, HtmlExportImage> Blocks { get; } = new(ReferenceEqualityComparer.Instance);
+
+    public Dictionary<Inline, HtmlExportImage> Inlines { get; } = new(ReferenceEqualityComparer.Instance);
 }

@@ -114,26 +114,6 @@ public sealed class PieVisual : BlockLayout
     }
 }
 
-/// <summary>Colour cycle for charts, tuned per appearance.</summary>
-internal static class ChartPalette
-{
-    private static readonly Color[] Light =
-    [
-        Color.FromArgb(0x25, 0x63, 0xEB), Color.FromArgb(0x0E, 0xA5, 0xA4), Color.FromArgb(0xF5, 0x9E, 0x0B),
-        Color.FromArgb(0xEF, 0x44, 0x44), Color.FromArgb(0x8B, 0x5C, 0xF6), Color.FromArgb(0x10, 0xB9, 0x81),
-        Color.FromArgb(0xEC, 0x48, 0x99), Color.FromArgb(0x64, 0x74, 0x8B),
-    ];
-
-    private static readonly Color[] Dark =
-    [
-        Color.FromArgb(0x7A, 0xA2, 0xFF), Color.FromArgb(0x34, 0xD3, 0xC8), Color.FromArgb(0xF7, 0xB9, 0x55),
-        Color.FromArgb(0xFF, 0x7B, 0x72), Color.FromArgb(0xB7, 0x9C, 0xFF), Color.FromArgb(0x4A, 0xDE, 0x9B),
-        Color.FromArgb(0xFF, 0x8F, 0xC7), Color.FromArgb(0x94, 0xA3, 0xB8),
-    ];
-
-    public static Color Get(int index, bool dark) => dark ? Dark[index % Dark.Length] : Light[index % Light.Length];
-}
-
 /// <summary>Gantt chart: sections, bars, milestones and a date axis.</summary>
 public sealed class GanttVisual : BlockLayout
 {
@@ -447,4 +427,24 @@ public sealed class JourneyVisual : BlockLayout
         Width = width;
         Height = y - top + (4f * scale);
     }
+}
+
+/// <summary>Colour cycle for charts, tuned per appearance.</summary>
+internal static class ChartPalette
+{
+    private static readonly Color[] Light =
+    [
+        Color.FromArgb(0x25, 0x63, 0xEB), Color.FromArgb(0x0E, 0xA5, 0xA4), Color.FromArgb(0xF5, 0x9E, 0x0B),
+        Color.FromArgb(0xEF, 0x44, 0x44), Color.FromArgb(0x8B, 0x5C, 0xF6), Color.FromArgb(0x10, 0xB9, 0x81),
+        Color.FromArgb(0xEC, 0x48, 0x99), Color.FromArgb(0x64, 0x74, 0x8B),
+    ];
+
+    private static readonly Color[] Dark =
+    [
+        Color.FromArgb(0x7A, 0xA2, 0xFF), Color.FromArgb(0x34, 0xD3, 0xC8), Color.FromArgb(0xF7, 0xB9, 0x55),
+        Color.FromArgb(0xFF, 0x7B, 0x72), Color.FromArgb(0xB7, 0x9C, 0xFF), Color.FromArgb(0x4A, 0xDE, 0x9B),
+        Color.FromArgb(0xFF, 0x8F, 0xC7), Color.FromArgb(0x94, 0xA3, 0xB8),
+    ];
+
+    public static Color Get(int index, bool dark) => dark ? Dark[index % Dark.Length] : Light[index % Light.Length];
 }

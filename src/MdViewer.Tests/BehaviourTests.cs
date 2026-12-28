@@ -292,7 +292,6 @@ public static class BehaviourTests
         });
     }
 
-
     private static MainForm CreateForm(Action<AppSettings> configure, LaunchOptions? options = null)
     {
         var settings = new AppSettings

@@ -7,9 +7,9 @@ namespace MdViewer.Tests;
 public static class Harness
 {
     private static readonly List<string> Failures = [];
+    private static readonly Dictionary<string, int> SuiteTotals = new(StringComparer.Ordinal);
     private static int _passed;
     private static int _failed;
-    private static readonly Dictionary<string, int> SuiteTotals = new(StringComparer.Ordinal);
     private static string _suite = string.Empty;
 
     public static bool Verbose { get; set; }

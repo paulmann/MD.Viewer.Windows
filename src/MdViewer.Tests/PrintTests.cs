@@ -253,7 +253,7 @@ public static class PrintTests
             }
             else
             {
-                Harness.True(preview.AdoptPrinter("no such printer") == false, "adoption without printers fails cleanly");
+                Harness.True(!preview.AdoptPrinter("no such printer"), "adoption without printers fails cleanly");
             }
         });
 

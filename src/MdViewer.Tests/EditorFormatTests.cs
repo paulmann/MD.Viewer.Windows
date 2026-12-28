@@ -155,7 +155,6 @@ public static class EditorFormatTests
         });
     }
 
-
     private static MarkdownEditor MakeEditor(string text, int caret = 0)
     {
         var editor = new MarkdownEditor { Size = new Size(700, 400) };

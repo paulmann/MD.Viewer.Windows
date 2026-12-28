@@ -129,8 +129,8 @@ public sealed class TextSelectionMap
         }
 
         line.Text = sb.ToString();
-        line.Left = minX == float.MaxValue ? left : minX;
-        line.Right = maxX == float.MinValue ? MathF.Max(left, left + lineWidth) : MathF.Max(maxX, left + lineWidth);
+        line.Left = minX;
+        line.Right = MathF.Max(maxX, left + lineWidth);
         if (line.Right < line.Left)
         {
             line.Right = line.Left;
